@@ -1613,6 +1613,14 @@ char *plumbline_engine_share_options_json(const struct PlumblineEngine *engine,
                                           const char *lang,
                                           const char *ui_lang);
 
+// Set the reader's offset from UTC, in minutes EAST of it (−360 for UTC−6;
+// JavaScript's `-new Date().getTimezoneOffset()`). Process-wide, not per
+// engine: every engine in the process serves the one reader. Call it at boot,
+// before the first read, and again whenever the offset changes — a daylight
+// saving switch moves it while the app is open. Until it is called the offset
+// is zero and every day is the UTC day. Values beyond ±14 hours are clamped.
+void plumbline_set_utc_offset_minutes(int32_t minutes);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

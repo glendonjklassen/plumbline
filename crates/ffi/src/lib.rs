@@ -63,6 +63,7 @@ pub mod prayers;
 pub mod reading_map;
 pub mod share;
 mod wire;
+pub mod zone;
 
 // ── token flag bits (mirror the core's `FLAG_*`; exported to bindings) ───────
 //

@@ -28,7 +28,17 @@ async function seed(page: Page, entries: [string, number, string?][]): Promise<v
 }
 
 async function lines(page: Page): Promise<string[]> {
-  await page.evaluate(() => ((window as any).__plumbline.showHistory = true));
+  // Out of any seating, whatever the clock says. The sheet is one list only
+  // then; on a Sunday morning it leads with that seating's own list, without
+  // the icon these tests look for. The suite's machines keep UTC, so every
+  // run between midnight and noon UTC on a Sunday was IN the seating and the
+  // icon test failed on the calendar (first seen 2026-11-29 03:00 UTC). A test
+  // that wants a seating sets it and opens the sheet itself.
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.slot = "other";
+    s.showHistory = true;
+  });
   const list = page.locator('[data-surface="history"] .list button');
   await expect(list.first()).toBeVisible({ timeout: 15_000 });
   return list.allInnerTexts();

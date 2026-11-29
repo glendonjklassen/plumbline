@@ -240,7 +240,7 @@ impl Deck {
     }
 
     fn run_of(&self, slot: &Slot, now: &str) -> Run {
-        let today = now.get(..10).unwrap_or(now);
+        let today = date_to_days(now);
         let mut run = Run {
             head: slot.head.clone(),
             label: slot.label.clone(),
@@ -254,7 +254,8 @@ impl Deck {
         for v in &slot.verses {
             let card = self.cards.get(v);
             // A failed first attempt is today's work too, though it taught nothing.
-            run.worked_today |= card.is_some_and(|c| c.reviews.iter().any(|r| r.at.starts_with(today)));
+            run.worked_today |=
+                card.is_some_and(|c| c.reviews.iter().any(|r| today.is_some() && date_to_days(&r.at) == today));
             let mut waiting_since = |card: &Card| {
                 let day = date_to_days(&card.due).unwrap_or(i64::MIN);
                 run.earliest_due = Some(run.earliest_due.map_or(day, |d| d.min(day)));

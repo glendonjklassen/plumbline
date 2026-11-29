@@ -118,7 +118,8 @@ pub struct Config {
     /// they stay distinguishable by the palette's `added` tone, the same fallback
     /// a face with no italic uses ([`crate::font::Font::has_italic`]).
     pub added_italics: bool,
-    /// The reader's colour theme. `System` follows the OS.
+    /// The reader's colour theme. `System` follows the OS. A home that has
+    /// never chosen one is [`DEFAULT_THEME`].
     pub theme: ThemeChoice,
     /// The face scripture is painted in; independent of the other two axes.
     pub text_font: Font,
@@ -325,7 +326,7 @@ impl Default for Config {
             verse_numbers_sunday: false,
             verse_numbers: true,
             added_italics: true,
-            theme: ThemeChoice::default(),
+            theme: DEFAULT_THEME,
             text_font: Font::default(),
             chrome_font: Font::default(),
             copy_style: "verseRef".to_string(),
@@ -481,8 +482,19 @@ fn default_mode_token() -> String {
 fn default_body_size() -> f64 {
     Config::default().body_size
 }
+/// The theme of a home that has never chosen one: Nord (maintainer,
+/// 2026-11-28 — the cream-and-gold light theme "looks a little rustic").
+///
+/// Deliberately NOT `ThemeChoice::default()`, which stays `System`: that is
+/// what a token this build cannot read falls back to (`unwrap_or_default`
+/// below, and the shell's `resolvedTheme`), and an unreadable choice should
+/// follow the device rather than land on a fixed dark theme. A reader whose
+/// config already says `system` chose it, as far as the file can tell, and
+/// keeps it.
+pub const DEFAULT_THEME: ThemeChoice = ThemeChoice::Nord;
+
 fn default_theme_token() -> String {
-    ThemeChoice::default().token().to_string()
+    DEFAULT_THEME.token().to_string()
 }
 /// For an on-by-default switch: an absent key must not read as "turned off".
 fn default_true() -> bool {
@@ -1238,7 +1250,7 @@ mod tests {
   "versePerLine": false,
   "verseNumbers": true,
   "addedItalics": true,
-  "theme": "system",
+  "theme": "nord",
   "textFont": "eb-garamond",
   "chromeFont": "eb-garamond",
   "copyStyle": "verseRef",

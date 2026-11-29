@@ -12,7 +12,7 @@
   // grids are synchronous, and Joel's chapter count is on screen instantly.
   import { untrack } from "svelte";
   import { getSession } from "../state/session.svelte";
-  import { dayStamp } from "../engine/StudyEngine";
+  import { dayStamp, localDay } from "../engine/StudyEngine";
   import { modal } from "../lib/modal";
   import { readingTint, tintStyle, tintTitle, type ReadingHeat } from "./readingTint";
   import { todayPlans, type TodayPlan } from "./planToday";
@@ -137,7 +137,7 @@
   // its own visible button so the action is discoverable rather than a hidden
   // gesture. "Mark read" logs today in one tap for backfilling from a fresh
   // state; "on date…" opens the picker.
-  const todayDate = (): string => new Date().toISOString().slice(0, 10);
+  const todayDate = (): string => localDay();
 
   let tileMenu = $state<{ chapter: number; x: number; y: number } | null>(null);
   let pressTimer = 0;

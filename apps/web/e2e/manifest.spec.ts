@@ -431,6 +431,17 @@ test("the browser chrome follows the reader's colour scheme", async ({ page }) =
   // whatever the running session resolved, that is what the tag the UA reads
   // has to carry, and the polarity has to be the one the device asked for. A
   // rewrite that inverted either would fail here.
+  //
+  // "Follows the scheme" is a reader who follows the device. One who has never
+  // chosen opens in Nord (`config::DEFAULT_THEME`), dark on either device, so
+  // the choice is set first, the way the app itself remembers it.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("plumbline:themeChoice", "system");
+    } catch {
+      /* storage blocked: the polarity check below will say so */
+    }
+  });
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");

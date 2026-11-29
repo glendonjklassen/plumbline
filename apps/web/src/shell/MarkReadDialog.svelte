@@ -12,12 +12,15 @@
   // date set by mistake.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
+  import { localDay } from "../engine/StudyEngine";
   import { t } from "../lib/i18n.svelte";
 
   const s = getSession();
 
   const target = $derived(s.markReadFor);
-  const today = new Date().toISOString().slice(0, 10);
+  // The reader's own day, and the days before it counted on their calendar:
+  // the UTC date is tomorrow all evening west of Greenwich.
+  const today = localDay();
   let date = $state(today);
 
   $effect(() => {
@@ -32,8 +35,8 @@
 
   function daysAgo(n: number): string {
     const d = new Date();
-    d.setUTCDate(d.getUTCDate() - n);
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   async function set(when: string): Promise<void> {

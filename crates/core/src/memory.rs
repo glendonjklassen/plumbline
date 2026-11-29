@@ -709,7 +709,7 @@ pub fn card_list(cards: &HashMap<VRef, Card>, now: &str) -> Vec<CardSummary> {
 /// Reviews on one calendar day — the temporal activity heatmap.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct DayActivity {
-    /// `YYYY-MM-DD` (UTC).
+    /// `YYYY-MM-DD`, the reader's own day (`civil::day_of`).
     pub day: String,
     pub reviews: u32,
 }
@@ -720,8 +720,9 @@ pub fn activity_by_day(cards: &HashMap<VRef, Card>) -> Vec<DayActivity> {
     let mut by_day: HashMap<String, u32> = HashMap::new();
     for c in cards.values() {
         for r in &c.reviews {
-            if let Some(day) = r.at.get(0..10) {
-                *by_day.entry(day.to_string()).or_insert(0) += 1;
+            // The reader's day, not the stamp's first ten characters.
+            if date_to_days(&r.at).is_some() {
+                *by_day.entry(crate::civil::day_of(&r.at)).or_insert(0) += 1;
             }
         }
     }

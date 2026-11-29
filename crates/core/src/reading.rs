@@ -337,10 +337,7 @@ pub fn since(home: impl AsRef<Path>) -> Option<String> {
 /// Public because it is the store's date grain: anything comparing against a
 /// `last_read`/`touched` day (the plans' done-today check) must round the same way.
 pub fn day_of(stamp: &str) -> String {
-    match date_to_days(stamp) {
-        Some(d) => days_to_date(d),
-        None => stamp.to_string(),
-    }
+    crate::civil::day_of(stamp)
 }
 
 // ── word counts ──────────────────────────────────────────────────────────────
