@@ -27,11 +27,24 @@ export function nowStamp(): string {
 }
 
 /** TODAY, as the day-keyed reads spell it (`readingBooks`, `readingChapters`,
- *  `memoryDue`) — midday UTC, so the stamp names one calendar day rather than
- *  flipping across a timezone at midnight. One definition, because it is a CACHE
- *  KEY: a warm that derived it differently would miss every time. */
+ *  `memoryDue`): the reader's own calendar day, as a bare `YYYY-MM-DD`. One
+ *  definition, because it is a CACHE KEY: a warm that derived it differently
+ *  would miss every time.
+ *
+ *  It was the UTC date at midday, which is tomorrow from six in the evening at
+ *  UTC−6 — the plans, today's reading and the memorize cap all rolled over
+ *  then (maintainer, 2026-11-28). A bare date, not a stamp: the core takes a
+ *  bare date as the day it names and moves only UTC instants to the reader's
+ *  clock (`civil::date_to_days`), so this must not look like an instant. */
 export function dayStamp(): string {
-  return nowStamp().slice(0, 10) + "T12:00:00Z";
+  return localDay();
+}
+
+/** The reader's offset from UTC in minutes EAST of it, as the core wants it
+ *  (`plumbline_set_utc_offset_minutes`): the sign `getTimezoneOffset` does not
+ *  use. */
+export function utcOffsetMinutes(): number {
+  return -new Date().getTimezoneOffset();
 }
 
 /** TODAY IN THE READER'S OWN TIMEZONE, as `YYYY-MM-DD` — deliberately not

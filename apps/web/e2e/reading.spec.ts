@@ -8,6 +8,16 @@ import { settleBackground } from "./settle";
 // crates/core/src/reading.rs and the ABI round trip in crates/ffi/src/tests.rs.
 
 async function boot(page: Page): Promise<void> {
+  // The tints below are the LIGHT theme's hues. A device that has never chosen
+  // a theme opens in Nord (`config::DEFAULT_THEME`), so this reader is one who
+  // follows the device — set the way the app itself remembers the choice.
+  await page.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("plumbline:themeChoice")) localStorage.setItem("plumbline:themeChoice", "system");
+    } catch {
+      /* storage blocked: the assertions below will say so */
+    }
+  });
   await page.goto("/");
   await expect(page).toHaveTitle("Plumbline Bible");
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
@@ -169,7 +179,9 @@ test("finishing a chapter updates the map without a relaunch", async ({ page }) 
   const cachedGen1 = () =>
     page.evaluate(() => {
       const s = (window as any).__plumbline;
-      const stamp = new Date().toISOString().slice(0, 10) + "T12:00:00Z";
+      // The navigator's own key: the reader's calendar day (`dayStamp`).
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       const r = s.q("readingChapters", "Gen", stamp);
       return r?.chapters?.find((c: any) => c.chapter === 1) ?? null;
     });
@@ -215,7 +227,7 @@ test("invalidateOnly drops only what it is told to", async ({ page }) => {
   const state = () =>
     page.evaluate(() => {
       const s = (window as any).__plumbline;
-      const stamp = new Date().toISOString().slice(0, 10) + "T12:00:00Z";
+      const stamp = ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
       return {
         reading: s.q("readingChapters", "Gen", stamp) !== null,
         threads: s.q("threads") !== null,
@@ -230,7 +242,7 @@ test("invalidateOnly drops only what it is told to", async ({ page }) => {
   const after = await page.evaluate(() => {
     const s = (window as any).__plumbline;
     s.invalidateOnly("readingBooks", "readingChapters");
-    const stamp = new Date().toISOString().slice(0, 10) + "T12:00:00Z";
+    const stamp = ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
     // Read back synchronously, before any refetch can land.
     return {
       reading: s.q("readingChapters", "Gen", stamp) !== null,

@@ -8,6 +8,8 @@
 //! Shared by `memory.rs` and `reading.rs`; kept in one place so the leap-year
 //! rule isn't implemented twice.
 
+use std::sync::atomic::{AtomicI32, Ordering};
+
 /// Howard Hinnant's days-from-civil (proleptic Gregorian; 1970-01-01 == 0).
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
@@ -32,14 +34,74 @@ pub fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Parse the `YYYY-MM-DD` date out of an RFC3339 stamp → days since epoch.
-/// Tolerates a bare date (`"2026-07-28"`) as well as a full stamp.
+/// The reader's offset from UTC, in minutes east (−360 for UTC−6). Zero until
+/// a shell says otherwise, which is also what every test runs under.
+static UTC_OFFSET_MIN: AtomicI32 = AtomicI32::new(0);
+
+/// Tell the core where the reader's clock stands relative to UTC, in minutes
+/// east of it. A shell sets this at boot and again when it changes (a daylight
+/// saving switch, a flight).
+///
+/// Every stamp the shells send is a UTC instant, and stays one: instants are
+/// what "the newer edit wins" compares, and they must mean the same on every
+/// device. But a DAY is the reader's own — "read today", "due today", "three
+/// days running" — and the UTC date is the wrong day for part of every evening
+/// west of Greenwich and part of every morning east of it. A reader at UTC−6
+/// had their plan, their reading for today and their memorize cap roll over at
+/// six in the evening (maintainer, 2026-11-28). The offset is applied in one
+/// place, [`date_to_days`], which is where every day in the core comes from.
+///
+/// Out-of-range values are clamped to ±14 hours, the widest zones in use.
+pub fn set_utc_offset_minutes(minutes: i32) {
+    UTC_OFFSET_MIN.store(minutes.clamp(-14 * 60, 14 * 60), Ordering::Relaxed);
+}
+
+/// The offset [`set_utc_offset_minutes`] last stored.
+pub fn utc_offset_minutes() -> i32 {
+    UTC_OFFSET_MIN.load(Ordering::Relaxed)
+}
+
+/// The reader's calendar day of an RFC3339 stamp → days since epoch.
+///
+/// A UTC instant (`…Thh:mm…Z`) is moved to the reader's clock first, so
+/// `2026-11-29T03:41:00Z` at UTC−6 is the 28th. A bare date (`"2026-07-28"`)
+/// is already a day — a card's `due`, a ledger key, the day a shell asks about
+/// — and is taken as written.
 pub fn date_to_days(stamp: &str) -> Option<i64> {
+    date_to_days_at(stamp, utc_offset_minutes())
+}
+
+/// [`date_to_days`] at a given offset (minutes east of UTC): the pure half,
+/// which is the one tests call, since the offset itself is process-wide.
+pub fn date_to_days_at(stamp: &str, offset_min: i32) -> Option<i64> {
     let mut it = stamp.get(0..10)?.split('-');
     let y: i64 = it.next()?.parse().ok()?;
     let m: i64 = it.next()?.parse().ok()?;
     let d: i64 = it.next()?.parse().ok()?;
-    Some(days_from_civil(y, m, d))
+    let day = days_from_civil(y, m, d);
+    // Only a stamp that says it is UTC and carries a time is an instant.
+    let minute_of_day = || -> Option<i64> {
+        if !stamp.ends_with('Z') || stamp.as_bytes().get(10) != Some(&b'T') {
+            return None;
+        }
+        let h: i64 = stamp.get(11..13)?.parse().ok()?;
+        let min: i64 = stamp.get(14..16)?.parse().ok()?;
+        Some(h * 60 + min)
+    };
+    match minute_of_day() {
+        Some(at) => Some(day + (at + offset_min as i64).div_euclid(24 * 60)),
+        None => Some(day),
+    }
+}
+
+/// The reader's day of a stamp as `YYYY-MM-DD` (a bare date comes back
+/// unchanged; so does anything unparseable). The one way to ask "which day was
+/// this": taking a stamp's first ten characters gives the UTC date instead.
+pub fn day_of(stamp: &str) -> String {
+    match date_to_days(stamp) {
+        Some(d) => days_to_date(d),
+        None => stamp.to_string(),
+    }
 }
 
 /// Days since the epoch rendered back as `YYYY-MM-DD`.
@@ -81,6 +143,50 @@ pub fn days_between(from: &str, to: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_utc_instant_is_dated_on_the_readers_own_day() {
+        // 9:41 pm on the 28th at UTC−6 is 03:41 on the 29th in UTC.
+        let evening = "2026-11-29T03:41:00Z";
+        assert_eq!(days_to_date(date_to_days_at(evening, 0).unwrap()), "2026-11-29");
+        assert_eq!(days_to_date(date_to_days_at(evening, -360).unwrap()), "2026-11-28");
+        // And the mirror: 8 am on the 29th at UTC+13 is 19:00 on the 28th in UTC.
+        let morning = "2026-11-28T19:00:00Z";
+        assert_eq!(days_to_date(date_to_days_at(morning, 13 * 60).unwrap()), "2026-11-29");
+        // The edges: the last minute of a local day, and the first of the next.
+        assert_eq!(days_to_date(date_to_days_at("2026-11-29T05:59:59Z", -360).unwrap()), "2026-11-28");
+        assert_eq!(days_to_date(date_to_days_at("2026-11-29T06:00:00Z", -360).unwrap()), "2026-11-29");
+        // Across a month and a year, both ways.
+        assert_eq!(days_to_date(date_to_days_at("2027-01-01T02:00:00Z", -360).unwrap()), "2026-12-31");
+        assert_eq!(days_to_date(date_to_days_at("2026-12-31T20:00:00Z", 330).unwrap()), "2027-01-01");
+        // Half-hour zones count their minutes.
+        assert_eq!(days_to_date(date_to_days_at("2026-11-28T18:29:00Z", 330).unwrap()), "2026-11-28");
+        assert_eq!(days_to_date(date_to_days_at("2026-11-28T18:30:00Z", 330).unwrap()), "2026-11-29");
+    }
+
+    #[test]
+    fn a_bare_date_is_already_a_day_and_is_never_moved() {
+        // A card's `due`, a ledger key, the day a shell asks about. Moving
+        // these would shift every due date by a day for half the world.
+        for offset in [-720, -360, 0, 330, 840] {
+            assert_eq!(days_to_date(date_to_days_at("2026-11-28", offset).unwrap()), "2026-11-28", "{offset}");
+        }
+        // Nor is anything that is not plainly a UTC instant: no zone, no time.
+        assert_eq!(days_to_date(date_to_days_at("2026-11-29T03:41:00", -360).unwrap()), "2026-11-29");
+        assert_eq!(days_to_date(date_to_days_at("2026-11-29 03:41:00Z", -360).unwrap()), "2026-11-29");
+        assert_eq!(days_to_date(date_to_days_at("2026-11-29TxxZ", -360).unwrap()), "2026-11-29");
+        assert_eq!(date_to_days_at("not a date", -360), None);
+    }
+
+    #[test]
+    fn with_no_offset_set_every_day_is_the_utc_day() {
+        // What every other test in the crate relies on, and what a shell that
+        // never says where it is gets: the behaviour before the offset existed.
+        assert_eq!(utc_offset_minutes(), 0);
+        assert_eq!(day_of("2026-11-29T03:41:00Z"), "2026-11-29");
+        assert_eq!(day_of("2026-11-28"), "2026-11-28");
+        assert_eq!(day_of("garbage"), "garbage");
+    }
 
     #[test]
     fn round_trips_and_boundaries() {

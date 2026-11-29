@@ -70,6 +70,7 @@ import {
   sessionSlotAt,
   StudyEngine,
   type LayoutCfg,
+  utcOffsetMinutes,
 } from "./StudyEngine";
 
 let booted: BootResult | null = null;
@@ -722,8 +723,24 @@ function statics(): Record<string, (...a: any[]) => any> {
   };
 }
 
+/** The offset the core was last told, so it is told again only when it moves. */
+let zoneSent: number | null = null;
+/** Tell the core where the reader's clock stands, before it answers anything:
+ *  every "today" it works out is dated by this. Checked per message, not once
+ *  at boot — a daylight saving switch moves it while the app is open, and a
+ *  comparison of two integers costs nothing. A wasm from before the export
+ *  simply has none to call. */
+function syncZone(): void {
+  const set = booted?.wasm.exports.plumbline_set_utc_offset_minutes as ((m: number) => void) | undefined;
+  const now = utcOffsetMinutes();
+  if (!set || now === zoneSent) return;
+  set(now);
+  zoneSent = now;
+}
+
 self.onmessage = async (ev: MessageEvent) => {
   const m = ev.data;
+  syncZone();
   const reply = (result: unknown) => self.postMessage({ id: m.id, result });
   const fail = (e: unknown) => self.postMessage({ id: m.id, error: e instanceof Error ? e.message : String(e) });
   try {
@@ -751,6 +768,8 @@ self.onmessage = async (ev: MessageEvent) => {
           m.lang ?? "",
           m.sharedLang ?? "",
         );
+        // The first chance to: there was no wasm to tell when this message arrived.
+        syncZone();
         // Before the reply, and so before any layout op can be answered: measurement
         // must see the real metrics of the chosen face.
         const w0 = performance.now();

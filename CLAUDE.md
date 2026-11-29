@@ -60,6 +60,22 @@
   without `perVerse` is from a build that drilled it as one chunk: it reads as
   every verse on that one schedule and is split on its first grade. Removing a
   passage deletes every verse's card and records a tombstone for each.
+- **A day is the reader's own; a stamp is a UTC instant** (2026-11-28,
+  `crates/core/src/civil.rs`). Shells send UTC stamps, and those are what
+  "the newer edit wins" compares. Every DAY the core works out — read today,
+  due today, the plan's day, the daily cap — goes through
+  `civil::date_to_days`, which moves a UTC instant to the reader's clock using
+  the offset the shell sets (`plumbline_set_utc_offset_minutes`); a bare
+  `YYYY-MM-DD` is already a day and is never moved. Never take a stamp's first
+  ten characters as its day: that is the UTC date, which is tomorrow all
+  evening west of Greenwich. The shell's `dayStamp()` is the local day as a
+  bare date.
+- **The default theme is Nord** (`config::DEFAULT_THEME`, 2026-11-28) for a
+  home that has never chosen one. `ThemeChoice::default()` stays `System`: it
+  is what an unreadable token falls back to. The first-ever splash is still
+  the device's light or dark, because the pre-paint script in `index.html` is
+  pinned by hash in the servers' CSP (`ops/hetzner/cloud-init.yaml`) and
+  changing it means updating both boxes before the release.
 - **Restore merges** (`crates/core/src/merge.rs`): it combines the backup with
   the device instead of writing over it — notes by id (newer edit wins, different
   ids all kept), unions for tag members, weave links, plan days and hymn

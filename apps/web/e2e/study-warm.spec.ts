@@ -42,7 +42,7 @@ async function bandCached(page: Page): Promise<Record<string, boolean>> {
     const s = (window as any).__plumbline;
     // `dayStamp` is one definition shared by the hub, the navigator and the warm —
     // computing it differently here would test a key nothing uses.
-    const day = new Date().toISOString().replace(/\.\d{3}Z$/, "Z").slice(0, 10) + "T12:00:00Z";
+    const day = ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
     return {
       plans: s.q("plans", "") !== null,
       memoryDue: s.q("memoryDue", day) !== null,
