@@ -49,12 +49,15 @@ pub unsafe extern "C" fn plumbline_engine_reading_books_json(
         let since = e.reading_since(now);
         let store = e.reading_store();
         out_json(&wire::WireReadingBooks {
+            pace: e
+                .home
+                .as_ref()
+                .and_then(|h| reading::pace(&reading::ledger(h, e.reading_words()), now, Some(&since))),
             books: reading::books(&e.corpus, e.reading_words(), &store, now),
             since,
             spec: reading::spec(),
             forecast: reading::forecast(e.reading_words(), &store, now),
             sections: reading::sections(e.reading_words(), &store),
-            pace: e.home.as_ref().and_then(|h| reading::pace(&reading::ledger(h, e.reading_words()), now)),
         })
     })
 }

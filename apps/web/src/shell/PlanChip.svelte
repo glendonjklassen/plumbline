@@ -205,9 +205,15 @@
     void s.studyEpoch;
     const q = s.q("prayers", localDay());
     if (q == null) return heldPrayer;
-    const praying = (q.praying ?? []) as { prayedToday: boolean }[];
+    const praying = (q.praying ?? []) as { id: string; prayedToday: boolean }[];
     if (praying.length === 0) return (heldPrayer = { add: true });
-    const left = praying.filter((p) => !p.prayedToday).length;
+    // Under a daily limit only the day's prayers are asked for, so only they
+    // are counted: the chip retires when those are prayed, not the whole list.
+    const cap = s.prayersPerDay;
+    const day = cap > 0 ? s.q("prayersToday", localDay(), cap) : null;
+    if (cap > 0 && day == null) return heldPrayer;
+    const asked = day ? new Set(day.ids as string[]) : null;
+    const left = praying.filter((p) => !p.prayedToday && (!asked || asked.has(p.id))).length;
     return (heldPrayer = left > 0 ? { left } : null);
   });
   const prayerLabel = $derived(

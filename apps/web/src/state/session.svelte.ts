@@ -330,6 +330,22 @@ export class Session {
     this.studyEpoch++;
   }
 
+  /** Prayers the prayer list shows a day; `0` is no limit, and the default
+   *  (`config::Config::prayers_per_day`). */
+  get prayersPerDay(): number {
+    const n = Number(this.config?.prayersPerDay);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  setPrayersPerDay(n: number): void {
+    const v = Number.isFinite(n) && n > 0 ? Math.min(500, Math.floor(n)) : 0;
+    if (v === this.prayersPerDay) return;
+    // No limit is the absent key, as the core writes it.
+    this.config.prayersPerDay = v > 0 ? v : undefined;
+    this.saveConfig();
+    this.studyEpoch++;
+  }
+
   /** Today's memorization queue under the cap — the plans surface's tile and the
    *  bookmark row's chip read this; a review launched from either walks `refs`.
    *  Null while the worker answers (callers hold their last answer). */
@@ -1690,6 +1706,18 @@ export class Session {
       // fresh load has just asked in the constructor.
       void this.#reseat(true);
     });
+    // And the moment that raises no event at all: the service window opening
+    // or closing under an app left open on the lectern. Until a save or a
+    // lock-and-unlock re-asked, the seating was whatever it had been — and
+    // with it the Sunday verse numbers and the bar's service mark
+    // (maintainer, 2026-11-29: "today at church my time-sensitive verse
+    // numbers didn't work"). Write-side only, as a save's ask is: the reader
+    // is already here and must not be moved. Not while hidden — a background
+    // tick would move the seating before the return to the foreground could
+    // find it changed, and that return is what reopens the seating's place.
+    setInterval(() => {
+      if (document.visibilityState === "visible") void this.#reseat(false);
+    }, 60_000);
     // Trailing-debounced: a fold sweeps through dozens of intermediate sizes and
     // only the one it settles at is worth a write.
     let chromeResize: ReturnType<typeof setTimeout> | undefined;
@@ -2125,8 +2153,9 @@ export class Session {
    *  launched — it is brought back — so on Sunday in the pew the app was still
    *  in Saturday night's seating: nothing restored, and the whole service was
    *  saved to the everyday slot (maintainer, 2026-09-21: "when I'm at church on
-   *  Sunday morning, it's not working"). [[#reseat]] lists the moments it is
-   *  asked again. */
+   *  Sunday morning, it's not working"). It is asked at boot, on every return
+   *  to the foreground, before every save, and once a minute while the app is
+   *  on screen — see [[#reseat]]. */
   slot = $state<string | null>(null);
 
   /** Bumped by every navigation. A seating restore is answered by the engine a
@@ -2160,17 +2189,24 @@ export class Session {
     const now = new Date();
     const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     let slot: string;
-    try {
-      slot = await this.rpc.static(
-        "sessionSlotAt",
-        localDate,
-        now.getHours() * 60 + now.getMinutes(),
-        // The configured Sunday service start (minutes since midnight), or -1
-        // for "never set", which keeps the before-noon rule in the core.
-        typeof this.config.sundayService === "number" ? this.config.sundayService : -1,
-      );
-    } catch {
-      return; // no answer: the seating stands as it was
+    // Service detection turned off (Settings › Advanced): every moment is the
+    // everyday seating, which is what stands down all that hangs off a named
+    // one — its saved place, the Sunday verse numbers, the bar's mark.
+    if (this.config.serviceDetectionOff === true) {
+      slot = "other";
+    } else {
+      try {
+        slot = await this.rpc.static(
+          "sessionSlotAt",
+          localDate,
+          now.getHours() * 60 + now.getMinutes(),
+          // The configured Sunday service start (minutes since midnight), or -1
+          // for "never set", which keeps the before-noon rule in the core.
+          typeof this.config.sundayService === "number" ? this.config.sundayService : -1,
+        );
+      } catch {
+        return; // no answer: the seating stands as it was
+      }
     }
     this.slot = slot;
     if (!restore || slot === before) return;

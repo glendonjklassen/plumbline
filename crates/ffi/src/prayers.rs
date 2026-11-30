@@ -147,6 +147,40 @@ pub unsafe extern "C" fn plumbline_engine_prayers_json(
     })
 }
 
+#[derive(Serialize)]
+struct WirePrayersToday {
+    /// The day's prayers by id, least recently prayed first.
+    ids: Vec<String>,
+    /// Prayers on the list, shown or not.
+    total: usize,
+    /// The cap as given; `0` is no limit.
+    cap: u32,
+}
+
+/// The prayers the list shows at `today` (`YYYY-MM-DD`) under a daily `cap`
+/// (`0` = no limit), as `{ids,total,cap}` — [`prayer::today`] over the home's
+/// prayers: least recently prayed first, and the first `cap` of them. `total`
+/// is every prayer on the list. No home answers none. Never null on a live
+/// engine.
+///
+/// # Safety
+/// `engine` is a live engine (or null → null); `today` is null or valid
+/// NUL-terminated UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_prayers_today_json(
+    engine: *const PlumblineEngine,
+    today: *const c_char,
+    cap: u32,
+) -> *mut c_char {
+    guard(ptr::null_mut(), || {
+        let Some(e) = engine.as_ref() else { return ptr::null_mut() };
+        let all = e.home.as_ref().map(|h| prayer::load(h).0).unwrap_or_default();
+        let total = all.iter().filter(|p| p.prayer.answered.is_none()).count();
+        let ids = prayer::today(&all, opt_str(today).unwrap_or(""), cap).iter().map(|p| p.id.clone()).collect();
+        out_json(&WirePrayersToday { ids, total, cap })
+    })
+}
+
 /// Prayer activity over the reading pace's windows, as
 /// `{windows:[{id,days,prayedDays}]}` — [`prayer::pace`] over the home's
 /// prayers at `today` (`YYYY-MM-DD`). No prayers, or no home, answers no
@@ -163,7 +197,8 @@ pub unsafe extern "C" fn plumbline_engine_prayer_pace_json(
     guard(ptr::null_mut(), || {
         let Some(e) = engine.as_ref() else { return ptr::null_mut() };
         let all = e.home.as_ref().map(|h| prayer::load(h).0).unwrap_or_default();
-        let windows = opt_str(today).and_then(|t| prayer::pace(&all, t)).unwrap_or_default();
+        let since = e.home.as_ref().and_then(plumbline_core::reading::since);
+        let windows = opt_str(today).and_then(|t| prayer::pace(&all, t, since.as_deref())).unwrap_or_default();
         out_json(&WirePrayerPace { windows })
     })
 }

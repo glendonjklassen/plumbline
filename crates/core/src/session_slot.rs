@@ -81,8 +81,12 @@ pub fn slot_for(date: &str, hour: u32) -> SessionSlot {
     slot_for_at(date, hour * 60, None)
 }
 
-/// How long a Sunday service window lasts, in minutes.
-pub const SERVICE_WINDOW_MIN: u32 = 90;
+/// How long a Sunday service window lasts after the start, in minutes. Three
+/// hours, not one service's length: a church with two morning services has one
+/// stored time, and at 90 minutes the late service fell outside it — the
+/// reader's place and the Sunday verse numbers were both gone by the second
+/// sermon (maintainer, 2026-11-29).
+pub const SERVICE_WINDOW_MIN: u32 = 180;
 
 /// How long BEFORE the service start the window opens, in minutes: the walk in
 /// from the car and the minutes in the pew before the first hymn. Without it
@@ -173,13 +177,15 @@ mod tests {
         assert_eq!(at(8 * 60), SessionSlot::Other);
         assert_eq!(at(9 * 60 + 59), SessionSlot::Other);
         // The window: half an hour before the start — arriving is being there —
-        // through 1.5 hours after it.
+        // through 3 hours after it, which takes in a late service too.
         assert_eq!(at(10 * 60), SessionSlot::SundayMorning, "10:00 is the walk in for a 10:30 service");
         assert_eq!(at(10 * 60 + 29), SessionSlot::SundayMorning);
         assert_eq!(at(10 * 60 + 30), SessionSlot::SundayMorning);
         assert_eq!(at(11 * 60 + 59), SessionSlot::SundayMorning);
-        // Past start + 90, noon-side minutes fall to the evening slot as before.
-        assert_eq!(at(12 * 60), SessionSlot::SundayEvening, "12:00 is past the 10:30+1.5h window");
+        assert_eq!(at(12 * 60 + 15), SessionSlot::SundayMorning, "the late service, past noon");
+        assert_eq!(at(13 * 60 + 29), SessionSlot::SundayMorning);
+        // Past start + 3h, noon-side minutes fall to the evening slot as before.
+        assert_eq!(at(13 * 60 + 30), SessionSlot::SundayEvening, "13:30 is past the 10:30+3h window");
         assert_eq!(at(19 * 60), SessionSlot::SundayEvening);
     }
 
@@ -190,8 +196,8 @@ mod tests {
         assert_eq!(at(12 * 60 + 29), SessionSlot::SundayEvening);
         assert_eq!(at(12 * 60 + 30), SessionSlot::SundayMorning, "the lead outranks the noon split too");
         assert_eq!(at(13 * 60), SessionSlot::SundayMorning);
-        assert_eq!(at(14 * 60 + 29), SessionSlot::SundayMorning);
-        assert_eq!(at(14 * 60 + 30), SessionSlot::SundayEvening);
+        assert_eq!(at(15 * 60 + 59), SessionSlot::SundayMorning);
+        assert_eq!(at(16 * 60), SessionSlot::SundayEvening);
     }
 
     #[test]

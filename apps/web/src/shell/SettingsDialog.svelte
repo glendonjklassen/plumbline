@@ -618,6 +618,22 @@
           data-surface="memorize-per-day"
         />
       </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.prayersPerDay")}</span>
+          <span class="desc">{t("settings.prayersPerDayDesc")}</span>
+        </span>
+        <input
+          type="number"
+          class="num"
+          min="0"
+          max="500"
+          step="1"
+          value={s.prayersPerDay}
+          onchange={(e) => s.setPrayersPerDay(Number((e.currentTarget as HTMLInputElement).value))}
+          data-surface="prayers-per-day"
+        />
+      </label>
       <hr />
       <details class="advanced">
         <summary>{t("settings.advanced")}</summary>
@@ -653,6 +669,24 @@
           disabled={s.config.verseNumbers !== false}
           onchange={() => {
             s.config.verseNumbersSunday = s.config.verseNumbersSunday !== true;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <!-- The whole feature, not just its mark: off, every hour is the everyday
+           seating. Stored as the opt-out (`serviceDetectionOff`), so it is on
+           until turned off. The save re-asks the seating, so it takes effect at once. -->
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.serviceDetection")}</span>
+          <span class="desc">{t("settings.serviceDetectionDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-setting="serviceDetection"
+          checked={s.config.serviceDetectionOff !== true}
+          onchange={() => {
+            s.config.serviceDetectionOff = s.config.serviceDetectionOff !== true ? true : undefined;
             s.saveConfig();
           }}
         />

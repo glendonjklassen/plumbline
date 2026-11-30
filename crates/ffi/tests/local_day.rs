@@ -71,7 +71,7 @@ fn an_evening_west_of_greenwich_is_still_today() {
     let morning = deck(MORNING);
     assert_eq!(memory::today_queue(&morning, EVENING, 0).reviewed_today, 1);
     assert_eq!(memory::today_queue(&morning, NEXT_MORNING, 0).reviewed_today, 0);
-    assert_eq!(memory::pace(&morning, EVENING).unwrap()[0].reviews, 1, "the Today window");
+    assert_eq!(memory::pace(&morning, EVENING, None).unwrap()[0].reviews, 1, "the Today window");
 
     // A bare date is a day already and does not move: what the shell asks
     // about ("2026-11-28") and what a card stores as `due`.

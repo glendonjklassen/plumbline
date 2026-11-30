@@ -166,7 +166,8 @@ pub unsafe extern "C" fn plumbline_engine_memory_pace_json(
             return ptr::null_mut();
         };
         let cards = e.home.as_ref().map(|h| memory::load_cards(h).0).unwrap_or_default();
-        out_json(&WireMemoryPace { windows: memory::pace(&cards, now).unwrap_or_default() })
+        let since = e.home.as_ref().and_then(plumbline_core::reading::since);
+        out_json(&WireMemoryPace { windows: memory::pace(&cards, now, since.as_deref()).unwrap_or_default() })
     })
 }
 

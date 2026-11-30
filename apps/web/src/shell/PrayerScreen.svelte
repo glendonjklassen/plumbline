@@ -11,7 +11,9 @@
   // (`kinds`), so the shell holds no second copy of that table.
   //
   // Both views are newest first, filtered by type and by a range of days, and
-  // shown a page at a time. The day a row is filed under is the day it was
+  // shown a page at a time. With a daily limit set (Settings, `prayersPerDay`)
+  // the list is instead the day's prayers — the core picks them, least recently
+  // prayed first (`prayer::today`) — with a line under it to show the rest. The day a row is filed under is the day it was
   // added on the list and the day it was answered on Answered.
   //
   // The screen is the list. Everything that is not a prayer sits behind one of
@@ -91,7 +93,21 @@
   function rowDay(p: Prayer): string {
     return p.answered ?? stampDay(p.created);
   }
-  const rows = $derived(view === "list" ? praying : answered);
+  // The daily limit. `showAll` is this visit's choice and is not kept: the
+  // limit is the reader's standing answer, and the next visit starts from it.
+  const cap = $derived(s.prayersPerDay);
+  const dayQ = $derived(cap > 0 ? s.qStale("prayersToday", localDay(), cap) : null);
+  let showAll = $state(false);
+  const todays = $derived.by(() => {
+    if (!dayQ) return null;
+    const byId = new Map(praying.map((p) => [p.id, p]));
+    return (dayQ.ids as string[]).map((id) => byId.get(id)).filter((p): p is Prayer => !!p);
+  });
+  /** The list is cut to the day's prayers: a limit is set and it leaves some out. */
+  const limited = $derived(todays !== null && todays.length < praying.length);
+  // A filter searches the whole list: looking for one prayer by type or date
+  // and not finding it because it is not today's would read as lost.
+  const rows = $derived(view === "list" ? (limited && !showAll && !filtering ? todays! : praying) : answered);
   const shown = $derived(
     rows.filter((p) => {
       if (filterKind && p.kind !== filterKind) return false;
@@ -326,6 +342,23 @@
           </li>
         {/each}
       </ul>
+    {/if}
+
+    {#if view === "list" && limited && !filtering}
+      <!-- The limit hides prayers, so the list says so and offers the rest. -->
+      <div class="pager" data-surface="prayer-limit">
+        <span class="note">
+          {t("prayer.todayOf", { n: nf.format(showAll ? praying.length : todays!.length), total: nf.format(praying.length) })}
+        </span>
+        <button
+          onclick={() => {
+            showAll = !showAll;
+            firstPage();
+          }}
+        >
+          {t(showAll ? "prayer.showToday" : "prayer.showAll")}
+        </button>
+      </div>
     {/if}
 
     {#if pages > 1}

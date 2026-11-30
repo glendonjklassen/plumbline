@@ -941,14 +941,25 @@ pub struct Pace {
     pub windows: Vec<PaceWindow>,
 }
 
-/// Words and chapters a day today, over the last 7 days, the last 30, and since
-/// the first day on the ledger — each window ending today. Today's window is
-/// one day long, so its totals are what was read today. `None` for an empty
-/// ledger. Entries dated after today (a hand-logged date, a clock put back)
-/// count in every window as if they were today's.
-pub fn pace(ledger: &Ledger, now: &str) -> Option<Pace> {
+/// The first day of an all-time window: the day this reader started (`since`,
+/// what [`since`] stores), or `first` — the earliest entry of whatever is being
+/// counted — when that is earlier or no start is on file. One rule for reading,
+/// memorization and prayer, so "all time" is the same span in each: counted
+/// from its own first entry, a prayer list begun nine days ago read "prayed 9
+/// of 9 days" on a device a year old.
+pub fn all_time_from(first: i64, since: Option<&str>) -> i64 {
+    since.and_then(date_to_days).map_or(first, |s| s.min(first))
+}
+
+/// Words and chapters a day today, over the last 7 days, the last 30, and all
+/// time — each window ending today. All time opens on the day the reader
+/// started (`since`, see [`all_time_from`]). Today's window is one day long, so
+/// its totals are what was read today. `None` for an empty ledger. Entries
+/// dated after today (a hand-logged date, a clock put back) count in every
+/// window as if they were today's.
+pub fn pace(ledger: &Ledger, now: &str, since: Option<&str>) -> Option<Pace> {
     let today = date_to_days(&day_of(now))?;
-    let first = ledger.keys().filter_map(|d| date_to_days(d)).min()?;
+    let first = all_time_from(ledger.keys().filter_map(|d| date_to_days(d)).min()?, since);
     let all = (today - first).max(0) + 1;
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;
@@ -2188,13 +2199,13 @@ mod tests {
         assert_eq!(l["2026-01-10"], DayCount { words: 30, chapters: 2 });
 
         // The pace: four windows ending today.
-        let p = pace(&l, "2026-01-16T12:00:00Z").unwrap();
+        let p = pace(&l, "2026-01-16T12:00:00Z", None).unwrap();
         let by = |id: &str| p.windows.iter().find(|x| x.id == id).unwrap().clone();
         let week = by("week"); // 10th..16th: Jan 10 (30w/2c) + Jan 11 (5w/1c) + Jan 13 (5w/1c)
         assert_eq!((week.days, week.words, week.chapters), (7, 40, 4));
         // Today alone: nothing on the 16th, one chapter on the 13th.
         assert_eq!((by("day").days, by("day").words, by("day").chapters), (1, 0, 0));
-        let on_13th = pace(&l, "2026-01-13T12:00:00Z").unwrap();
+        let on_13th = pace(&l, "2026-01-13T12:00:00Z", None).unwrap();
         let today = on_13th.windows.iter().find(|x| x.id == "day").unwrap();
         assert_eq!((today.words, today.chapters), (5, 1));
         assert_eq!(by("month").days, 30);
@@ -2202,8 +2213,14 @@ mod tests {
         let all = by("all");
         assert_eq!((all.days, all.words, all.chapters), (7, 40, 4), "the first day on the ledger is the 10th");
         assert!((all.words_per_day - 40.0 / 7.0).abs() < 1e-9);
+        // With a start on file, all time opens there: the 1st, sixteen days.
+        // A start later than the first read does not hide what came before.
+        let since = |day: &str| pace(&l, "2026-01-16T12:00:00Z", Some(day)).unwrap().windows[3].clone();
+        assert_eq!((since("2026-01-01").days, since("2026-01-01").words), (16, 40));
+        assert!((since("2026-01-01").words_per_day - 40.0 / 16.0).abs() < 1e-9);
+        assert_eq!(since("2026-01-14").days, 7);
         // Nothing on the ledger: no pace at all, rather than zeros.
-        assert!(pace(&Ledger::new(), "2026-01-16T12:00:00Z").is_none());
+        assert!(pace(&Ledger::new(), "2026-01-16T12:00:00Z", None).is_none());
         // A damaged ledger is left where it lies and never written over.
         std::fs::write(ledger_path(&home), b"{not json").unwrap();
         mark_read_counted(&home, &w, "Gen", 2, "2026-01-20").unwrap();

@@ -902,7 +902,7 @@ char *plumbline_session_slot(const char *date, uint32_t hour);
 // service time. `minute` is minutes since local midnight (0–1439);
 // `sunday_service` is the config's `sundayService` value, or **-1 when the
 // reader never set one**, which keeps the before-noon rule. With a time set,
-// `"sunday-morning"` runs from half an hour before the service start until 1.5
+// `"sunday-morning"` runs from half an hour before the service start until 3
 // hours after it — see `core::session_slot::slot_for_at`. Engine-independent,
 // never null.
 //
@@ -1446,6 +1446,19 @@ char *plumbline_engine_plan_set_appearance(struct PlumblineEngine *engine,
 // `engine` is a live engine (or null → null); `today` is null or valid
 // NUL-terminated UTF-8.
 char *plumbline_engine_prayers_json(const struct PlumblineEngine *engine, const char *today);
+
+// The prayers the list shows at `today` (`YYYY-MM-DD`) under a daily `cap`
+// (`0` = no limit), as `{ids,total,cap}` — [`prayer::today`] over the home's
+// prayers: least recently prayed first, and the first `cap` of them. `total`
+// is every prayer on the list. No home answers none. Never null on a live
+// engine.
+//
+// # Safety
+// `engine` is a live engine (or null → null); `today` is null or valid
+// NUL-terminated UTF-8.
+char *plumbline_engine_prayers_today_json(const struct PlumblineEngine *engine,
+                                          const char *today,
+                                          uint32_t cap);
 
 // Prayer activity over the reading pace's windows, as
 // `{windows:[{id,days,prayedDays}]}` — [`prayer::pace`] over the home's

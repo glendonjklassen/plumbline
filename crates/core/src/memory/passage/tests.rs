@@ -801,7 +801,7 @@ fn the_pace_counts_a_passages_verses_the_day_it_was_added() {
     for v in 1..=3 {
         home.grade(v, Grade::Good, &day(8));
     }
-    let windows = pace(&home.cards(), &day(8)).unwrap();
+    let windows = pace(&home.cards(), &day(8), None).unwrap();
     let get = |id: &str| windows.iter().find(|w| w.id == id).unwrap();
     assert_eq!((get("day").added, get("day").reviews), (0, 3));
     assert_eq!(get("all").added, 11, "ten in the passage and the one verse");

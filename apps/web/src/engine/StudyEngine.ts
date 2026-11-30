@@ -310,6 +310,18 @@ export class StudyEngine {
   prayers(today: string): any {
     return this.#json("plumbline_engine_prayers_json", today);
   }
+  /** The prayers the list shows today under a daily cap (`cap` 0 = no limit):
+   *  `{ids, total, cap}`, least recently prayed first. */
+  prayersToday(today: string, cap: number): any {
+    const s = this.#call(
+      (n) =>
+        this.#w.takeStr(
+          (this.#w.exports.plumbline_engine_prayers_today_json as Function)(this.#engine, n, cap) as number,
+        ),
+      [today],
+    );
+    return s === null ? null : JSON.parse(s);
+  }
   /** Days prayed on over the reading pace's windows:
    *  `{windows:[{id,days,prayedDays}]}`, empty with no prayers. */
   prayerPace(today: string): any {
@@ -1026,7 +1038,7 @@ export function sessionSlot(w: WasmEngine, date: string, hour: number): string {
 /** `sessionSlot` to the minute, honouring a configured Sunday service time:
  *  `minute` is minutes since local midnight, `sundayService` the config's
  *  value or -1 when the reader never set one (the before-noon rule). With a
- *  time set, `sunday-morning` runs from the service start to 1.5h after. */
+ *  time set, `sunday-morning` runs from half an hour before the service start to 3h after. */
 export function sessionSlotAt(w: WasmEngine, date: string, minute: number, sundayService: number): string {
   const p = w.inStr(date);
   const s = w.takeStr((w.exports.plumbline_session_slot_at as Function)(p, minute, sundayService) as number);
