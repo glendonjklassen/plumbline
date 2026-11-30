@@ -70,6 +70,22 @@
   ten characters as its day: that is the UTC date, which is tomorrow all
   evening west of Greenwich. The shell's `dayStamp()` is the local day as a
   bare date.
+- **All time is the reader's time with the app** (2026-11-29). The Activity
+  card's all-time window opens on the day in `reading/_since.json`
+  (`reading::all_time_from`) for reading, memorization and prayer alike, or at
+  the column's first entry when that is earlier. It is not each column's own
+  first entry: a prayer list begun nine days ago read "prayed 9 of 9 days".
+- **Service detection** (`core::session_slot`, 2026-11-29). The Sunday window
+  is 30 minutes before `config.sundayService` to 3 hours after, so one stored
+  time covers a late service too. The shell asks which seating it is at boot,
+  on a return to the foreground, before a save and once a minute while on
+  screen. A named seating shows a mark in the top bar; a tap on it says why it
+  is there and does nothing else. `config.serviceDetectionOff` (Settings ›
+  Advanced) turns all of it off: every moment is the everyday seating.
+- **A daily prayer limit** (`config.prayersPerDay`, 0 = none, 2026-11-29). The
+  list shows the least recently prayed first (`prayer::today`), judged by the
+  last day prayed BEFORE today, so the day's prayers do not shift as they are
+  prayed. The reminder chip counts only those.
 - **The default theme is Nord** (`config::DEFAULT_THEME`, 2026-11-28) for a
   home that has never chosen one. `ThemeChoice::default()` stays `System`: it
   is what an unreadable token falls back to. The first-ever splash is still

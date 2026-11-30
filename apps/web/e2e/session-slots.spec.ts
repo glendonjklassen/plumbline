@@ -38,13 +38,14 @@ test("a Sunday service time redraws the Sunday seating as its window", async ({ 
       [d, min, svc] as const,
     );
   // Church at 10:30 (630 minutes): the seating runs from half an hour BEFORE the start — arriving
-  // is being there (maintainer, 2026-09-21) — until 1.5 hours after it, so an early Sunday riser
+  // is being there (maintainer, 2026-09-21) — until 3 hours after it (a late service is still the service), so an early Sunday riser
   // resumes their ordinary reading rather than last week's service.
   expect(await at("2026-08-16", 9 * 60 + 59, 630)).toBe("other");
   expect(await at("2026-08-16", 10 * 60, 630)).toBe("sunday-morning");
   expect(await at("2026-08-16", 10 * 60 + 30, 630)).toBe("sunday-morning");
   expect(await at("2026-08-16", 11 * 60 + 59, 630)).toBe("sunday-morning");
-  expect(await at("2026-08-16", 12 * 60, 630)).toBe("sunday-evening");
+  expect(await at("2026-08-16", 13 * 60 + 29, 630)).toBe("sunday-morning");
+  expect(await at("2026-08-16", 13 * 60 + 30, 630)).toBe("sunday-evening");
   // An afternoon congregation's window outranks the noon split.
   expect(await at("2026-08-16", 13 * 60 + 30, 13 * 60)).toBe("sunday-morning");
   // -1 is "never set": the before-noon rule stands, exactly as above.
@@ -251,4 +252,131 @@ test("a window that opens while the reader is here moves the seating, not the re
   expect(
     await page.evaluate(() => (window as any).__plumbline.config.slots["sunday-morning"]),
   ).toMatchObject({ book: "Rom", chapter: 8 });
+});
+
+// ── what the seating DOES, driven by the clock rather than by setting `slot` by hand ───────────
+//
+// The two tests above prove the seating moves. These prove the things that hang off it — the
+// Sunday verse numbers and the bar's service mark — follow a real clock through the app's own
+// paths, because that is the half that shipped untested: reader-typography.spec.ts assigns
+// `slot` directly, so it passes whether or not anything ever asks what time it is (maintainer,
+// 2026-11-29: "today at church my time-sensitive verse numbers didn't work").
+
+/** Verse numbers and words in the last painted frame, off the production paint probe. */
+const paintedFrame = (page: Page): Promise<{ numbers: number; words: number }> =>
+  page.evaluate(() => {
+    const items = (window as any).__plumblinePaint?.items?.deref?.() ?? [];
+    return {
+      numbers: items.filter((i: any) => i.kind === "verseNumber").length,
+      words: items.filter((i: any) => i.kind === "word").length,
+    };
+  });
+const numbersPainted = async (page: Page): Promise<number> => (await paintedFrame(page)).numbers;
+const slotNow = (page: Page): Promise<string> => page.evaluate(() => (window as any).__plumbline.slot);
+const mark = (page: Page) => page.locator("header .seating");
+
+/** Numbers off, except in the Sunday service; church at 10:30. */
+const sundayNumbersOnly = (page: Page) =>
+  page.evaluate((svc) => {
+    const s = (window as any).__plumbline;
+    s.config.sundayService = svc;
+    s.config.verseNumbers = false;
+    s.config.verseNumbersSunday = true;
+    s.saveConfig();
+  }, CHURCH_AT);
+
+// Can fail: nothing below taps, saves, or leaves and returns, so the only thing that can ask the
+// time again is the app's own once-a-minute ask. Without it the seating is still "other" after
+// the clock passes 10:00 and the first poll times out. The clock is INSTALLED, not fixed, so the
+// page's timers run on it and `fastForward` fires the due ones.
+test("a service that starts and ends under an open app turns the Sunday numbers and the mark on and off", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-09-20T09:40:00") }); // a Sunday, before the 10:00 lead
+  await boot(page);
+  await expect.poll(async () => (await paintedFrame(page)).words, { timeout: 90_000 }).toBeGreaterThan(20);
+  await sundayNumbersOnly(page);
+  await expect.poll(() => numbersPainted(page), { timeout: 15_000 }).toBe(0);
+  expect(await slotNow(page)).toBe("other");
+  await expect(mark(page)).toHaveCount(0);
+
+  // 10:05: inside the half hour before a 10:30 service.
+  await page.clock.fastForward(25 * 60_000);
+  await expect.poll(() => slotNow(page), { timeout: 15_000 }).toBe("sunday-morning");
+  await expect.poll(() => numbersPainted(page), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(mark(page)).toHaveAttribute("data-seating", "sunday-morning");
+  await expect(mark(page)).toHaveAccessibleName("Sunday morning");
+
+  // 12:15: the late service, still inside 10:30 + 3 h. Fails against the 90-minute window, which
+  // had closed at noon.
+  await page.clock.fastForward(130 * 60_000);
+  // A negative has no event to wait on: give the minute's ask time to land (it is a few ms), so
+  // this reads the seating AFTER 12:15 was asked about and not the one left over from 10:05.
+  await page.waitForTimeout(500);
+  expect(await slotNow(page)).toBe("sunday-morning");
+  expect(await numbersPainted(page)).toBeGreaterThan(0);
+
+  // 13:35: past 10:30 + 3 h. The numbers go again and the mark names the afternoon.
+  await page.clock.fastForward(80 * 60_000);
+  await expect.poll(() => slotNow(page), { timeout: 15_000 }).toBe("sunday-evening");
+  await expect.poll(() => numbersPainted(page), { timeout: 15_000 }).toBe(0);
+  await expect(mark(page)).toHaveAttribute("data-seating", "sunday-evening");
+});
+
+// Can fail four ways: a boot that does not honour the stored service time leaves the seating
+// "other" at 10:20 (before-noon would need no service time, so the Saturday half pins that the
+// rule in force is the window); a reader that ignored the seating paints no numbers; a mark that
+// still opened History on a tap fails the History count; and a switch that hid only the mark
+// leaves the seating "sunday-morning" and the numbers painted at the end.
+test("opening the app in the service shows the numbers and the mark, a tap explains it, and detection can be turned off", async ({ page }) => {
+  await page.clock.setFixedTime(SATURDAY_NIGHT);
+  await boot(page);
+  await expect.poll(async () => (await paintedFrame(page)).words, { timeout: 90_000 }).toBeGreaterThan(20);
+  await sundayNumbersOnly(page);
+  await expect.poll(() => numbersPainted(page), { timeout: 15_000 }).toBe(0);
+  await expect(mark(page)).toHaveCount(0);
+  // The settings have to be on disk before the reload: flushConfig only queues the save.
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    s.flushConfig();
+    await s.rpc.flush();
+  });
+
+  await page.clock.setFixedTime(SUNDAY_IN_THE_PEW);
+  await page.reload();
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await expect.poll(() => slotNow(page), { timeout: 30_000 }).toBe("sunday-morning");
+  await expect.poll(() => numbersPainted(page), { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(mark(page)).toHaveAttribute("data-seating", "sunday-morning");
+
+  // A tap says why the mark is there and where to turn it off. It opens nothing.
+  await mark(page).click();
+  await expect(page.locator(".toast.brief")).toHaveText(
+    "Service detected: Sunday morning. To turn this off, open Settings, then Advanced.",
+  );
+  await expect(page.locator('[data-surface="history"]')).toHaveCount(0);
+
+  // Detection is an Advanced setting, on by default. Off, this is an ordinary hour: no named
+  // seating, so no mark and no Sunday numbers — at once, with no reload.
+  await page.getByLabel("Menu").click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const advanced = page.locator('[data-surface="settings"] details.advanced');
+  if (!(await advanced.evaluate((d) => (d as HTMLDetailsElement).open))) await advanced.locator("> summary").click();
+  const detection = page.locator('[data-setting="serviceDetection"]');
+  await expect(detection).toBeChecked();
+  await detection.uncheck();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => slotNow(page), { timeout: 15_000 }).toBe("other");
+  await expect(mark(page)).toHaveCount(0);
+  await expect.poll(() => numbersPainted(page), { timeout: 15_000 }).toBe(0);
+
+  // And it stays off: the choice is on disk, so the next open in the pew is ordinary too.
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    s.flushConfig();
+    await s.rpc.flush();
+  });
+  await page.reload();
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await expect.poll(async () => (await paintedFrame(page)).words, { timeout: 90_000 }).toBeGreaterThan(20);
+  expect(await slotNow(page)).toBe("other");
+  await expect(mark(page)).toHaveCount(0);
 });

@@ -320,3 +320,57 @@ test("a prayer has a type, thanks is not answered, and the list filters and page
   await expect(form).toHaveCount(0);
   await expect(page.locator(".pane canvas").first()).toBeVisible();
 });
+
+// A daily limit: the list is the day's prayers, least recently prayed first, and says what it
+// left out. Fails without the feature at the first count (three rows, not two); fails against a
+// limit that re-picked on every tap at "still the same two" (praying for the first would bring
+// the third in); and the reload fails if the limit is not carried through the config.
+test("a daily limit shows that many prayers, least recently prayed first, and keeps them through the day", async ({ page }) => {
+  await boot(page);
+  await openPrayer(page);
+  // A second apart: a prayer's stamp is to the second and order among equals is by id, which is
+  // random, so three added inside one second would come back in any order.
+  for (const title of ["First", "Second", "Third"]) {
+    await addPrayer(page, title);
+    await page.waitForTimeout(1100);
+  }
+  const list = page.locator('[data-surface="prayer-list"] .item .title');
+  // No limit: the whole list, newest first, and nothing said about a limit.
+  await expect(list).toHaveText(["Third", "Second", "First"], { timeout: 30_000 });
+  const limit = page.locator('[data-surface="prayer-limit"]');
+  await expect(limit).toHaveCount(0);
+
+  await page.evaluate(() => (window as any).__plumbline.setPrayersPerDay(2));
+  // Never prayed for, so the oldest lead.
+  await expect(list).toHaveText(["First", "Second"], { timeout: 30_000 });
+  await expect(limit.locator(".note")).toHaveText("Showing 2 of 3");
+  // The reminder counts the day's prayers, not the whole list.
+  await page.locator(".bottom-nav").getByRole("button", { name: "Read", exact: true }).click();
+  await expect(page.locator(".plan-chip-row [data-prayer]")).toHaveAttribute("data-prayer", "2", { timeout: 30_000 });
+  await openPrayer(page);
+
+  // Praying for one keeps it on the day and does not pull the third in.
+  const first = page.locator('[data-surface="prayer-list"] .item', { hasText: "First" });
+  await first.getByRole("button", { name: "Prayed", exact: true }).click();
+  await expect(first.locator("button.primary")).toBeDisabled({ timeout: 30_000 });
+  await expect(list).toHaveText(["First", "Second"]);
+
+  // The rest is one tap away, and back.
+  await limit.getByRole("button", { name: "Show all" }).click();
+  await expect(list).toHaveText(["Third", "Second", "First"]);
+  await expect(limit.locator(".note")).toHaveText("Showing 3 of 3");
+  await limit.getByRole("button", { name: "Show today's prayers" }).click();
+  await expect(list).toHaveText(["First", "Second"]);
+
+  // The limit is a setting: it is in the home, so it is still in force after a reload.
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    s.flushConfig();
+    await s.rpc.flush();
+  });
+  await page.reload();
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await openPrayer(page);
+  await expect(list).toHaveText(["First", "Second"], { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).__plumbline.prayersPerDay)).toBe(2);
+});

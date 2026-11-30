@@ -1151,6 +1151,9 @@ pub struct WireConfigState {
     /// off (additive). Absent → off.
     #[serde(default)]
     pub verse_numbers_sunday: bool,
+    /// Service detection turned off (additive). Absent → on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub service_detection_off: bool,
     /// Sunday service start, minutes since local midnight (additive). Absent =
     /// never set — the Sunday seating keeps its before-noon rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1198,6 +1201,9 @@ pub struct WireConfigState {
     /// limit. Absent → the core's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memorize_per_day: Option<u32>,
+    /// Prayers the prayer list shows a day (additive); `0` or absent is no limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prayers_per_day: Option<u32>,
     /// The reader's chosen language (additive). Absent means "follow the
     /// device": the shell passes its locale to `plumbline_i18n_catalog_json` and
     /// the core resolves it, so a German phone opens in German untouched.
@@ -1364,6 +1370,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         verse_per_line: cfg.verse_per_line,
         page_turn: cfg.page_turn,
         verse_numbers_sunday: cfg.verse_numbers_sunday,
+        service_detection_off: cfg.service_detection_off,
         sunday_service: cfg.sunday_service,
         verse_numbers: cfg.verse_numbers,
         added_italics: cfg.added_italics,
@@ -1386,6 +1393,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
             .collect(),
         akjv_overlay: Some(cfg.akjv_overlay),
         memorize_per_day: Some(cfg.memorize_per_day),
+        prayers_per_day: Some(cfg.prayers_per_day).filter(|n| *n > 0),
         language: (!cfg.language.is_empty()).then(|| cfg.language.clone()),
         concept_study: (!cfg.concept_study.is_empty()).then(|| cfg.concept_study.clone()),
         gospel_thread: (!cfg.gospel_thread.is_empty()).then(|| cfg.gospel_thread.clone()),
@@ -1440,6 +1448,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         verse_per_line: w.verse_per_line,
         page_turn: w.page_turn,
         verse_numbers_sunday: w.verse_numbers_sunday,
+        service_detection_off: w.service_detection_off,
         // Same guard as `core::config::from_wire`: a minute outside the day
         // reads as never-set.
         sunday_service: w.sunday_service.filter(|m| *m < 24 * 60),
@@ -1478,6 +1487,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         // Absent = off (core::config::from_wire): the KJV is the text.
         akjv_overlay: w.akjv_overlay.unwrap_or(false),
         memorize_per_day: w.memorize_per_day.unwrap_or(Config::default().memorize_per_day),
+        prayers_per_day: w.prayers_per_day.unwrap_or(0),
         // Empty means "follow the device", and so does a language this build does not
         // ship — never English by fiat. Validated here, where a shell's value becomes
         // the core's, rather than trusted.

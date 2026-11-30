@@ -305,6 +305,26 @@ pub fn delete(home: impl AsRef<Path>, id: &str) -> Result<Option<String>, Error>
     Ok(Some(lp.prayer.updated))
 }
 
+/// The prayers shown for `today` under a daily `cap` (`0` is no limit): the
+/// list — answered prayers are not on it — least recently prayed first, and
+/// the first `cap` of that.
+///
+/// "Least recently" is judged by the last day prayed BEFORE `today`, never by
+/// today's own mark, so the day's prayers are settled when the day starts:
+/// marking one prayed neither drops it from the day nor pulls the next one in,
+/// which would make the cap a queue with no end. A prayer never prayed for
+/// comes before every prayer that has been; ties go to the older prayer.
+pub fn today<'a>(prayers: &'a [LoadedPrayer], today: &str, cap: u32) -> Vec<&'a Prayer> {
+    let mut on: Vec<&Prayer> = prayers.iter().map(|p| &p.prayer).filter(|p| p.answered.is_none()).collect();
+    let before = |p: &Prayer| p.prayed.iter().rev().find(|d| d.as_str() < today).cloned();
+    // `None < Some`: never prayed sorts first.
+    on.sort_by_cached_key(|p| (before(p), p.created.clone(), p.id.clone()));
+    if cap > 0 {
+        on.truncate(cap as usize);
+    }
+    on
+}
+
 /// One window of prayer activity: the last `days` calendar days through today.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -317,17 +337,20 @@ pub struct PrayerWindow {
     pub prayed_days: u32,
 }
 
-/// The days prayed on today, over the last 7 days, the last 30, and since the
-/// first prayer — the reading pace's windows, each ending at `today`
-/// (`YYYY-MM-DD`, the reader's own day). `None` with no prayers. A day counts
+/// The days prayed on today, over the last 7 days, the last 30, and all time —
+/// the reading pace's windows, each ending at `today` (`YYYY-MM-DD`, the
+/// reader's own day). All time opens on the day the reader started (`since`),
+/// or at the first prayer when that is earlier
+/// ([`crate::reading::all_time_from`]). `None` with no prayers. A day counts
 /// once however many prayers were prayed on it, and a day after today counts in
 /// every window, as the reading pace counts it. A deleted prayer takes its days
 /// with it.
-pub fn pace(prayers: &[LoadedPrayer], today: &str) -> Option<Vec<PrayerWindow>> {
+pub fn pace(prayers: &[LoadedPrayer], today: &str, since: Option<&str>) -> Option<Vec<PrayerWindow>> {
     let today = date_to_days(today)?;
     let prayed: std::collections::BTreeSet<i64> =
         prayers.iter().flat_map(|p| &p.prayer.prayed).filter_map(|d| date_to_days(d)).collect();
     let first = prayers.iter().filter_map(|p| date_to_days(&p.prayer.created)).chain(prayed.first().copied()).min()?;
+    let first = crate::reading::all_time_from(first, since);
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;
         PrayerWindow { id, days, prayed_days: prayed.range(from..).count() as u32 }
@@ -508,11 +531,11 @@ mod tests {
     #[test]
     fn pace_counts_each_day_prayed_once_over_four_windows() {
         let home = scratch("pace");
-        assert!(pace(&load(&home).0, "2026-11-25").is_none(), "no prayers, no windows");
+        assert!(pace(&load(&home).0, "2026-11-25", None).is_none(), "no prayers, no windows");
         add(&home, "a", REQUEST, ID_A, "2026-11-01T00:00:00Z").unwrap();
         add(&home, "b", "praise", ID_B, "2026-11-10T00:00:00Z").unwrap();
         let days = |today: &str| -> Vec<(i64, u32)> {
-            pace(&load(&home).0, today).unwrap().iter().map(|w| (w.days, w.prayed_days)).collect()
+            pace(&load(&home).0, today, None).unwrap().iter().map(|w| (w.days, w.prayed_days)).collect()
         };
         // Nothing prayed yet: the windows are there, and empty.
         assert_eq!(days("2026-11-25"), [(1, 0), (7, 0), (30, 0), (25, 0)]);
@@ -523,6 +546,43 @@ mod tests {
         assert_eq!(days("2026-11-25"), [(1, 1), (7, 2), (30, 3), (25, 3)]);
         // The next day, today has not been prayed on.
         assert_eq!(days("2026-11-26"), [(1, 0), (7, 2), (30, 3), (26, 3)]);
+        // All time is the reader's time with the app, not the prayer list's
+        // age: started 18 August, 100 days through 25 November. A start on
+        // file that is later than the first prayer does not shorten it.
+        let all = |since: &str| pace(&load(&home).0, "2026-11-25", Some(since)).unwrap()[3].clone();
+        assert_eq!((all("2026-08-18").days, all("2026-08-18").prayed_days), (100, 3));
+        assert_eq!(all("2026-11-20").days, 25);
+        assert_eq!(all("not a date").days, 25);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_daily_cap_shows_the_least_recently_prayed_and_holds_through_the_day() {
+        let home = scratch("today");
+        const ID_C: &str = "cccccccccccccccccccccccccccccccc";
+        const ID_D: &str = "dddddddddddddddddddddddddddddddd";
+        for (title, id, at) in [("a", ID_A, "01"), ("b", ID_B, "02"), ("c", ID_C, "03"), ("d", ID_D, "04")] {
+            add(&home, title, REQUEST, id, &format!("2026-11-{at}T00:00:00Z")).unwrap();
+        }
+        let titles = |today: &str, cap: u32| -> String {
+            super::today(&load(&home).0, today, cap).iter().map(|p| p.title.as_str()).collect()
+        };
+        // Never prayed: oldest first. No cap is the whole list in that order.
+        assert_eq!(titles("2026-11-10", 2), "ab");
+        assert_eq!(titles("2026-11-10", 0), "abcd");
+        // Praying for today's two does not change today's two…
+        mark_prayed(&home, ID_A, "2026-11-10").unwrap();
+        mark_prayed(&home, ID_B, "2026-11-10").unwrap();
+        assert_eq!(titles("2026-11-10", 2), "ab");
+        // …and tomorrow the two not prayed for come round.
+        assert_eq!(titles("2026-11-11", 2), "cd");
+        mark_prayed(&home, ID_D, "2026-11-11").unwrap();
+        mark_prayed(&home, ID_C, "2026-11-12").unwrap();
+        // The 13th: a and b (the 10th) before d (the 11th) before c (the 12th).
+        assert_eq!(titles("2026-11-13", 3), "abd");
+        // An answered prayer is off the list and off the day.
+        answer(&home, ID_A, None, "2026-11-13", "2026-11-13T09:00:00Z").unwrap();
+        assert_eq!(titles("2026-11-13", 3), "bdc");
         let _ = std::fs::remove_dir_all(&home);
     }
 

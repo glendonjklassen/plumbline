@@ -2780,6 +2780,26 @@ fn the_prayer_list_round_trips_via_abi() {
         assert_eq!(list(c"2026-11-22")["praying"][0]["prayedToday"], false, "yesterday's prayer is not today's");
         assert_eq!(pace(today), [1, 1, 1, 1]);
         assert_eq!(pace(c"2026-11-22"), [0, 1, 1, 1], "yesterday's prayer is not today's");
+        // All time is counted from the day the reader started, which the
+        // reading map files on its first ask — 14 August, 100 days through
+        // today — not from the first prayer, which was today.
+        let all_days = || -> i64 {
+            let v: Value =
+                serde_json::from_str(&take(plumbline_engine_prayer_pace_json(e, today.as_ptr())).unwrap()).unwrap();
+            v["windows"][3]["days"].as_i64().unwrap()
+        };
+        assert_eq!(all_days(), 1, "no start on file: the first prayer opens the window");
+        // Under a cap of one, today's prayer is the older of the two, neither
+        // having been prayed for before today. Today's own mark on the other
+        // (made above) does not count, or the day's prayers would shift as
+        // they are prayed.
+        let capped: Value =
+            serde_json::from_str(&take(plumbline_engine_prayers_today_json(e, today.as_ptr(), 1)).unwrap()).unwrap();
+        assert_eq!(capped["ids"], serde_json::json!([exams.to_str().unwrap()]));
+        assert_eq!((&capped["total"], &capped["cap"]), (&serde_json::json!(2), &serde_json::json!(1)));
+        let started = c"2026-08-14T12:00:00Z";
+        assert!(take(crate::reading_map::plumbline_engine_reading_books_json(e, started.as_ptr())).is_some());
+        assert_eq!(all_days(), 100);
 
         // An edit carries the title and the type; thanks is never answered.
         assert!(plumbline_engine_prayer_edit(e, exams.as_ptr(), c"Final exams".as_ptr(), thanks.as_ptr(), t2.as_ptr())

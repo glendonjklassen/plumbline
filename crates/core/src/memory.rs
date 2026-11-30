@@ -749,12 +749,13 @@ pub struct MemoryWindow {
 }
 
 /// Reviews done and verses added today, over the last 7 days, the last 30, and
-/// since the first card — each window ending today. `None` with no cards.
-/// Anything stamped after today counts in every window, as the reading pace
-/// counts it.
-pub fn pace(cards: &HashMap<VRef, Card>, now: &str) -> Option<Vec<MemoryWindow>> {
+/// all time — each window ending today. All time opens on the day the reader
+/// started (`since`), or at the first card when that is earlier
+/// ([`crate::reading::all_time_from`]). `None` with no cards. Anything stamped
+/// after today counts in every window, as the reading pace counts it.
+pub fn pace(cards: &HashMap<VRef, Card>, now: &str, since: Option<&str>) -> Option<Vec<MemoryWindow>> {
     let today = date_to_days(now)?;
-    let first = cards.values().filter_map(|c| date_to_days(&c.created)).min()?;
+    let first = crate::reading::all_time_from(cards.values().filter_map(|c| date_to_days(&c.created)).min()?, since);
     let deck = passage::Deck::new(cards);
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;

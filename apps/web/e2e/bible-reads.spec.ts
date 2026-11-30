@@ -130,6 +130,9 @@ test("each part of the Bible is counted by its own least-read chapter", async ({
   await expect(page.locator(".sections")).toHaveCount(0);
   await page.locator(".reads").click();
   await expect(page.locator(".reads")).toHaveAttribute("aria-expanded", "true");
+  // The parts open INSIDE the count's own card, not as a second box under it. Fails against the
+  // two-box layout: there was no shared card, so this locator matched nothing.
+  await expect(page.locator(".reads-card:has(> .reads) > .sections")).toBeVisible();
 
   const row = (name: string) => page.locator(".section", { has: page.locator(".section-name", { hasText: new RegExp(`^${name}$`) }) });
   // The hand count lifts every part alike; the map adds what was read here.

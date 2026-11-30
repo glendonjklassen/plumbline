@@ -116,7 +116,8 @@
   }
 
   // The reader's pace, from the core's day ledger (`reading::pace`): words and
-  // chapters a day over four windows ending today. Today's window is one day,
+  // chapters a day over four windows ending today — today, 7 days, 30 days,
+  // and all time, which opens on the day the reader started with the app. Today's window is one day,
   // so it is shown as totals — what was read today — rather than as a rate. Absent until something has
   // been read through. The window picked is a per-viewer convenience, so it
   // lives in this browser and a failure to store it is harmless.
@@ -172,9 +173,10 @@
   // would always beat the 30 and the 30 always trail all time: an arrow drawn
   // from two divisors, not from how much was read.
   //
-  // The same rule for all three columns, each over its own windows: reading
-  // from its first read, memorization from its first card, prayer from its
-  // first prayer. `rate` is the quantity as a figure per day.
+  // The same rule for all three columns. All time is one span for all of
+  // them — from the day the reader started with the app, which the core
+  // works out — so a prayer list begun last week is measured against the
+  // whole of it. `rate` is the quantity as a figure per day.
   type Trend = { up: boolean; label: string } | null;
   function trendOf<W extends { id: string; days: number }>(windows: W[], rate: (w: W) => number): Trend {
     const at = windows.findIndex((w) => w.id === paceId);
@@ -461,58 +463,62 @@
           <!-- The lifetime counter, beside the coverage bar: one says how far
                through this time you are, the other how many times there have
                been. Unset it is an invitation; set, a tap folds out the same
-               count for each part of the Bible. The bar itself opens the
-               navigator, where the map lives. -->
+               count for each part of the Bible — inside the same card, under
+               a rule, so the parts read as belonging to the count that opened
+               them (they were a second box below it; maintainer, 2026-11-29).
+               The bar itself opens the navigator, where the map lives. -->
           {#if readsSet}
-            <button class="reads" aria-expanded={sectionsOpen} onclick={toggleSections}>
-              <span class="reads-n">{nf.format(reads)}</span>
-              <span class="reads-label">{plural("explore.readsTimes.one", "explore.readsTimes.other", reads)}</span>
-              <svg class="reads-fold" class:open={sectionsOpen} viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-            {#if sectionsOpen}
-              <ul class="sections" aria-label={t("explore.sectionsTitle")}>
-                {#each sections.filter((x) => x.id !== "bible" && x.chapters > 0) as sec (sec.id)}
-                  <li class="section" class:child={sec.depth > 0}>
-                    {#if parents.has(sec.id)}
-                      <div class="section-row">
-                        <span class="section-name">{sec.name}</span>
-                        <span class="section-n">{nf.format(base + Number(sec.reads))}</span>
-                        <span class="section-next">
-                          {t("explore.sectionNext", { ahead: nf.format(sec.ahead), total: nf.format(sec.chapters) })}
-                        </span>
-                      </div>
-                    {:else}
-                      <!-- A leaf part opens onto its books, each counted the same way. -->
-                      <button class="section-row" aria-expanded={openBooks.has(sec.id)} onclick={() => toggleBooks(sec.id)}>
-                        <span class="section-name">{sec.name}</span>
-                        <span class="section-n">{nf.format(base + Number(sec.reads))}</span>
-                        <svg class="books-fold" class:open={openBooks.has(sec.id)} viewBox="0 0 16 16" aria-hidden="true">
-                          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <span class="section-next">
-                          {t("explore.sectionNext", { ahead: nf.format(sec.ahead), total: nf.format(sec.chapters) })}
-                        </span>
-                      </button>
-                      {#if openBooks.has(sec.id)}
-                        <ul class="books" aria-label={sec.name}>
-                          {#each ((sec.books ?? []) as string[]).map((id) => bookById.get(id)).filter((b) => b && b.chapters > 0) as b (b.book)}
-                            <li class="book">
-                              <span class="book-name">{b.name}</span>
-                              <span class="book-n">{nf.format(base + Number(b.reads))}</span>
-                              <span class="book-next">
-                                {t("explore.sectionNext", { ahead: nf.format(b.ahead ?? 0), total: nf.format(b.chapters) })}
-                              </span>
-                            </li>
-                          {/each}
-                        </ul>
+            <div class="reads-card" data-surface="times-through">
+              <button class="reads" aria-expanded={sectionsOpen} onclick={toggleSections}>
+                <span class="reads-n">{nf.format(reads)}</span>
+                <span class="reads-label">{plural("explore.readsTimes.one", "explore.readsTimes.other", reads)}</span>
+                <svg class="reads-fold" class:open={sectionsOpen} viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              {#if sectionsOpen}
+                <ul class="sections" aria-label={t("explore.sectionsTitle")}>
+                  {#each sections.filter((x) => x.id !== "bible" && x.chapters > 0) as sec (sec.id)}
+                    <li class="section" class:child={sec.depth > 0}>
+                      {#if parents.has(sec.id)}
+                        <div class="section-row">
+                          <span class="section-name">{sec.name}</span>
+                          <span class="section-n">{nf.format(base + Number(sec.reads))}</span>
+                          <span class="section-next">
+                            {t("explore.sectionNext", { ahead: nf.format(sec.ahead), total: nf.format(sec.chapters) })}
+                          </span>
+                        </div>
+                      {:else}
+                        <!-- A leaf part opens onto its books, each counted the same way. -->
+                        <button class="section-row" aria-expanded={openBooks.has(sec.id)} onclick={() => toggleBooks(sec.id)}>
+                          <span class="section-name">{sec.name}</span>
+                          <span class="section-n">{nf.format(base + Number(sec.reads))}</span>
+                          <svg class="books-fold" class:open={openBooks.has(sec.id)} viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                          </svg>
+                          <span class="section-next">
+                            {t("explore.sectionNext", { ahead: nf.format(sec.ahead), total: nf.format(sec.chapters) })}
+                          </span>
+                        </button>
+                        {#if openBooks.has(sec.id)}
+                          <ul class="books" aria-label={sec.name}>
+                            {#each ((sec.books ?? []) as string[]).map((id) => bookById.get(id)).filter((b) => b && b.chapters > 0) as b (b.book)}
+                              <li class="book">
+                                <span class="book-name">{b.name}</span>
+                                <span class="book-n">{nf.format(base + Number(b.reads))}</span>
+                                <span class="book-next">
+                                  {t("explore.sectionNext", { ahead: nf.format(b.ahead ?? 0), total: nf.format(b.chapters) })}
+                                </span>
+                              </li>
+                            {/each}
+                          </ul>
+                        {/if}
                       {/if}
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
           {:else}
             <button class="reads unset" onclick={setReads}>
               <span class="reads-label">{t("explore.readsSet")}</span>
@@ -753,8 +759,21 @@
   .reads.unset {
     align-items: center;
   }
-  .reads:hover {
+  .reads:hover,
+  .reads-card:has(> .reads:hover) {
     border-color: var(--gold, #9e7d38);
+  }
+  /* The count and its parts are ONE card: the frame is the card's, the count
+     is its heading row and the parts hang under a rule. */
+  .reads-card {
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 10px;
+    background: var(--paper, #fcf9f4);
+  }
+  .reads-card > .reads {
+    border: none;
+    border-radius: 9px;
+    background: none;
   }
   .reads-fold {
     margin-inline-start: auto;
@@ -772,11 +791,9 @@
      Testaments at the margin, their parts set in under them. */
   .sections {
     list-style: none;
-    margin: -4px 0 0;
-    padding: 6px 14px;
-    border: 1px solid var(--rule, #d8cba8);
-    border-radius: 10px;
-    background: var(--paper, #fcf9f4);
+    margin: 0 14px;
+    padding: 4px 0 6px;
+    border-top: 1px solid var(--rule, #d8cba8);
   }
   .section {
     padding: 7px 0;

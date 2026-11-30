@@ -23,6 +23,7 @@
   import PlanChip from "./PlanChip.svelte";
   import { fade } from "svelte/transition";
   import HistorySheet from "./HistorySheet.svelte";
+  import { SEATING_ICONS, SEATING_LABEL_KEY } from "./seatingIcons";
   import SettingsDialog from "./SettingsDialog.svelte";
   import BackupDialog from "./BackupDialog.svelte";
   import MemorizeHost from "../memorize/MemorizeHost.svelte";
@@ -71,6 +72,13 @@
       // silently. Finishing a chapter is not something to congratulate.
     }),
   );
+
+  /** The service the app takes the reader to be in, for the bar's mark: a
+   *  named seating only (the everyday one is the absence of a mark). It is the
+   *  one place the seating can be SEEN — everything else it does (the place it
+   *  reopens, the Sunday verse numbers) is otherwise taken on trust. With
+   *  service detection off there is never a named seating, so never a mark. */
+  const seating = $derived(s.slot && SEATING_ICONS[s.slot] ? s.slot : null);
 
   const subtitle = $derived.by(() => {
     const p = s.panes[s.activePane];
@@ -365,6 +373,19 @@
       {/each}
     </nav>
     <span class="spacer"></span>
+    <!-- A tap says why the mark is there and where to turn it off, and does
+         nothing else (maintainer, 2026-11-29). -->
+    {#if seating}
+      <button
+        class="seating"
+        data-seating={seating}
+        aria-label={t(SEATING_LABEL_KEY[seating])}
+        title={t(SEATING_LABEL_KEY[seating])}
+        onclick={() => s.showToast(t("shell.serviceWhy", { service: t(SEATING_LABEL_KEY[seating!]) }))}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SEATING_ICONS[seating]} /></svg>
+      </button>
+    {/if}
     <button class="glass" onclick={openSearch} aria-label={t("common.openSearch")}>⌕</button>
     <button class="menu-btn" onclick={() => (s.menuOpen = !s.menuOpen)} aria-label={t("common.menu")}>≡</button>
   </header>
@@ -658,6 +679,28 @@
      destination switcher there) but the passage goes with the reader. */
   .subtitle.solo,
   .frame:not([data-screen="read"]) .subtitle {
+    display: none;
+  }
+  /* The service mark: a small faded glyph in a full-size tap target. Reader
+     only, like the passage it sits beside. */
+  .seating {
+    flex: none;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--faded, #8a8276);
+  }
+  .seating svg {
+    width: calc(17px * var(--uiScale, 1));
+    height: calc(17px * var(--uiScale, 1));
+    fill: currentColor;
+  }
+  .seating:hover {
+    color: var(--gold, #9e7d38);
+  }
+  .frame:not([data-screen="read"]) .seating {
     display: none;
   }
   .browse {

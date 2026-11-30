@@ -111,6 +111,12 @@ pub struct Config {
     /// during the Sunday-morning seating — for a reader whose church reads
     /// another translation and follows along by number.
     pub verse_numbers_sunday: bool,
+    /// Turn service detection off: no seating but the everyday one, so no
+    /// separate place per service, no Sunday verse numbers and no mark in the
+    /// top bar ([`crate::session_slot`]). The shell enforces it by not asking.
+    /// Stored as the opt-out, so detection is on for every home that never
+    /// said otherwise and the default file is unchanged.
+    pub service_detection_off: bool,
     /// Paint the small leading verse numbers. A layout input, not a paint flag:
     /// see `plumbline_layout::LayoutConfig`.
     pub verse_numbers: bool,
@@ -137,7 +143,7 @@ pub struct Config {
     /// The reader's home church, attached to the links this reader shares.
     pub church: Church,
     /// Sunday service start, minutes since local midnight. Set, the
-    /// `sunday-morning` seating is this time until 1.5 hours after
+    /// `sunday-morning` seating is this time until 3 hours after
     /// ([`crate::session_slot::slot_for_at`]); unset keeps the before-noon rule.
     pub sunday_service: Option<u32>,
     /// The plain-English overlay (the AKJV delta) on the reader. Reader-only:
@@ -147,6 +153,9 @@ pub struct Config {
     /// ([`crate::memory::today_queue`]); `0` is no limit. The hub's own
     /// "Review due" ignores it: the cap paces the tile, not the reader.
     pub memorize_per_day: u32,
+    /// How many prayers the prayer list shows a day
+    /// ([`crate::prayer::today`]); `0` is no limit, and the default.
+    pub prayers_per_day: u32,
     /// The reader's language ([`crate::i18n::Lang::code`]). Empty = follow the
     /// device, not English: storing "en" on the first resolve would freeze a
     /// German reader into English. Only an explicit choice is written.
@@ -324,6 +333,7 @@ impl Default for Config {
             verse_per_line: false,
             page_turn: false,
             verse_numbers_sunday: false,
+            service_detection_off: false,
             verse_numbers: true,
             added_italics: true,
             theme: DEFAULT_THEME,
@@ -337,6 +347,7 @@ impl Default for Config {
             sunday_service: None,
             akjv_overlay: false,
             memorize_per_day: 10,
+            prayers_per_day: 0,
             localized_lexicon_off: false,
             language: String::new(),
             concept_study: String::new(),
@@ -391,6 +402,9 @@ struct ConfigWire {
     /// Absent → off, and off is not written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     verse_numbers_sunday: bool,
+    /// Absent → detection is on, and that is not written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    service_detection_off: bool,
     /// `default_true`, not serde's `bool` default: absent in an older file means
     /// the numbers and italics that reader has always had, not their removal.
     #[serde(default = "default_true")]
@@ -427,6 +441,9 @@ struct ConfigWire {
     akjv_overlay: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     memorize_per_day: Option<u32>,
+    /// Absent → no limit, and no limit is not written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prayers_per_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -588,6 +605,7 @@ impl Config {
             verse_per_line: w.verse_per_line,
             page_turn: w.page_turn,
             verse_numbers_sunday: w.verse_numbers_sunday,
+            service_detection_off: w.service_detection_off,
             verse_numbers: w.verse_numbers,
             added_italics: w.added_italics,
             theme: ThemeChoice::parse(&w.theme).unwrap_or_default(),
@@ -613,6 +631,7 @@ impl Config {
             localized_lexicon_off: w.localized_lexicon_off.unwrap_or(false),
             akjv_overlay: w.akjv_overlay.unwrap_or(false),
             memorize_per_day: w.memorize_per_day.unwrap_or(Config::default().memorize_per_day),
+            prayers_per_day: w.prayers_per_day.unwrap_or(0),
             // A language this build does not ship reads as "follow the device",
             // not English.
             language: match w.language.as_deref() {
@@ -682,6 +701,7 @@ impl Config {
             verse_per_line: self.verse_per_line,
             page_turn: self.page_turn,
             verse_numbers_sunday: self.verse_numbers_sunday,
+            service_detection_off: self.service_detection_off,
             verse_numbers: self.verse_numbers,
             added_italics: self.added_italics,
             theme: self.theme.token().to_string(),
@@ -705,6 +725,7 @@ impl Config {
             localized_lexicon_off: Some(self.localized_lexicon_off),
             akjv_overlay: Some(self.akjv_overlay),
             memorize_per_day: Some(self.memorize_per_day),
+            prayers_per_day: Some(self.prayers_per_day).filter(|n| *n > 0),
             language: (!self.language.is_empty()).then(|| self.language.clone()),
             concept_study: (!self.concept_study.is_empty()).then(|| self.concept_study.clone()),
             gospel_thread: (!self.gospel_thread.is_empty()).then(|| self.gospel_thread.clone()),
@@ -927,6 +948,7 @@ mod tests {
             verse_per_line: true,
             page_turn: true,
             verse_numbers_sunday: true,
+            service_detection_off: true,
             verse_numbers: false,
             added_italics: false,
             theme: ThemeChoice::Night,
@@ -943,6 +965,7 @@ mod tests {
             ],
             akjv_overlay: true,
             memorize_per_day: 25,
+            prayers_per_day: 5,
             language: "de".to_string(),
             concept_study: "run-grace".to_string(),
             gospel_thread: "My Gospel Walk".to_string(),
@@ -1305,6 +1328,7 @@ mod tests {
         let cfg = Config {
             page_turn: true,
             verse_numbers_sunday: true,
+            service_detection_off: true,
             sunday_service: Some(10 * 60 + 30),
             ..Config::default()
         };
@@ -1313,6 +1337,8 @@ mod tests {
         assert!(text.contains("\"pageTurn\": true"));
         assert!(text.contains("\"verseNumbersSunday\": true"));
         assert!(load_from(&path).0.verse_numbers_sunday);
+        assert!(text.contains("\"serviceDetectionOff\": true"));
+        assert!(load_from(&path).0.service_detection_off);
         assert!(text.contains("\"sundayService\": 630"));
         let (back, _) = load_from(&path);
         assert!(back.page_turn);
