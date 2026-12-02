@@ -335,6 +335,11 @@ pub struct PrayerWindow {
     pub days: i64,
     /// Days in the window on which any prayer was marked prayed.
     pub prayed_days: u32,
+    /// Days in the period this window is measured against
+    /// ([`crate::reading::baseline`]); 0 when there is none.
+    pub prev_days: i64,
+    /// Days prayed on in that period.
+    pub prev_prayed_days: u32,
 }
 
 /// The days prayed on today, over the last 7 days, the last 30, and all time —
@@ -347,15 +352,37 @@ pub struct PrayerWindow {
 /// with it.
 pub fn pace(prayers: &[LoadedPrayer], today: &str, since: Option<&str>) -> Option<Vec<PrayerWindow>> {
     let today = date_to_days(today)?;
-    let prayed: std::collections::BTreeSet<i64> =
-        prayers.iter().flat_map(|p| &p.prayer.prayed).filter_map(|d| date_to_days(d)).collect();
+    let prayed = prayed_days(prayers);
     let first = prayers.iter().filter_map(|p| date_to_days(&p.prayer.created)).chain(prayed.first().copied()).min()?;
     let first = crate::reading::all_time_from(first, since);
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;
-        PrayerWindow { id, days, prayed_days: prayed.range(from..).count() as u32 }
+        let prev = crate::reading::baseline(id, days, today, first);
+        PrayerWindow {
+            id,
+            days,
+            prayed_days: prayed.range(from..).count() as u32,
+            prev_days: prev.map_or(0, |(a, b)| b - a + 1),
+            prev_prayed_days: prev.map_or(0, |(a, b)| prayed.range(a..=b).count() as u32),
+        }
     };
     Some(vec![window("day", 1), window("week", 7), window("month", 30), window("all", (today - first).max(0) + 1)])
+}
+
+/// Every day on which any prayer was marked prayed.
+fn prayed_days(prayers: &[LoadedPrayer]) -> std::collections::BTreeSet<i64> {
+    prayers.iter().flat_map(|p| &p.prayer.prayed).filter_map(|d| date_to_days(d)).collect()
+}
+
+/// The Activity card's strip for prayer ([`crate::reading::recent`]): 1 for a
+/// day prayed on, 0 otherwise. `None` with no prayers, as [`pace`].
+pub fn recent(prayers: &[LoadedPrayer], today: &str) -> Option<Vec<u8>> {
+    let today = date_to_days(today)?;
+    if prayers.is_empty() {
+        return None;
+    }
+    let prayed = prayed_days(prayers);
+    Some(crate::reading::recent(today, |d| u8::from(prayed.contains(&d))))
 }
 
 #[cfg(test)]
@@ -553,6 +580,23 @@ mod tests {
         assert_eq!((all("2026-08-18").days, all("2026-08-18").prayed_days), (100, 3));
         assert_eq!(all("2026-11-20").days, 25);
         assert_eq!(all("not a date").days, 25);
+        // Each window against the period before it: with that start, the 7
+        // days before the last 7 (12th..18th) hold no day prayed, and the 7
+        // before today (18th..24th) hold the 20th. The 30 before the last 30
+        // (27 Sept..26 Oct) are within the reader's time and empty; all time
+        // has no period. Without a start on file nothing reaches back far
+        // enough but today's 7 days (the list began on the 1st).
+        let prev = |since: Option<&str>| -> Vec<(i64, u32)> {
+            pace(&load(&home).0, "2026-11-25", since)
+                .unwrap()
+                .iter()
+                .map(|w| (w.prev_days, w.prev_prayed_days))
+                .collect()
+        };
+        assert_eq!(prev(Some("2026-08-18")), [(7, 1), (7, 0), (30, 0), (0, 0)]);
+        assert_eq!(prev(None), [(7, 1), (7, 0), (0, 0), (0, 0)]);
+        // The strip, 19th to 25th: prayed on the 20th and the 25th.
+        assert_eq!(recent(&load(&home).0, "2026-11-25").unwrap(), [0, 1, 0, 0, 0, 0, 1]);
         let _ = std::fs::remove_dir_all(&home);
     }
 

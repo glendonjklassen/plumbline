@@ -347,6 +347,41 @@ impl Deck {
             .collect()
     }
 
+    /// The review log's rows ([`super::review_log`]).
+    pub fn log(&self, now: &str) -> Vec<LogRow> {
+        let Some(today) = date_to_days(now) else { return Vec::new() };
+        let from = today - LOG_DAYS + 1;
+        let mut rows: Vec<(Option<i64>, LogRow)> = self
+            .slots
+            .iter()
+            .map(|slot| {
+                let mut days = vec![LOG_NONE; LOG_DAYS as usize];
+                let mut last = None;
+                for r in slot.verses.iter().filter_map(|v| self.cards.get(v)).flat_map(|c| &c.reviews) {
+                    let Some(d) = date_to_days(&r.at) else { continue };
+                    last = last.max(Some(d));
+                    if let Some(cell) = usize::try_from(d - from).ok().and_then(|i| days.get_mut(i)) {
+                        if !r.grade.passed() {
+                            *cell = LOG_FORGOT;
+                        } else if *cell == LOG_NONE {
+                            *cell = LOG_PASSED;
+                        }
+                    }
+                }
+                let row = LogRow {
+                    ref_key: slot.head.ref_key(),
+                    label: slot.label.clone(),
+                    days,
+                    last: last.map(days_to_date),
+                };
+                (last, row)
+            })
+            .collect();
+        // Stable, so reading order holds within a day and among the unreviewed.
+        rows.sort_by_key(|(last, _)| std::cmp::Reverse(*last));
+        rows.into_iter().map(|(_, row)| row).collect()
+    }
+
     /// Every verse being memorized, once, in reading order, with its card if
     /// the reader has reached it.
     pub fn verses(&self) -> Vec<(VRef, Option<&Card>)> {

@@ -3929,7 +3929,8 @@ pub unsafe extern "C" fn plumbline_engine_memory_due_json(
 }
 
 /// The coverage-map data at `now`: per-verse standing (mastery + recency) plus
-/// the 8-section rollup, as `{verses:[...],sections:[...]}`.
+/// the 8-section rollup and the review log, as
+/// `{verses:[...],cards:[...],sections:[...],log:[{ref,label,days,last?}]}`.
 ///
 /// # Safety
 /// `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
@@ -3947,6 +3948,7 @@ pub unsafe extern "C" fn plumbline_engine_memory_coverage_json(
             verses: memory::coverage(&cards, now),
             cards: memory::card_list(&cards, now),
             sections: memory::coverage_by_section(&cards),
+            log: memory::review_log(&cards, now),
         })
     })
 }

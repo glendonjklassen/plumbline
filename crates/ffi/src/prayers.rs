@@ -87,6 +87,8 @@ struct WirePrayers {
 #[derive(Serialize)]
 struct WirePrayerPace {
     windows: Vec<prayer::PrayerWindow>,
+    /// [`prayer::recent`]; empty with no prayers.
+    recent: Vec<u8>,
 }
 
 fn wire(p: &prayer::Prayer, today: &str) -> WirePrayer {
@@ -182,7 +184,7 @@ pub unsafe extern "C" fn plumbline_engine_prayers_today_json(
 }
 
 /// Prayer activity over the reading pace's windows, as
-/// `{windows:[{id,days,prayedDays}]}` — [`prayer::pace`] over the home's
+/// `{windows:[{id,days,prayedDays,prevDays,prevPrayedDays}],recent}` — [`prayer::pace`] over the home's
 /// prayers at `today` (`YYYY-MM-DD`). No prayers, or no home, answers no
 /// windows. Never null on a live engine.
 ///
@@ -199,7 +201,8 @@ pub unsafe extern "C" fn plumbline_engine_prayer_pace_json(
         let all = e.home.as_ref().map(|h| prayer::load(h).0).unwrap_or_default();
         let since = e.home.as_ref().and_then(plumbline_core::reading::since);
         let windows = opt_str(today).and_then(|t| prayer::pace(&all, t, since.as_deref())).unwrap_or_default();
-        out_json(&WirePrayerPace { windows })
+        let recent = opt_str(today).and_then(|t| prayer::recent(&all, t)).unwrap_or_default();
+        out_json(&WirePrayerPace { windows, recent })
     })
 }
 

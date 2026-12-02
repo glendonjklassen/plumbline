@@ -1653,6 +1653,8 @@ pub struct WireMemoryCoverage {
     /// One row per card, for the hub's list (additive).
     pub cards: Vec<memory::CardSummary>,
     pub sections: Vec<memory::SectionCoverage>,
+    /// The review log: each hub row against the last 14 days (additive).
+    pub log: Vec<memory::LogRow>,
 }
 
 /// The activity heatmap: reviews per calendar day, oldest first.

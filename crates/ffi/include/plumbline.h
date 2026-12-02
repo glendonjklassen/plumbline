@@ -1034,7 +1034,8 @@ char *plumbline_engine_memory_card_json(const struct PlumblineEngine *engine,
 char *plumbline_engine_memory_due_json(const struct PlumblineEngine *engine, const char *now);
 
 // The coverage-map data at `now`: per-verse standing (mastery + recency) plus
-// the 8-section rollup, as `{verses:[...],sections:[...]}`.
+// the 8-section rollup and the review log, as
+// `{verses:[...],cards:[...],sections:[...],log:[{ref,label,days,last?}]}`.
 //
 // # Safety
 // `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
@@ -1282,13 +1283,14 @@ char *plumbline_engine_memory_next_json(const struct PlumblineEngine *engine,
                                         const char *now);
 
 // Memorization activity over the reading pace's windows, as
-// `{windows:[{id,days,reviews,added}]}` — [`memory::pace`] over the home's
+// `{windows:[{id,days,reviews,added,kept,prevDays,prevReviews,prevAdded,prevKept}],recent}` — [`memory::pace`] over the home's
 // cards at `now` (RFC3339 UTC). No cards, or no home, answers no windows.
 // Never null on a live engine.
 //
 // # Safety
 // `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
-char *plumbline_engine_memory_pace_json(const struct PlumblineEngine *engine, const char *now);
+char *plumbline_engine_memory_pace_json(const struct PlumblineEngine *engine,
+                                        const char *now);
 
 // Today's memorization queue under a daily `cap` (`0` = no limit), as
 // `{refs, dueTotal, reviewedToday, cap}` — [`memory::today_queue`] over the
@@ -1461,14 +1463,15 @@ char *plumbline_engine_prayers_today_json(const struct PlumblineEngine *engine,
                                           uint32_t cap);
 
 // Prayer activity over the reading pace's windows, as
-// `{windows:[{id,days,prayedDays}]}` — [`prayer::pace`] over the home's
+// `{windows:[{id,days,prayedDays,prevDays,prevPrayedDays}],recent}` — [`prayer::pace`] over the home's
 // prayers at `today` (`YYYY-MM-DD`). No prayers, or no home, answers no
 // windows. Never null on a live engine.
 //
 // # Safety
 // `engine` is a live engine (or null → null); `today` is null or valid
 // NUL-terminated UTF-8.
-char *plumbline_engine_prayer_pace_json(const struct PlumblineEngine *engine, const char *today);
+char *plumbline_engine_prayer_pace_json(const struct PlumblineEngine *engine,
+                                        const char *today);
 
 // Add a prayer of type `kind` (one of the `kinds` ids). `stamp` is a
 // caller-supplied UTC timestamp. An empty title and an unknown type are

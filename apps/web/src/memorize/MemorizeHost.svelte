@@ -1,6 +1,6 @@
 <script lang="ts">
   // Memorization (manifest §Memorization, Android-hub layout): a hub listing
-  // every card with Review due / Coverage & activity, the SM-2 review drill
+  // every card with Review due / Review log, the SM-2 review drill
   // (first letters / blank-out slider / typed recall + four grades), and the
   // stats view (8-section coverage rollup + reviews-per-day activity).
   //
@@ -15,10 +15,10 @@
   // second-biggest surface should not feel like a confirmation prompt.
   import { untrack } from "svelte";
   import { getSession } from "../state/session.svelte";
-  import { nowStamp } from "../engine/StudyEngine";
+  import { localDay, nowStamp } from "../engine/StudyEngine";
   import { dispatchLink } from "../study/links";
   import ScreenBar from "../lib/ScreenBar.svelte";
-  import { plural, t } from "../lib/i18n.svelte";
+  import { dateLocale, plural, t } from "../lib/i18n.svelte";
 
   const MAX_BLANK_LEVEL = 4; // core memory::MAX_BLANK_LEVEL
 
@@ -96,7 +96,28 @@
   let opening = $state(false);
   /** Bumped per row opened, so an answer for a row already left is dropped. */
   let openSeq = 0;
-  let mode = $state<"first" | "blank" | "typed">("first");
+  // The drill the reader last chose, kept on this device: someone who types
+  // their verses does not want first letters back on every verse. A per-viewer
+  // convenience, so a failure to store it is harmless.
+  type Mode = "first" | "blank" | "typed";
+  const MODE_KEY = "plumbline:drillMode";
+  function readMode(): Mode {
+    try {
+      const v = localStorage.getItem(MODE_KEY);
+      return v === "blank" || v === "typed" ? v : "first";
+    } catch {
+      return "first";
+    }
+  }
+  let mode = $state<Mode>(readMode());
+  function pickMode(m: Mode): void {
+    mode = m;
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }
   let level = $state(2);
   let typed = $state("");
   let score = $state<any>(null);
@@ -116,7 +137,6 @@
       // slice) is walked as given; one card from the hub's drill button; else
       // everything due.
       queue = v.queue ? [...v.queue] : v.only ? [v.only] : [...dueRefs];
-      mode = "first";
       typed = "";
       score = null;
       // The hub's drill button is "let me practise this": a row with nothing
@@ -187,7 +207,6 @@
   function nextVerse(): void {
     typed = "";
     score = null;
-    mode = "first";
     if (pending.length === 0 && fresh.length === 0) void openRow(qi + 1);
   }
 
@@ -223,11 +242,39 @@
     mature: "var(--tierHuman, #6f8f6a)",
   };
 
-  const activity = $derived.by(() => {
-    void s.studyEpoch;
-    return view?.view === "stats" ? ((s.q("memoryActivity")?.days ?? []) as { day: string; reviews: number }[]) : [];
+  const MASTERY_KEY: Record<string, string> = {
+    new: "memorize.masteryNew",
+    learning: "memorize.masteryLearning",
+    young: "memorize.masteryYoung",
+    mature: "memorize.masteryMature",
+  };
+
+  // The review log (`memory::review_log`): every row of the hub against the
+  // last 14 days, a dot on each day it was reviewed. It replaced a table of
+  // counts by section and a bar per day (2026-12-01), which said how much was
+  // reviewed and never which verses.
+  type LogRow = { ref: string; label: string; days: number[]; last?: string };
+  const log = $derived((coverage?.log ?? []) as LogRow[]);
+  const fromParts = (ymd: string): Date => {
+    const [y, m, d] = ymd.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  };
+  /** The columns, oldest first and today last, as the core counts them. */
+  const logDays = $derived.by(() => {
+    void stamp;
+    const n = log[0]?.days.length ?? 0;
+    const today = fromParts(localDay());
+    return Array.from({ length: n }, (_, i) => {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (n - 1 - i));
+      return {
+        n: d.getDate(),
+        full: d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" }),
+      };
+    });
   });
-  const maxReviews = $derived(Math.max(1, ...activity.map((d) => d.reviews)));
+  const shortDay = (ymd: string): string =>
+    fromParts(ymd).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
+  const LOG_LABEL: Record<number, string> = { 1: "memorize.logReviewed", 2: "memorize.logForgot" };
 </script>
 
 {#if view}
@@ -278,7 +325,9 @@
           {#each coverage.cards as v (v.ref)}
             <div class="card">
               <button class="ref" onclick={() => goRef(v.ref)}>{v.label ?? v.ref}</button>
-              <span class="mastery" style:color={masteryColor[v.mastery] ?? "inherit"}>{v.mastery}</span>
+              <span class="mastery" style:color={masteryColor[v.mastery] ?? "inherit"}>
+                {MASTERY_KEY[v.mastery] ? t(MASTERY_KEY[v.mastery]) : v.mastery}
+              </span>
               {#if v.verses > 1}
                 <span class="progress">{t("memorize.progress", { learned: v.learned ?? 0, n: v.verses })}</span>
               {/if}
@@ -288,6 +337,7 @@
               <button
                 class="remove"
                 title={t("memorize.removeCard")}
+                aria-label={`${t("memorize.removeCard")}: ${v.label ?? v.ref}`}
                 onclick={() => void removeCard(v.ref, v.label ?? v.ref)}>✕</button
               >
             </div>
@@ -316,9 +366,9 @@
             <p class="leadin" data-surface="memorize-leadin" aria-label={t("memorize.leadIn")}>{drill.leadIn.text}</p>
           {/if}
           <div class="modes">
-            <button class:checked={mode === "first"} onclick={() => (mode = "first")}>{t("memorize.modeFirst")}</button>
-            <button class:checked={mode === "blank"} onclick={() => (mode = "blank")}>{t("memorize.modeBlank")}</button>
-            <button class:checked={mode === "typed"} onclick={() => (mode = "typed")}>{t("memorize.modeTyped")}</button>
+            <button class:checked={mode === "first"} onclick={() => pickMode("first")}>{t("memorize.modeFirst")}</button>
+            <button class:checked={mode === "blank"} onclick={() => pickMode("blank")}>{t("memorize.modeBlank")}</button>
+            <button class:checked={mode === "typed"} onclick={() => pickMode("typed")}>{t("memorize.modeTyped")}</button>
           </div>
           {#if mode === "first"}
             <p class="drilltext">{drill.firstLetters}</p>
@@ -355,37 +405,44 @@
       </div>
     {:else}
       <div class="content">
-        <table class="sections">
-          <thead>
-            <tr>
-              <th>{t("memorize.colSection")}</th>
-              <th>{t("memorize.colCards")}</th>
-              <th>{t("memorize.colMature")}</th>
-              <th>{t("memorize.colReviews")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each coverage?.sections ?? [] as sec (sec.label)}
-              <tr>
-                <td>{sec.label}</td>
-                <td>{sec.cards}</td>
-                <td>{sec.mature}</td>
-                <td>{sec.reviews}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        <h3>{t("memorize.activity")}</h3>
-        {#if activity.length === 0}
-          <p class="empty">{t("memorize.noReviews")}</p>
+        {#if log.length === 0}
+          <p class="empty">{t("memorize.empty")}</p>
         {:else}
-          {#each [...activity].reverse().slice(0, 30) as d (d.day)}
-            <div class="day">
-              <span class="date">{d.day}</span>
-              <span class="daybar" style:width="{(d.reviews / maxReviews) * 60}%"></span>
-              <span class="count">{d.reviews}</span>
-            </div>
-          {/each}
+          <!-- Verses down, days across, today last. A dot is a day the row was
+               reviewed; a row with none in sight says when it last was. -->
+          <p class="log-key">
+            <span class="dot" data-day="1"></span>{t("memorize.logReviewed")}
+            <span class="dot" data-day="2"></span>{t("memorize.logForgot")}
+          </p>
+          <table class="log" data-surface="memorize-log">
+            <thead>
+              <tr>
+                <td></td>
+                {#each logDays as d, i (i)}
+                  <th scope="col" class:today={i === logDays.length - 1} title={d.full} aria-label={d.full}>{d.n}</th>
+                {/each}
+              </tr>
+            </thead>
+            <tbody>
+              {#each log as row (row.ref)}
+                <tr data-ref={row.ref}>
+                  <th scope="row">
+                    <button class="ref" onclick={() => goRef(row.ref)}>{row.label}</button>
+                    {#if !row.last}
+                      <span class="log-last">{t("memorize.logNever")}</span>
+                    {:else if row.days.every((d) => d === 0)}
+                      <span class="log-last">{t("memorize.logLast", { date: shortDay(row.last) })}</span>
+                    {/if}
+                  </th>
+                  {#each row.days as d, i (i)}
+                    <td class:today={i === row.days.length - 1}>
+                      {#if LOG_LABEL[d]}<span class="dot" data-day={d} role="img" aria-label={t(LOG_LABEL[d])}></span>{/if}
+                    </td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
         {/if}
       </div>
     {/if}
@@ -594,47 +651,60 @@
   .grades button:hover {
     border-color: var(--gold, #9e7d38);
   }
-  .sections {
+  /* The review log: a row per verse, a narrow column per day. */
+  .log {
     border-collapse: collapse;
-    font-size: calc(14px * var(--uiScale, 1));
     width: 100%;
+    font-size: calc(14px * var(--uiScale, 1));
   }
-  .sections th,
-  .sections td {
-    text-align: start;
-    padding: 3px 8px 3px 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--rule, #d8cba8) 55%, transparent);
-  }
-  .sections th {
+  .log thead th {
+    font-size: calc(10.5px * var(--uiScale, 1));
+    font-weight: 400;
     color: var(--faded, #8a8276);
-    font-weight: 500;
+    padding: 0 0 4px;
+    text-align: center;
+  }
+  .log tbody th {
+    text-align: start;
+    font-weight: 400;
+    padding: 5px 6px 5px 0;
+  }
+  .log tbody tr {
+    border-top: 1px solid color-mix(in srgb, var(--rule, #d8cba8) 55%, transparent);
+  }
+  .log td {
+    width: calc(15px * var(--uiScale, 1));
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .log .today {
+    background: color-mix(in srgb, var(--gold, #9e7d38) 10%, transparent);
+  }
+  .log-last {
+    display: block;
     font-size: calc(12px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
   }
-  h3 {
-    font-size: calc(13px * var(--uiScale, 1));
-    color: var(--section, #a0894a);
-    margin-top: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-  }
-  .day {
+  .log-key {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    margin: 0 0 8px;
     font-size: calc(12.5px * var(--uiScale, 1));
-  }
-  .date {
     color: var(--faded, #8a8276);
-    width: 6.5em;
   }
-  .daybar {
+  .log-key .dot:not(:first-child) {
+    margin-inline-start: 10px;
+  }
+  .dot {
     display: inline-block;
-    height: 9px;
-    background: var(--gold, #9e7d38);
-    border-radius: 3px;
-    min-width: 2px;
+    width: calc(8px * var(--uiScale, 1));
+    height: calc(8px * var(--uiScale, 1));
+    border-radius: 50%;
+    background: var(--tierHuman, #6f8f6a);
   }
-  .count {
-    color: var(--faded, #8a8276);
+  .dot[data-day="2"] {
+    background: var(--tierResearch, #b04a3a);
   }
 </style>

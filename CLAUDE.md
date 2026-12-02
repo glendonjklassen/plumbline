@@ -75,6 +75,20 @@
   (`reading::all_time_from`) for reading, memorization and prayer alike, or at
   the column's first entry when that is earlier. It is not each column's own
   first entry: a prayer list begun nine days ago read "prayed 9 of 9 days".
+- **Activity is measured against the period before** (2026-12-01,
+  `reading::baseline`). The last 7 days against the 7 before, the 30 against
+  the 30 before, today against the daily figure of the 7 days before it; all
+  time has no arrow, and neither does a window whose earlier period the
+  reader's time with the app does not cover. It was the next broader window,
+  which contains the one measured, so a rising window could be marked down.
+  Today draws no down arrow. The card's mark is a tick when every practice is
+  at 90% of the earlier period or better and a star when one is also 10% up;
+  there is no mark for falling behind. Memorization is judged by the days its
+  reviews were kept up (`memory::Upkeep`), not by how many there were: a
+  schedule asks for fewer as verses mature.
+- **Memorize has a review log, not stats** (2026-12-01, `memory::review_log`):
+  each hub row against the last 14 days, a dot on a day it was reviewed. The
+  table of counts by section and the bar per day are gone.
 - **Service detection** (`core::session_slot`, 2026-11-29). The Sunday window
   is 30 minutes before `config.sundayService` to 3 hours after, so one stored
   time covers a late service too. The shell asks which seating it is at boot,

@@ -120,10 +120,44 @@ test("a navigation stamps the seating it was made in", async ({ page }) => {
     s.slot = "other";
     s.navigate(0, "Gen", 1);
   });
+  // Each entry also carries the reader's own day, for the sheet's date.
+  const d = new Date();
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   expect(await page.evaluate(() => (window as any).__plumbline.config.history.slice(0, 2))).toEqual([
-    { book: "Gen", chapter: 1 },
-    { book: "Ps", chapter: 23, slot: "sunday-morning" },
+    { book: "Gen", chapter: 1, day },
+    { book: "Ps", chapter: 23, slot: "sunday-morning", day },
   ]);
+});
+
+// The sheet says when. Can it fail? Three entries dated today, yesterday and
+// 2025-03-09: the first two read as words and the third as a date with its
+// year, since it is another one. A sheet that prints the stored string shows
+// "2025-03-09"; one that parses it as UTC shows the 8th west of Greenwich. A
+// run takes the day of its most recent entry, and an entry from before days
+// were stamped shows none.
+test("each line says when it was read", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    s.config.history = [
+      { book: "Gen", chapter: 2, day: ymd(now) },
+      { book: "Gen", chapter: 1, day: ymd(yesterday) },
+      { book: "John", chapter: 1, day: ymd(yesterday) },
+      { book: "Ps", chapter: 23, day: "2025-03-09" },
+      { book: "Rom", chapter: 8 },
+    ];
+    s.slot = "other";
+    s.showHistory = true;
+  });
+  const rows = page.locator('[data-surface="history"] .list button');
+  await expect(rows).toHaveCount(4, { timeout: 15_000 });
+  await expect(rows.nth(0).locator(".when")).toHaveText("Today");
+  await expect(rows.nth(1).locator(".when")).toHaveText("Yesterday");
+  await expect(rows.nth(2).locator(".when")).toHaveText(/^(9 Mar|Mar 9),? 2025$/);
+  await expect(rows.nth(3).locator(".when")).toHaveCount(0);
 });
 
 // In a named seating, what was read in that seating leads the sheet as its own
