@@ -250,10 +250,14 @@ test("the pace shows what was read today", async ({ page }) => {
   await pace.locator("[data-trend]").first().click();
   await expect(page.locator(".toast", { hasText: "More than the previous 7 days" })).toBeVisible();
   // The last 7 days as dots, today last: read today and on no other of them.
-  const dots = pace.locator(".pace-col").first().locator(".strip i");
+  // They sit in one labelled block, under the weekdays' letters.
+  const week = pace.locator('[data-surface="pace-week"]');
+  await expect(week).toContainText("Last 7 days");
+  await expect(week.locator(".week-day")).toHaveCount(7);
+  const dots = week.locator('[data-week="reading"] i');
   await expect(dots).toHaveCount(7);
   await expect(dots.last()).toHaveAttribute("data-day", "1");
-  await expect(pace.locator('.pace-col').first().locator('.strip i[data-day="1"]')).toHaveCount(1);
+  await expect(week.locator('[data-week="reading"] i[data-day="1"]')).toHaveCount(1);
 });
 
 test("coverage counts the chapters actually read", async ({ page }) => {
@@ -325,8 +329,8 @@ test("coverage counts the chapters actually read", async ({ page }) => {
 // today, which owes one — against 4 of the 7 before (owed and missed 13 to 11
 // days ago): UP, though the reviews are "0 a day" against one in the period
 // before. An arrow drawn from the review count points DOWN, and a rule that
-// calls every day without a review missed reads "0 of 7". Reviews and verses
-// added draw no arrow, so the column has exactly one. Prayer is 0 days
+// calls every day without a review missed reads "0 of 7". Verses added draw
+// no arrow, so the column has exactly one. Prayer is 0 days
 // against 1: down, and so no mark on the card. At "30 days" the reader's 20
 // days do not cover the 30 before, so nothing is drawn: a comparison against
 // all time draws arrows there. After a review and a prayer today, "Today" is
@@ -355,15 +359,14 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
   const memory = pace.locator('[data-surface="pace-memory"]');
   const prayer = pace.locator('[data-surface="pace-prayer"]');
   await pace.locator(".chip", { hasText: "7 days" }).click();
-  await expect(memory.locator(".pace-fact")).toHaveText(["0 reviews a day", "0 verses added a day", "Up to date on 6 of 7 days"], {
-    timeout: 15_000,
-  });
+  await expect(memory.locator(".pace-fact")).toHaveText(["Up to date on 6 of 7 days", "0 verses added a day"], { timeout: 15_000 });
   await expect(memory.locator("[data-trend]")).toHaveCount(1);
   await expect(memory.locator('[data-fact="kept"] [data-trend]')).toHaveAttribute("data-trend", "up");
   await expect(memory.locator("[data-trend]")).toHaveAttribute("aria-label", "More than the previous 7 days");
   // The dots: six days that owed nothing, then today, which owes a review.
-  await expect(memory.locator('.strip i[data-day="2"]')).toHaveCount(6);
-  await expect(memory.locator(".strip i").last()).toHaveAttribute("data-day", "0");
+  const memDots = pace.locator('[data-week="memory"] i');
+  await expect(pace.locator('[data-week="memory"] i[data-day="2"]')).toHaveCount(6);
+  await expect(memDots.last()).toHaveAttribute("data-day", "0");
   await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 0 of 7 days");
   await expect(prayer.locator('[data-trend="down"]')).toHaveCount(1);
   await expect(pace.locator("[data-standing]")).toHaveCount(0);
@@ -390,7 +393,7 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
   // Today is what was done today, not a rate, and has no "up to date" line.
   await pace.locator(".chip", { hasText: "Today" }).click();
   await expect(memory.locator(".pace-fact")).toHaveText(["1 review", "0 verses added"], { timeout: 15_000 });
-  await expect(memory.locator(".strip i").last()).toHaveAttribute("data-day", "1");
+  await expect(memDots.last()).toHaveAttribute("data-day", "1");
   await expect(prayer.locator('[data-trend="up"]')).toHaveCount(1);
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
 });
@@ -427,11 +430,46 @@ test("level with the period before is a tick, and today draws no down arrow", as
   await expect(pace.locator("[data-trend]")).toHaveCount(0);
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "steady");
   await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "Keeping pace with the previous 7 days");
-  await expect(prayer.locator(".strip i").nth(3)).toHaveAttribute("data-day", "1");
-  await expect(prayer.locator('.strip i[data-day="1"]')).toHaveCount(1);
+  await expect(pace.locator('[data-week="prayer"] i').nth(3)).toHaveAttribute("data-day", "1");
+  await expect(pace.locator('[data-week="prayer"] i[data-day="1"]')).toHaveCount(1);
 
   await pace.locator(".chip", { hasText: "Today" }).click();
   await expect(prayer.locator(".pace-fact")).toHaveText("Not prayed");
   await expect(pace.locator("[data-trend]")).toHaveCount(0);
   await expect(pace.locator("[data-standing]")).toHaveCount(0);
+});
+
+// Nothing on the card moves when a chip is picked or the mark comes and goes
+// (maintainer, 2026-12-02: the star pushed the chips to a second line, and the
+// columns changed places between "Today" and the longer windows).
+//
+// Can it fail? At a phone's width, with reading only: "Today" carries the star
+// (a chapter today against none in the 7 days before) and "All time" carries
+// no mark and no arrow, and its lines are longer. The card must be the same
+// height on both and the chips in the same place. With the mark beside the
+// title and the chips sharing its row, the chips drop a line when the star is
+// drawn; with columns that wrap by their text, the card grows on "All time".
+test("the activity card holds its shape across chips at a phone's width", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await boot(page);
+  await openStudy(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    await s.engine.readingMarkRead("Gen", 1, "2026-08-10T12:00:00Z");
+    await s.engine.readingMarkRead("Gen", 2, new Date().toISOString());
+  });
+  const pace = page.locator('[data-surface="pace"]');
+  await expect(pace).toBeVisible({ timeout: 15_000 });
+  const shape = async () => {
+    const card = (await pace.boundingBox())!;
+    const chips = (await pace.locator(".pace-chips").boundingBox())!;
+    return { height: Math.round(card.height), chipsTop: Math.round(chips.y - card.y), chipsHeight: Math.round(chips.height) };
+  };
+  await pace.locator(".chip", { hasText: "Today" }).click();
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
+  const withMark = await shape();
+  await pace.locator(".chip", { hasText: "All time" }).click();
+  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+  await expect(pace).toContainText("a day");
+  expect(await shape()).toEqual(withMark);
 });

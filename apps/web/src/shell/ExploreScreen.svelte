@@ -245,11 +245,30 @@
   // The last 7 days of each practice, oldest first and today last, as the
   // core reports them: 1 done, 0 not, and for memorization 2 — no review was
   // owed. A rate cannot tell seven chapters on one day from one a day.
-  const strips = $derived({
-    reading: (booksQ?.pace?.recent ?? []) as number[],
-    memory: (memQ?.recent ?? []) as number[],
-    prayer: (prayQ?.recent ?? []) as number[],
+  //
+  // One block for all three, under its own heading and the weekdays' letters,
+  // and not a strip under each column: unlabelled there, the dots read as part
+  // of whichever window was picked (maintainer, 2026-12-02).
+  const week = $derived(
+    [
+      { id: "reading", name: "explore.paceReading", days: (booksQ?.pace?.recent ?? []) as number[] },
+      { id: "memory", name: "explore.paceMemory", days: (memQ?.recent ?? []) as number[] },
+      { id: "prayer", name: "explore.pacePrayer", days: (prayQ?.recent ?? []) as number[] },
+    ].filter((r) => r.days.length > 0),
+  );
+  /** The weekday letter over each dot, oldest first and today last. */
+  const weekLetters = $derived.by(() => {
+    void dayStamp();
+    const n = week[0]?.days.length ?? 0;
+    const now = new Date();
+    const fmt = new Intl.DateTimeFormat(dateLocale(), { weekday: "narrow" });
+    return Array.from({ length: n }, (_, i) => fmt.format(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1 - i))));
   });
+  /** A rate's line: singular when the figure SHOWN is 1 ("1 chapter a day"). */
+  function rate(one: string, other: string, n: number, f: Intl.NumberFormat): string {
+    const shown = f.format(n);
+    return t(shown === f.format(1) ? one : other, { n: shown });
+  }
   const nf0 = $derived(new Intl.NumberFormat(lang(), { maximumFractionDigits: 0 }));
   const nf1 = $derived(new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }));
 
@@ -400,19 +419,6 @@
   {/if}
 {/snippet}
 
-<!-- A practice's last 7 days as dots, today last. -->
-{#snippet strip(days: number[])}
-  {#if days.length > 0}
-    <span
-      class="strip"
-      role="img"
-      aria-label={t("explore.paceStrip", { n: nf.format(days.filter((d) => d !== 0).length), days: nf.format(days.length) })}
-    >
-      {#each days as d, i (i)}<i data-day={d}></i>{/each}
-    </span>
-  {/if}
-{/snippet}
-
 <section class="screen" aria-label={t("nav.study")}>
   <ScreenBar top title={t("nav.study")} onBack={() => s.goRead()} onMenu={() => (s.menuOpen = true)} />
   <div class="content">
@@ -451,36 +457,38 @@
                  block, not inside the coverage button: a chip row cannot sit
                  inside a button. Chapters read through only, as the map counts. -->
             <div class="card pace" data-surface="pace">
+              <!-- The title and the mark on one line, the chips on the next,
+                   the practices always in the same places: nothing on the
+                   card moves when a chip is picked or the mark comes and goes
+                   (it did all three; maintainer, 2026-12-02). -->
               <div class="pace-head">
-                <span class="pace-title">
-                  <span class="card-title">{t("explore.pace")}</span>
-                  <!-- A tick for holding steady, a star for doing better. A tap
-                       says what it means and does nothing else. -->
-                  {#if standing}
-                    <button
-                      class="standing"
-                      data-standing={standing.id}
-                      aria-label={standing.label}
-                      title={standing.label}
-                      onclick={() => s.showToast(standing.label)}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        {#if standing.id === "ahead"}
-                          <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />
-                        {:else}
-                          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.4l2.8 2.8L16 9.6" />
-                        {/if}
-                      </svg>
-                    </button>
-                  {/if}
-                </span>
-                <div class="pace-chips" role="group" aria-label={t("explore.pace")}>
-                  {#each PACE_IDS as id (id)}
-                    <button class="chip" class:on={id === paceId} aria-pressed={id === paceId} onclick={() => pickPace(id)}>
-                      {t(PACE_LABEL[id])}
-                    </button>
-                  {/each}
-                </div>
+                <span class="card-title">{t("explore.pace")}</span>
+                <!-- A tick for holding steady, a star for doing better. A tap
+                     says what it means and does nothing else. -->
+                {#if standing}
+                  <button
+                    class="standing"
+                    data-standing={standing.id}
+                    aria-label={standing.label}
+                    title={standing.label}
+                    onclick={() => s.showToast(standing.label)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      {#if standing.id === "ahead"}
+                        <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />
+                      {:else}
+                        <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.4l2.8 2.8L16 9.6" />
+                      {/if}
+                    </svg>
+                  </button>
+                {/if}
+              </div>
+              <div class="pace-chips" role="group" aria-label={t("explore.pace")}>
+                {#each PACE_IDS as id (id)}
+                  <button class="chip" class:on={id === paceId} aria-pressed={id === paceId} onclick={() => pickPace(id)}>
+                    {t(PACE_LABEL[id])}
+                  </button>
+                {/each}
               </div>
               <div class="pace-cols">
                 <div class="pace-col">
@@ -493,10 +501,13 @@
                       {plural("explore.paceTodayChapters.one", "explore.paceTodayChapters.other", pace?.chapters ?? 0, { n: nf.format(pace?.chapters ?? 0) })}{@render arrow(chaptersTrend)}
                     </p>
                   {:else}
-                    <p class="pace-line">{t("explore.paceWords", { n: nf0.format(pace?.wordsPerDay ?? 0) })}{@render arrow(wordsTrend)}</p>
-                    <p class="pace-line">{t("explore.paceChapters", { n: nf1.format(pace?.chaptersPerDay ?? 0) })}{@render arrow(chaptersTrend)}</p>
+                    <p class="pace-line">
+                      {rate("explore.paceWords.one", "explore.paceWords.other", pace?.wordsPerDay ?? 0, nf0)}{@render arrow(wordsTrend)}
+                    </p>
+                    <p class="pace-line">
+                      {rate("explore.paceChapters.one", "explore.paceChapters.other", pace?.chaptersPerDay ?? 0, nf1)}{@render arrow(chaptersTrend)}
+                    </p>
                   {/if}
-                  {@render strip(strips.reading)}
                 </div>
                 <div class="pace-col" data-surface="pace-memory">
                   <p class="pace-sub">{t("explore.paceMemory")}</p>
@@ -511,22 +522,19 @@
                       {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}{@render arrow(addedTrend)}
                     </p>
                   {:else}
-                    <p class="pace-fact">
-                      {t("explore.paceReviewsRate", { n: nf1.format(perDay(mem?.reviews ?? 0, mem?.days ?? 1)) })}
+                    <!-- Two lines, as reading has: the days the reviews were
+                         kept up, and verses added. Reviews a day is gone: it
+                         drove nothing and fell as verses matured. -->
+                    <p class="pace-fact" data-fact="kept">
+                      {t(mem?.days === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
+                        n: nf.format(mem?.kept ?? 0),
+                        days: nf.format(mem?.days ?? 1),
+                      })}{@render arrow(keptTrend)}
                     </p>
                     <p class="pace-fact">
-                      {t("explore.paceAddedRate", { n: nf1.format(perDay(mem?.added ?? 0, mem?.days ?? 1)) })}{@render arrow(addedTrend)}
+                      {rate("explore.paceAddedRate.one", "explore.paceAddedRate.other", perDay(mem?.added ?? 0, mem?.days ?? 1), nf1)}{@render arrow(addedTrend)}
                     </p>
-                    {#if mem && mem.kept !== undefined}
-                      <p class="pace-fact" data-fact="kept">
-                        {t(mem.days === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
-                          n: nf.format(mem.kept),
-                          days: nf.format(mem.days),
-                        })}{@render arrow(keptTrend)}
-                      </p>
-                    {/if}
                   {/if}
-                  {@render strip(strips.memory)}
                 </div>
                 {#if pray}
                   <!-- Only with a prayer list: without one there is no day to
@@ -543,10 +551,35 @@
                         })}
                       {/if}{@render arrow(prayTrend)}
                     </p>
-                    {@render strip(strips.prayer)}
                   </div>
                 {/if}
               </div>
+              {#if week.length > 0}
+                <!-- The last 7 days of each practice, whatever window is picked. -->
+                <div class="week" data-surface="pace-week">
+                  <span class="pace-sub">{t("explore.paceDots")}</span>
+                  <div class="week-grid" style="--days: {weekLetters.length}">
+                    <span></span>
+                    {#each weekLetters as l, i (i)}<span class="week-day" aria-hidden="true">{l}</span>{/each}
+                    {#each week as row (row.id)}
+                      <span class="week-name">{t(row.name)}</span>
+                      <span
+                        class="week-dots"
+                        data-week={row.id}
+                        role="img"
+                        aria-label={t("explore.paceStrip", { n: nf.format(row.days.filter((d) => d !== 0).length), days: nf.format(row.days.length) })}
+                      >
+                        {#each row.days as d, i (i)}<i data-day={d}></i>{/each}
+                      </span>
+                    {/each}
+                  </div>
+                  <p class="week-key">
+                    <i data-day="1"></i>{t("explore.paceDotDone")}
+                    <i data-day="0"></i>{t("explore.paceDotMissed")}
+                    {#if week.some((r) => r.id === "memory")}<i data-day="2"></i>{t("explore.paceDotFree")}{/if}
+                  </p>
+                </div>
+              {/if}
             </div>
           {/if}
           {#if coverage}
@@ -1036,33 +1069,35 @@
     font-weight: 400;
     color: var(--faded, #8a8276);
   }
+  /* As many columns as the card's width holds, decided by the width alone,
+     so the practices never change places when the figures change length. */
   .pace-cols {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15em, 1fr));
     gap: 10px 32px;
   }
   .pace-col {
     display: flex;
     flex-direction: column;
     gap: 3px;
-    min-width: 9em;
   }
+  /* One line, and as tall with the mark as without it. */
   .pace-head {
     display: flex;
-    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-  }
-  .pace-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    min-height: calc(24px * var(--uiScale, 1));
   }
   /* The card's mark: a tick in the arrows' green, or a star in gold. */
+  /* A 44px tap target that takes a line's height in the heading, as the
+     arrows do, and sits flush with the card's edge. */
   .standing {
     display: inline-flex;
-    padding: 2px;
+    align-items: center;
+    justify-content: flex-end;
+    margin-block: -10px;
+    padding: 0;
     border: none;
     background: none;
     cursor: pointer;
@@ -1080,15 +1115,18 @@
     fill: var(--gold, #9e7d38);
     stroke: var(--gold, #9e7d38);
   }
+  /* Four equal chips across the card. */
   .pace-chips {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
   .pace .chip {
     font-size: calc(12.5px * var(--uiScale, 1));
-    padding: 5px 9px;
+    padding: 5px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     border: 1px solid var(--rule, #d8cba8);
     border-radius: 6px;
     background: var(--paper, #fcf9f4);
@@ -1099,22 +1137,30 @@
     border-color: var(--gold, #9e7d38);
     background: color-mix(in srgb, var(--gold, #9e7d38) 12%, transparent);
   }
+  /* Every line the same height, arrow or none: the arrow's tap area is
+     centred inside the line and never taller than it. */
   .pace-line,
   .pace-fact {
     margin: 0;
+    display: flex;
+    align-items: center;
+    min-height: calc(24px * var(--uiScale, 1));
     font-size: calc(15px * var(--uiScale, 1));
     color: var(--ink, #211f1a);
   }
-  /* Above or below the period before: a triangle in the palette's
-     green or red, which every theme holds to body-text contrast. */
+  /* Above or below the period before: a triangle in the palette's green or
+     red, which every theme holds to body-text contrast. */
+  /* The app's 44px tap floor applies to the arrow (app.css). Its negative
+     margin gives the extra height back, so the line it sits in stays a line. */
   .trend {
     display: inline-flex;
-    padding: 5px 6px;
-    margin-block: -5px;
+    align-items: center;
+    justify-content: flex-start;
+    margin-block: -10px;
+    padding: 0 0 0 8px;
     border: none;
     background: none;
     cursor: pointer;
-    vertical-align: 1px;
   }
   .tri {
     width: 0;
@@ -1126,27 +1172,67 @@
     border-top: none;
     border-bottom: 8px solid var(--planMoss, #55733f);
   }
-  /* The last 7 days: a filled dot for a day done, a ring for a day not, and a
-     faint dot for a day that asked for nothing. */
-  .strip {
-    display: inline-flex;
-    gap: 4px;
-    margin-top: 3px;
+  /* The last 7 days: a name, then a dot under each weekday's letter. A filled
+     dot for a day done, a ring for a day not, a small faint one for a day that
+     asked for nothing. The review log's colours. */
+  .week {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--rule, #d8cba8) 55%, transparent);
   }
-  .strip i {
+  .week-grid {
+    display: grid;
+    grid-template-columns: max-content repeat(var(--days, 7), calc(20px * var(--uiScale, 1)));
+    align-items: center;
+    gap: 4px 0;
+    font-size: calc(13.5px * var(--uiScale, 1));
+    color: var(--ink, #211f1a);
+  }
+  .week-name {
+    padding-inline-end: 14px;
+  }
+  .week-day {
+    text-align: center;
+    font-size: calc(11px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+  }
+  .week-dots {
+    grid-column: span var(--days, 7);
+    display: grid;
+    grid-template-columns: subgrid;
+    justify-items: center;
+    align-items: center;
+  }
+  .week i {
     box-sizing: border-box;
-    width: calc(7px * var(--uiScale, 1));
-    height: calc(7px * var(--uiScale, 1));
+    width: calc(8px * var(--uiScale, 1));
+    height: calc(8px * var(--uiScale, 1));
     border-radius: 50%;
     border: 1px solid var(--faded, #8a8276);
   }
-  .strip i[data-day="1"] {
-    border-color: var(--planMoss, #55733f);
-    background: var(--planMoss, #55733f);
+  .week i[data-day="1"] {
+    border-color: var(--tierHuman, #6f8f6a);
+    background: var(--tierHuman, #6f8f6a);
   }
-  .strip i[data-day="2"] {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--faded, #8a8276) 40%, transparent);
+  .week i[data-day="2"] {
+    width: calc(4px * var(--uiScale, 1));
+    height: calc(4px * var(--uiScale, 1));
+    border: none;
+    background: color-mix(in srgb, var(--faded, #8a8276) 60%, transparent);
+  }
+  .week-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin: 0;
+    font-size: calc(12px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+  }
+  .week-key i:not(:first-child) {
+    margin-inline-start: 8px;
   }
   /* The forecast under the bar: the date in ink, its basis quieter. */
   .cov-forecast {

@@ -85,7 +85,12 @@
   at 90% of the earlier period or better and a star when one is also 10% up;
   there is no mark for falling behind. Memorization is judged by the days its
   reviews were kept up (`memory::Upkeep`), not by how many there were: a
-  schedule asks for fewer as verses mature.
+  schedule asks for fewer as verses mature. The card holds its shape
+  (2026-12-02): the mark on the title's line, the chips on their own row, the
+  practices in places the card's width alone decides, and every line one
+  height with or without an arrow — nothing moves when a chip is picked. The
+  dots are one block labelled "Last 7 days" under weekday letters, not a strip
+  per column.
 - **Memorize has a review log, not stats** (2026-12-01, `memory::review_log`):
   each hub row against the last 14 days, a dot on a day it was reviewed. The
   table of counts by section and the bar per day are gone.

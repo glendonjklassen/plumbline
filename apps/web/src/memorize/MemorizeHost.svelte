@@ -268,12 +268,19 @@
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (n - 1 - i));
       return {
         n: d.getDate(),
+        // The month over the first column and over each 1st, so a run of
+        // "30, 1, 2" says where the month turned.
+        month: i === 0 || d.getDate() === 1 ? d.toLocaleDateString(dateLocale(), { month: "short" }) : "",
         full: d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" }),
       };
     });
   });
-  const shortDay = (ymd: string): string =>
-    fromParts(ymd).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
+  /** "20 Nov", with the year once it is another one. */
+  const shortDay = (ymd: string): string => {
+    const d = fromParts(ymd);
+    const sameYear = d.getFullYear() === fromParts(localDay()).getFullYear();
+    return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+  };
   const LOG_LABEL: Record<number, string> = { 1: "memorize.logReviewed", 2: "memorize.logForgot" };
 </script>
 
@@ -419,7 +426,9 @@
               <tr>
                 <td></td>
                 {#each logDays as d, i (i)}
-                  <th scope="col" class:today={i === logDays.length - 1} title={d.full} aria-label={d.full}>{d.n}</th>
+                  <th scope="col" class:today={i === logDays.length - 1} title={d.full} aria-label={d.full}>
+                    {#if d.month}<span class="log-month" class:end={i >= logDays.length - 2}>{d.month}</span>{/if}{d.n}
+                  </th>
                 {/each}
               </tr>
             </thead>
@@ -428,17 +437,21 @@
                 <tr data-ref={row.ref}>
                   <th scope="row">
                     <button class="ref" onclick={() => goRef(row.ref)}>{row.label}</button>
-                    {#if !row.last}
-                      <span class="log-last">{t("memorize.logNever")}</span>
-                    {:else if row.days.every((d) => d === 0)}
-                      <span class="log-last">{t("memorize.logLast", { date: shortDay(row.last) })}</span>
-                    {/if}
                   </th>
-                  {#each row.days as d, i (i)}
-                    <td class:today={i === row.days.length - 1}>
-                      {#if LOG_LABEL[d]}<span class="dot" data-day={d} role="img" aria-label={t(LOG_LABEL[d])}></span>{/if}
+                  <!-- A row with no day to mark says when it last was, across
+                       the empty days: under the verse it wrapped to three
+                       lines on a phone. -->
+                  {#if row.days.every((d) => d === 0)}
+                    <td class="log-last" colspan={row.days.length}>
+                      {row.last ? t("memorize.logLast", { date: shortDay(row.last) }) : t("memorize.logNever")}
                     </td>
-                  {/each}
+                  {:else}
+                    {#each row.days as d, i (i)}
+                      <td class:today={i === row.days.length - 1}>
+                        {#if LOG_LABEL[d]}<span class="dot" data-day={d} role="img" aria-label={t(LOG_LABEL[d])}></span>{/if}
+                      </td>
+                    {/each}
+                  {/if}
                 </tr>
               {/each}
             </tbody>
@@ -652,7 +665,10 @@
     border-color: var(--gold, #9e7d38);
   }
   /* The review log: a row per verse, a narrow column per day. */
+  /* Fixed layout: every day the same width whatever is in it, and the verse
+     takes what is left. */
   .log {
+    table-layout: fixed;
     border-collapse: collapse;
     width: 100%;
     font-size: calc(14px * var(--uiScale, 1));
@@ -661,19 +677,29 @@
     font-size: calc(10.5px * var(--uiScale, 1));
     font-weight: 400;
     color: var(--faded, #8a8276);
+    width: calc(16px * var(--uiScale, 1));
     padding: 0 0 4px;
     text-align: center;
+    vertical-align: bottom;
+  }
+  /* The month sits over its day without widening the column. */
+  .log-month {
+    display: flex;
+    white-space: nowrap;
+  }
+  /* Near the right edge it runs back over the days before it. */
+  .log-month.end {
+    justify-content: flex-end;
   }
   .log tbody th {
     text-align: start;
     font-weight: 400;
-    padding: 5px 6px 5px 0;
+    padding: 5px 10px 5px 0;
   }
   .log tbody tr {
     border-top: 1px solid color-mix(in srgb, var(--rule, #d8cba8) 55%, transparent);
   }
   .log td {
-    width: calc(15px * var(--uiScale, 1));
     padding: 0;
     text-align: center;
     vertical-align: middle;
@@ -681,9 +707,9 @@
   .log .today {
     background: color-mix(in srgb, var(--gold, #9e7d38) 10%, transparent);
   }
-  .log-last {
-    display: block;
-    font-size: calc(12px * var(--uiScale, 1));
+  .log td.log-last {
+    text-align: start;
+    font-size: calc(12.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
   }
   .log-key {
