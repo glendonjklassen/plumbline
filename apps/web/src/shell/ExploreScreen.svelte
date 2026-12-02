@@ -121,7 +121,17 @@
   // so it is shown as totals — what was read today — rather than as a rate. Absent until something has
   // been read through. The window picked is a per-viewer convenience, so it
   // lives in this browser and a failure to store it is harmless.
-  type PaceWindow = { id: string; days: number; words: number; chapters: number; wordsPerDay: number; chaptersPerDay: number };
+  type PaceWindow = {
+    id: string;
+    days: number;
+    words: number;
+    chapters: number;
+    wordsPerDay: number;
+    chaptersPerDay: number;
+    prevDays: number;
+    prevWords: number;
+    prevChapters: number;
+  };
   const paceWindows = $derived((booksQ?.pace?.windows ?? []) as PaceWindow[]);
   const PACE_KEY = "plumbline:paceWindow";
   const PACE_IDS = ["day", "week", "month", "all"] as const;
@@ -151,51 +161,95 @@
   const pace = $derived(paceWindows.find((w) => w.id === paceId) ?? null);
   // Memorization over the same windows (`memory::pace`): reviews done and
   // verses added. Empty until there is a card.
-  type MemoryWindow = { id: string; days: number; reviews: number; added: number };
-  const memWindows = $derived((s.qStale("memoryPace", dayStamp())?.windows ?? []) as MemoryWindow[]);
+  type MemoryWindow = { id: string; days: number; reviews: number; added: number; prevDays: number; prevReviews: number; prevAdded: number; kept: number; prevKept: number };
+  const memQ = $derived(s.qStale("memoryPace", dayStamp()));
+  const memWindows = $derived((memQ?.windows ?? []) as MemoryWindow[]);
   const mem = $derived(memWindows.find((w) => w.id === paceId) ?? null);
   // Prayer over the same windows (`prayer::pace`): the days on which anything
   // on the prayer list was marked prayed. Empty until there is a prayer. Asked
   // by the reader's own day, as the prayer list is.
-  type PrayerWindow = { id: string; days: number; prayedDays: number };
-  const prayWindows = $derived((s.qStale("prayerPace", localDay())?.windows ?? []) as PrayerWindow[]);
+  type PrayerWindow = { id: string; days: number; prayedDays: number; prevDays: number; prevPrayedDays: number };
+  const prayQ = $derived(s.qStale("prayerPace", localDay()));
+  const prayWindows = $derived((prayQ?.windows ?? []) as PrayerWindow[]);
   const pray = $derived(prayWindows.find((w) => w.id === paceId) ?? null);
   /** The block shows once any part has anything to report. */
   const hasPace = $derived(paceWindows.length > 0 || memWindows.length > 0 || prayWindows.length > 0);
 
-  // Reading against the next broader window: today against the 7 days, those
-  // against the 30, those against all time. Up when this window's rate is the
-  // higher, down when it is the lower, nothing when they are level — and
-  // nothing for all time, which has no broader window to be measured against.
+  // Each figure against the period before it, which the core works out
+  // (`reading::baseline`): the last 7 days against the 7 before them, the 30
+  // against the 30 before, today against the daily figure of the 7 days before
+  // it. Up when this window's figure per day is the higher, down when it is
+  // the lower, nothing when they are level — and nothing for all time, or
+  // until the reader's time with the app covers the whole earlier period
+  // (`prevDays` is then 0).
   //
-  // Nothing either until the reading goes back further than this window. A
-  // reader three days in has the same words in every window, so the 7 days
-  // would always beat the 30 and the 30 always trail all time: an arrow drawn
-  // from two divisors, not from how much was read.
+  // It was the next BROADER window (the 30 days against all time) until
+  // 2026-12-01. That window contains the one measured, and the mark read as
+  // "against the period before": a 30 days above the 7 was marked down because
+  // all time was higher still.
   //
-  // The same rule for all three columns. All time is one span for all of
-  // them — from the day the reader started with the app, which the core
-  // works out — so a prayer list begun last week is measured against the
-  // whole of it. `rate` is the quantity as a figure per day.
+  // The same rule for all three columns. `now` and `before` are totals; a
+  // Pair holds them as figures per day. `spared` is `now` with an unfinished
+  // today left out when that is the higher: seven days that end this morning
+  // are six days' reading over seven, and the card's mark must not go every
+  // morning for it. The arrows use `now`, the figure the line shows.
+  type Pair = { now: number; spared: number; before: number; days: number } | null;
+  function pairOf<W extends { id: string; days: number; prevDays: number }>(windows: W[], total: (w: W) => number, before: (w: W) => number): Pair {
+    const w = windows.find((x) => x.id === paceId);
+    if (!w || !w.prevDays) return null;
+    const now = total(w) / Math.max(1, w.days);
+    const today = windows.find((x) => x.id === "day");
+    const spared = today && w.days > 1 ? Math.max(now, (total(w) - total(today)) / (w.days - 1)) : now;
+    return { now, spared, before: before(w) / w.prevDays, days: w.prevDays };
+  }
+  // No down arrow on Today: a day not over yet is not a day fallen short.
   type Trend = { up: boolean; label: string } | null;
-  function trendOf<W extends { id: string; days: number }>(windows: W[], rate: (w: W) => number): Trend {
-    const at = windows.findIndex((w) => w.id === paceId);
-    const mine = windows[at];
-    const theirs = windows[at + 1];
-    const span = windows.find((w) => w.id === "all")?.days ?? 0;
-    if (!mine || !theirs || span <= mine.days) return null;
-    const [a, b] = [rate(mine), rate(theirs)];
-    if (a === b) return null;
-    const up = a > b;
-    return { up, label: t(up ? "explore.paceAbove" : "explore.paceBelow", { window: t(PACE_LABEL[theirs.id]) }) };
+  function trendOf(p: Pair): Trend {
+    if (!p || p.now === p.before) return null;
+    const up = p.now > p.before;
+    if (!up && paceId === "day") return null;
+    return { up, label: t(up ? "explore.paceAbove" : "explore.paceBelow", { n: nf.format(p.days) }) };
   }
   const perDay = (n: number, days: number): number => n / Math.max(1, days);
-  const wordsTrend = $derived(trendOf(paceWindows, (w) => w.wordsPerDay));
-  const chaptersTrend = $derived(trendOf(paceWindows, (w) => w.chaptersPerDay));
-  const reviewsTrend = $derived(trendOf(memWindows, (w) => perDay(w.reviews, w.days)));
-  const addedTrend = $derived(trendOf(memWindows, (w) => perDay(w.added, w.days)));
-  // Prayer is a share of days already; its arrow compares that share.
-  const prayTrend = $derived(trendOf(prayWindows, (w) => perDay(w.prayedDays, w.days)));
+  const wordsPair = $derived(pairOf(paceWindows, (w) => w.words, (w) => w.prevWords));
+  // Memorization is judged by the days its reviews were kept up, which the
+  // core works out (`memory::Upkeep`), not by how many there were: a schedule
+  // asks for fewer as verses mature, so the count falls for a reader who
+  // misses none. The count is still shown; it carries no arrow.
+  const keptPair = $derived(pairOf(memWindows, (w) => w.kept ?? 0, (w) => w.prevKept ?? 0));
+  // Prayer is a share of days already; its pair compares that share.
+  const prayPair = $derived(pairOf(prayWindows, (w) => w.prayedDays, (w) => w.prevPrayedDays));
+  const wordsTrend = $derived(trendOf(wordsPair));
+  const chaptersTrend = $derived(trendOf(pairOf(paceWindows, (w) => w.chapters, (w) => w.prevChapters)));
+  const keptTrend = $derived(trendOf(keptPair));
+  const addedTrend = $derived(trendOf(pairOf(memWindows, (w) => w.added, (w) => w.prevAdded)));
+  const prayTrend = $derived(trendOf(prayPair));
+
+  // The card's one mark, from the lead figure of each practice — words read,
+  // days the reviews were kept up, days prayed — against the same earlier
+  // period. A practice counts once it has anything in either period. "Steady"
+  // is every one of them at 90% of the earlier figure or better; "ahead" is
+  // that with at least one more than 10% above. Anything that fell further
+  // draws no mark: the arrows already say which, and the card has no mark for
+  // falling behind.
+  const HOLD = 0.9;
+  const BEAT = 1.1;
+  const standing = $derived.by(() => {
+    const pairs = [wordsPair, keptPair, prayPair].filter((p) => p !== null && (p.now > 0 || p.before > 0)) as NonNullable<Pair>[];
+    if (pairs.length === 0 || pairs.some((p) => p.spared < p.before * HOLD)) return null;
+    const id = pairs.some((p) => p.now > p.before * BEAT) ? "ahead" : "steady";
+    const label = t(id === "ahead" ? "explore.paceAhead" : "explore.paceSteady", { n: nf.format(pairs[0].days) });
+    return { id, label };
+  });
+
+  // The last 7 days of each practice, oldest first and today last, as the
+  // core reports them: 1 done, 0 not, and for memorization 2 — no review was
+  // owed. A rate cannot tell seven chapters on one day from one a day.
+  const strips = $derived({
+    reading: (booksQ?.pace?.recent ?? []) as number[],
+    memory: (memQ?.recent ?? []) as number[],
+    prayer: (prayQ?.recent ?? []) as number[],
+  });
   const nf0 = $derived(new Intl.NumberFormat(lang(), { maximumFractionDigits: 0 }));
   const nf1 = $derived(new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }));
 
@@ -336,10 +390,26 @@
 </script>
 
 <!-- The mark beside a reading rate. Drawn in CSS and empty of text, so the
-     line still reads as its number alone; what it means is in its label. -->
+     line still reads as its number alone; what it means is in its label, and
+     a tap says it, since a phone has no hover. -->
 {#snippet arrow(tr: Trend)}
   {#if tr}
-    <span class="trend" class:up={tr.up} role="img" aria-label={tr.label} title={tr.label} data-trend={tr.up ? "up" : "down"}></span>
+    <button class="trend" class:up={tr.up} aria-label={tr.label} title={tr.label} data-trend={tr.up ? "up" : "down"} onclick={() => s.showToast(tr.label)}>
+      <span class="tri"></span>
+    </button>
+  {/if}
+{/snippet}
+
+<!-- A practice's last 7 days as dots, today last. -->
+{#snippet strip(days: number[])}
+  {#if days.length > 0}
+    <span
+      class="strip"
+      role="img"
+      aria-label={t("explore.paceStrip", { n: nf.format(days.filter((d) => d !== 0).length), days: nf.format(days.length) })}
+    >
+      {#each days as d, i (i)}<i data-day={d}></i>{/each}
+    </span>
   {/if}
 {/snippet}
 
@@ -382,7 +452,28 @@
                  inside a button. Chapters read through only, as the map counts. -->
             <div class="card pace" data-surface="pace">
               <div class="pace-head">
-                <span class="card-title">{t("explore.pace")}</span>
+                <span class="pace-title">
+                  <span class="card-title">{t("explore.pace")}</span>
+                  <!-- A tick for holding steady, a star for doing better. A tap
+                       says what it means and does nothing else. -->
+                  {#if standing}
+                    <button
+                      class="standing"
+                      data-standing={standing.id}
+                      aria-label={standing.label}
+                      title={standing.label}
+                      onclick={() => s.showToast(standing.label)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        {#if standing.id === "ahead"}
+                          <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />
+                        {:else}
+                          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.4l2.8 2.8L16 9.6" />
+                        {/if}
+                      </svg>
+                    </button>
+                  {/if}
+                </span>
                 <div class="pace-chips" role="group" aria-label={t("explore.pace")}>
                   {#each PACE_IDS as id (id)}
                     <button class="chip" class:on={id === paceId} aria-pressed={id === paceId} onclick={() => pickPace(id)}>
@@ -405,26 +496,37 @@
                     <p class="pace-line">{t("explore.paceWords", { n: nf0.format(pace?.wordsPerDay ?? 0) })}{@render arrow(wordsTrend)}</p>
                     <p class="pace-line">{t("explore.paceChapters", { n: nf1.format(pace?.chaptersPerDay ?? 0) })}{@render arrow(chaptersTrend)}</p>
                   {/if}
+                  {@render strip(strips.reading)}
                 </div>
                 <div class="pace-col" data-surface="pace-memory">
                   <p class="pace-sub">{t("explore.paceMemory")}</p>
                   <!-- As reading: today is what was done today, a longer window
-                       is a figure per day, and either carries its arrow. -->
+                       is a figure per day. The reviews carry no arrow: the
+                       days they were kept up do, on their own line. -->
                   {#if paceId === "day"}
                     <p class="pace-fact">
-                      {plural("explore.paceReviews.one", "explore.paceReviews.other", mem?.reviews ?? 0, { n: nf.format(mem?.reviews ?? 0) })}{@render arrow(reviewsTrend)}
+                      {plural("explore.paceReviews.one", "explore.paceReviews.other", mem?.reviews ?? 0, { n: nf.format(mem?.reviews ?? 0) })}
                     </p>
                     <p class="pace-fact">
                       {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}{@render arrow(addedTrend)}
                     </p>
                   {:else}
                     <p class="pace-fact">
-                      {t("explore.paceReviewsRate", { n: nf1.format(perDay(mem?.reviews ?? 0, mem?.days ?? 1)) })}{@render arrow(reviewsTrend)}
+                      {t("explore.paceReviewsRate", { n: nf1.format(perDay(mem?.reviews ?? 0, mem?.days ?? 1)) })}
                     </p>
                     <p class="pace-fact">
                       {t("explore.paceAddedRate", { n: nf1.format(perDay(mem?.added ?? 0, mem?.days ?? 1)) })}{@render arrow(addedTrend)}
                     </p>
+                    {#if mem && mem.kept !== undefined}
+                      <p class="pace-fact" data-fact="kept">
+                        {t(mem.days === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
+                          n: nf.format(mem.kept),
+                          days: nf.format(mem.days),
+                        })}{@render arrow(keptTrend)}
+                      </p>
+                    {/if}
                   {/if}
+                  {@render strip(strips.memory)}
                 </div>
                 {#if pray}
                   <!-- Only with a prayer list: without one there is no day to
@@ -441,6 +543,7 @@
                         })}
                       {/if}{@render arrow(prayTrend)}
                     </p>
+                    {@render strip(strips.prayer)}
                   </div>
                 {/if}
               </div>
@@ -951,6 +1054,32 @@
     align-items: center;
     gap: 8px;
   }
+  .pace-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  /* The card's mark: a tick in the arrows' green, or a star in gold. */
+  .standing {
+    display: inline-flex;
+    padding: 2px;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+  .standing svg {
+    width: calc(18px * var(--uiScale, 1));
+    height: calc(18px * var(--uiScale, 1));
+    fill: none;
+    stroke: var(--planMoss, #55733f);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .standing[data-standing="ahead"] svg {
+    fill: var(--gold, #9e7d38);
+    stroke: var(--gold, #9e7d38);
+  }
   .pace-chips {
     display: flex;
     flex-wrap: wrap;
@@ -976,20 +1105,48 @@
     font-size: calc(15px * var(--uiScale, 1));
     color: var(--ink, #211f1a);
   }
-  /* Above or below the broader window's average: a triangle in the palette's
+  /* Above or below the period before: a triangle in the palette's
      green or red, which every theme holds to body-text contrast. */
   .trend {
-    display: inline-block;
-    margin-inline-start: 6px;
+    display: inline-flex;
+    padding: 5px 6px;
+    margin-block: -5px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    vertical-align: 1px;
+  }
+  .tri {
     width: 0;
     height: 0;
     border-inline: 5px solid transparent;
     border-top: 8px solid var(--planRose, #a8453f);
-    vertical-align: 1px;
   }
-  .trend.up {
+  .trend.up .tri {
     border-top: none;
     border-bottom: 8px solid var(--planMoss, #55733f);
+  }
+  /* The last 7 days: a filled dot for a day done, a ring for a day not, and a
+     faint dot for a day that asked for nothing. */
+  .strip {
+    display: inline-flex;
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .strip i {
+    box-sizing: border-box;
+    width: calc(7px * var(--uiScale, 1));
+    height: calc(7px * var(--uiScale, 1));
+    border-radius: 50%;
+    border: 1px solid var(--faded, #8a8276);
+  }
+  .strip i[data-day="1"] {
+    border-color: var(--planMoss, #55733f);
+    background: var(--planMoss, #55733f);
+  }
+  .strip i[data-day="2"] {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--faded, #8a8276) 40%, transparent);
   }
   /* The forecast under the bar: the date in ink, its basis quieter. */
   .cov-forecast {

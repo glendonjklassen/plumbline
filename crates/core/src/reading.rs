@@ -933,12 +933,29 @@ pub struct PaceWindow {
     pub chapters: u32,
     pub words_per_day: f64,
     pub chapters_per_day: f64,
+    /// Days in the period this window is measured against ([`baseline`]); 0
+    /// when there is none, and the two totals below are then 0 as well.
+    pub prev_days: i64,
+    pub prev_words: u64,
+    pub prev_chapters: u32,
 }
 
 /// The reader's pace over four windows, from the day ledger.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Pace {
     pub windows: Vec<PaceWindow>,
+    /// The last [`RECENT_DAYS`] days, oldest first and today last: 1 for a day
+    /// on which a chapter was read through, 0 otherwise.
+    pub recent: Vec<u8>,
+}
+
+/// How many days the Activity card's strip shows.
+pub const RECENT_DAYS: i64 = 7;
+
+/// The strip itself: `mark(day)` for each of the last [`RECENT_DAYS`] days,
+/// oldest first and today last. One shape for reading, memorization and prayer.
+pub fn recent(today: i64, mark: impl Fn(i64) -> u8) -> Vec<u8> {
+    (today - RECENT_DAYS + 1..=today).map(mark).collect()
 }
 
 /// The first day of an all-time window: the day this reader started (`since`,
@@ -951,10 +968,32 @@ pub fn all_time_from(first: i64, since: Option<&str>) -> i64 {
     since.and_then(date_to_days).map_or(first, |s| s.min(first))
 }
 
+/// The period a window is measured against, as its first and last day: the
+/// same number of days immediately before the window — the 7 days before the
+/// last 7, the 30 before the last 30 — and for today, the 7 days before today,
+/// since one day against yesterday alone says little. Disjoint from the window
+/// on purpose: measured against a broader window that CONTAINS it (the 30 days
+/// against all time), a window could rise on the period before it and still be
+/// marked down. `None` for all time, which has nothing before it, and until the
+/// reader's time with the app (`first`, [`all_time_from`]) covers the whole
+/// period: days before the start are not days on which nothing was done. One
+/// rule for reading, memorization and prayer.
+pub fn baseline(id: &str, days: i64, today: i64, first: i64) -> Option<(i64, i64)> {
+    let len = match id {
+        "day" => 7,
+        "week" | "month" => days,
+        _ => return None,
+    };
+    let to = today - days;
+    let from = to - len + 1;
+    (first <= from).then_some((from, to))
+}
+
 /// Words and chapters a day today, over the last 7 days, the last 30, and all
 /// time — each window ending today. All time opens on the day the reader
 /// started (`since`, see [`all_time_from`]). Today's window is one day long, so
-/// its totals are what was read today. `None` for an empty ledger. Entries
+/// its totals are what was read today. Each window also carries the totals of
+/// the period before it ([`baseline`]). `None` for an empty ledger. Entries
 /// dated after today (a hand-logged date, a clock put back) count in every
 /// window as if they were today's.
 pub fn pace(ledger: &Ledger, now: &str, since: Option<&str>) -> Option<Pace> {
@@ -963,12 +1002,17 @@ pub fn pace(ledger: &Ledger, now: &str, since: Option<&str>) -> Option<Pace> {
     let all = (today - first).max(0) + 1;
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;
+        let prev = baseline(id, days, today, first);
         let (mut words, mut chapters) = (0u64, 0u32);
+        let (mut prev_words, mut prev_chapters) = (0u64, 0u32);
         for (d, c) in ledger {
             let Some(d) = date_to_days(d) else { continue };
             if d >= from {
                 words += u64::from(c.words);
                 chapters += u32::from(c.chapters);
+            } else if prev.is_some_and(|(a, b)| (a..=b).contains(&d)) {
+                prev_words += u64::from(c.words);
+                prev_chapters += u32::from(c.chapters);
             }
         }
         PaceWindow {
@@ -978,9 +1022,17 @@ pub fn pace(ledger: &Ledger, now: &str, since: Option<&str>) -> Option<Pace> {
             chapters,
             words_per_day: words as f64 / days as f64,
             chapters_per_day: f64::from(chapters) / days as f64,
+            prev_days: prev.map_or(0, |(a, b)| b - a + 1),
+            prev_words,
+            prev_chapters,
         }
     };
-    Some(Pace { windows: vec![window("day", 1), window("week", 7), window("month", 30), window("all", all)] })
+    let read: std::collections::BTreeSet<i64> =
+        ledger.iter().filter(|(_, c)| c.chapters > 0).filter_map(|(d, _)| date_to_days(d)).collect();
+    Some(Pace {
+        windows: vec![window("day", 1), window("week", 7), window("month", 30), window("all", all)],
+        recent: recent(today, |d| u8::from(read.contains(&d))),
+    })
 }
 
 // ── the dwell tracker ────────────────────────────────────────────────────────
@@ -2219,6 +2271,29 @@ mod tests {
         assert_eq!((since("2026-01-01").days, since("2026-01-01").words), (16, 40));
         assert!((since("2026-01-01").words_per_day - 40.0 / 16.0).abs() < 1e-9);
         assert_eq!(since("2026-01-14").days, 7);
+        // Each window against the period before it. Seen from the 20th with a
+        // start on the 1st: the last 7 days (14th..20th) hold nothing and the 7
+        // before them (7th..13th) hold all 40 words — a comparison against a
+        // window containing this one could not tell those apart. Today is
+        // measured against the 7 days before it (13th..19th: Gen 3 alone).
+        // The 30 days would need a start 60 days back, and all time has
+        // nothing before it: neither has a period, so neither has totals.
+        let p = pace(&l, "2026-01-20T12:00:00Z", Some("2026-01-01")).unwrap();
+        let prev = |id: &str| {
+            let w = p.windows.iter().find(|x| x.id == id).unwrap();
+            (w.words, w.prev_days, w.prev_words, w.prev_chapters)
+        };
+        assert_eq!(prev("week"), (0, 7, 40, 4));
+        // The strip: the 14th to the 20th, nothing read; seen from the 16th it
+        // is the 10th to the 16th, read on the 10th, 11th and 13th.
+        assert_eq!(p.recent, [0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(pace(&l, "2026-01-16T12:00:00Z", None).unwrap().recent, [1, 1, 0, 1, 0, 0, 0]);
+        assert_eq!(prev("day"), (0, 7, 5, 1));
+        assert_eq!(prev("month"), (40, 0, 0, 0));
+        assert_eq!(prev("all"), (40, 0, 0, 0));
+        // A reader whose time with the app does not reach back over the whole
+        // period has none: started on the 10th, the 7th..13th is not all theirs.
+        assert_eq!(pace(&l, "2026-01-20T12:00:00Z", None).unwrap().windows[1].prev_days, 0);
         // Nothing on the ledger: no pace at all, rather than zeros.
         assert!(pace(&Ledger::new(), "2026-01-16T12:00:00Z", None).is_none());
         // A damaged ledger is left where it lies and never written over.

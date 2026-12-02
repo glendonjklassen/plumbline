@@ -147,10 +147,12 @@ struct WireMemoryToday {
 #[derive(Serialize)]
 struct WireMemoryPace {
     windows: Vec<memory::MemoryWindow>,
+    /// [`memory::recent`]; empty with no cards.
+    recent: Vec<u8>,
 }
 
 /// Memorization activity over the reading pace's windows, as
-/// `{windows:[{id,days,reviews,added}]}` — [`memory::pace`] over the home's
+/// `{windows:[{id,days,reviews,added,kept,prevDays,prevReviews,prevAdded,prevKept}],recent}` — [`memory::pace`] over the home's
 /// cards at `now` (RFC3339 UTC). No cards, or no home, answers no windows.
 /// Never null on a live engine.
 ///
@@ -167,7 +169,10 @@ pub unsafe extern "C" fn plumbline_engine_memory_pace_json(
         };
         let cards = e.home.as_ref().map(|h| memory::load_cards(h).0).unwrap_or_default();
         let since = e.home.as_ref().and_then(plumbline_core::reading::since);
-        out_json(&WireMemoryPace { windows: memory::pace(&cards, now, since.as_deref()).unwrap_or_default() })
+        out_json(&WireMemoryPace {
+            windows: memory::pace(&cards, now, since.as_deref()).unwrap_or_default(),
+            recent: memory::recent(&cards, now).unwrap_or_default(),
+        })
     })
 }
 

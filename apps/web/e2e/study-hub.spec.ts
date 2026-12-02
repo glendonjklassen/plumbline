@@ -23,6 +23,8 @@ async function countOn(page: Page, cardName: string): Promise<string | null> {
   return (await chip.count()) ? chip.innerText() : null;
 }
 
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 test("the band carries the running plan and today's chapters", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
@@ -234,13 +236,24 @@ test("the pace shows what was read today", async ({ page }) => {
   await expect(pace.locator(".pace-line").nth(0)).toHaveText(/^[\d,]+ words$/);
   await expect(pace.locator(".pace-line").nth(1)).toHaveText("1 chapter");
   await expect(pace).not.toContainText("a day");
-  // Today against the 7 days: a chapter read today is seven times the week's
-  // rate, so both lines point up, and the label names the window measured
-  // against. An inverted comparison draws "down"; a comparison with the wrong
-  // window changes the label. The mark holds no text — the lines above are
+  // Today against the 7 days before it, which hold nothing: both lines point
+  // up, and the label names the period measured against. An inverted
+  // comparison draws "down". The mark holds no text — the lines above are
   // matched whole, with it inside them.
   await expect(pace.locator('[data-trend="up"]')).toHaveCount(2);
-  await expect(pace.locator("[data-trend]").first()).toHaveAttribute("aria-label", "Above average (7 days)");
+  await expect(pace.locator("[data-trend]").first()).toHaveAttribute("aria-label", "More than the previous 7 days");
+  // Reading is the one practice with anything in it, and it is up: the card
+  // carries the star. A mark drawn only for "steady" fails the attribute.
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "Ahead of the previous 7 days");
+  // A phone has no hover: a tap on an arrow says what it means.
+  await pace.locator("[data-trend]").first().click();
+  await expect(page.locator(".toast", { hasText: "More than the previous 7 days" })).toBeVisible();
+  // The last 7 days as dots, today last: read today and on no other of them.
+  const dots = pace.locator(".pace-col").first().locator(".strip i");
+  await expect(dots).toHaveCount(7);
+  await expect(dots.last()).toHaveAttribute("data-day", "1");
+  await expect(pace.locator('.pace-col').first().locator('.strip i[data-day="1"]')).toHaveCount(1);
 });
 
 test("coverage counts the chapters actually read", async ({ page }) => {
@@ -270,14 +283,18 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   await expect(pace).toBeVisible();
   await pace.locator(".chip", { hasText: "7 days" }).click();
   await expect(pace).toContainText("0 chapters a day");
-  // Nothing read in the 7 days or the 30: level, so no mark. The 30 days against
-  // all time, which holds the fifty chapters: down. All time has nothing broader.
-  // A mark drawn whenever two windows exist fails the first and the last; one
-  // that points the wrong way fails the middle.
+  // Each window is measured against the period before it, not against a
+  // broader one. Nothing was read in the last 7 days or the 7 before them, nor
+  // in the last 30 or the 30 before those: level, so no arrow — where a
+  // comparison with all time, which holds the fifty chapters, draws two "down"
+  // at "30 days" (the defect: a window marked down against a window that
+  // contains it). All time has nothing before it. With nothing in either
+  // period there is no practice to judge, so no mark on the card either.
   await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveCount(0);
   await pace.locator(".chip", { hasText: "30 days" }).click();
-  await expect(pace.locator('[data-trend="down"]')).toHaveCount(2);
-  await expect(pace.locator("[data-trend]").first()).toHaveAttribute("aria-label", "Below average (All time)");
+  await expect(pace).toContainText("0 chapters a day");
+  await expect(pace.locator("[data-trend]")).toHaveCount(0);
   await pace.locator(".chip", { hasText: "All time" }).click();
   await expect(pace.locator("[data-trend]")).toHaveCount(0);
   const line = (await pace.locator(".pace-line").nth(1).textContent()) ?? "";
@@ -296,62 +313,125 @@ test("coverage counts the chapters actually read", async ({ page }) => {
 });
 
 // Memorization and prayer are measured the way reading is (maintainer,
-// 2026-11-28): a figure per day over the window, with an arrow against the
-// next broader window.
+// 2026-11-28), each against the period before, and the card's mark is drawn
+// from all of them. Memorization is judged by the days its reviews were kept
+// up, not by how many there were (2026-12-01).
 //
-// Can it fail? The card and the prayer are 40 days old with one review and one
-// day prayed, both 40 days ago, so the 30 days hold nothing and all time holds
-// something: every arrow at "30 days" is DOWN, and a column left without its
-// arrow fails its own count. The memorization lines are matched whole, so
-// totals ("1 review") in place of rates fail the text. Then one review today
-// makes the 7 days (1 in 7) beat the 30 (1 in 30): the same line turns UP,
-// which a mark drawn from a constant cannot do. "7 days" before that review is
-// level with the 30 — nothing against nothing — and draws no arrow at all.
-test("memorization and prayer are per day, with arrows against the broader window", async ({ page }) => {
+// The timeline, in days ago: the verse is added and graded Easy at 20 (back in
+// 4 days, so owed from 16), graded Easy again at 10 (back in 10: owed today);
+// the prayer is added at 20 and prayed at 10.
+//
+// Can it fail? At "7 days" the reviews were kept up on 6 days — every day but
+// today, which owes one — against 4 of the 7 before (owed and missed 13 to 11
+// days ago): UP, though the reviews are "0 a day" against one in the period
+// before. An arrow drawn from the review count points DOWN, and a rule that
+// calls every day without a review missed reads "0 of 7". Reviews and verses
+// added draw no arrow, so the column has exactly one. Prayer is 0 days
+// against 1: down, and so no mark on the card. At "30 days" the reader's 20
+// days do not cover the 30 before, so nothing is drawn: a comparison against
+// all time draws arrows there. After a review and a prayer today, "Today" is
+// kept and prayed against a week with no prayer: the card shows the star.
+test("memorization is judged by reviews kept up, prayer by days, each against the period before", async ({ page }) => {
   await boot(page);
-  await page.evaluate(async () => {
+  const prayerId = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
-    const then = new Date(Date.now() - 40 * 24 * 3600 * 1000);
-    const stamp = then.toISOString().replace(/\.\d{3}Z$/, "Z");
-    const day = `${then.getFullYear()}-${String(then.getMonth() + 1).padStart(2, "0")}-${String(then.getDate()).padStart(2, "0")}`;
+    const ago = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
+    const stamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+    const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const run = async (...args: unknown[]) => {
       const err = await s.author(...args);
       if (err) throw new Error(err);
     };
-    await run("memoryAdd", "John 3:16", stamp);
-    await run("memoryGrade", "John 3:16", "easy", stamp);
-    await run("prayerAdd", "Daily bread", "request", stamp);
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const id = (await s.rpc.call("prayers", today)).praying[0].id as string;
-    await run("prayerPrayed", id, day);
+    await run("memoryAdd", "John 3:16", stamp(ago(20)));
+    await run("memoryGrade", "John 3:16", "easy", stamp(ago(20)));
+    await run("memoryGrade", "John 3:16", "easy", stamp(ago(10)));
+    await run("prayerAdd", "Daily bread", "request", stamp(ago(20)));
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    await run("prayerPrayed", id, local(ago(10)));
+    return id;
   });
   await openStudy(page);
   const pace = page.locator('[data-surface="pace"]');
   const memory = pace.locator('[data-surface="pace-memory"]');
   const prayer = pace.locator('[data-surface="pace-prayer"]');
-  await pace.locator(".chip", { hasText: "30 days" }).click();
-  await expect(memory.locator(".pace-fact")).toHaveText(["0 reviews a day", "0 verses added a day"], { timeout: 15_000 });
-  await expect(memory.locator('[data-trend="down"]')).toHaveCount(2);
-  await expect(memory.locator("[data-trend]").first()).toHaveAttribute("aria-label", "Below average (All time)");
-  await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 0 of 30 days");
-  await expect(prayer.locator('[data-trend="down"]')).toHaveCount(1);
-
-  // Level with the 30 days: no arrow.
   await pace.locator(".chip", { hasText: "7 days" }).click();
-  await expect(memory.locator(".pace-fact").first()).toHaveText("0 reviews a day");
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(memory.locator(".pace-fact")).toHaveText(["0 reviews a day", "0 verses added a day", "Up to date on 6 of 7 days"], {
+    timeout: 15_000,
+  });
+  await expect(memory.locator("[data-trend]")).toHaveCount(1);
+  await expect(memory.locator('[data-fact="kept"] [data-trend]')).toHaveAttribute("data-trend", "up");
+  await expect(memory.locator("[data-trend]")).toHaveAttribute("aria-label", "More than the previous 7 days");
+  // The dots: six days that owed nothing, then today, which owes a review.
+  await expect(memory.locator('.strip i[data-day="2"]')).toHaveCount(6);
+  await expect(memory.locator(".strip i").last()).toHaveAttribute("data-day", "0");
+  await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 0 of 7 days");
+  await expect(prayer.locator('[data-trend="down"]')).toHaveCount(1);
+  await expect(pace.locator("[data-standing]")).toHaveCount(0);
 
-  // One review today: the week now beats the month.
+  // Twenty days with the app do not cover the 30 before the last 30.
+  await pace.locator(".chip", { hasText: "30 days" }).click();
+  await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 1 of 30 days");
+  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+
+  await page.evaluate(
+    async ([id, today]) => {
+      const s = (window as any).__plumbline;
+      for (const args of [
+        ["memoryGrade", "John 3:16", "good", new Date().toISOString()],
+        ["prayerPrayed", id, today],
+      ]) {
+        const err = await s.author(...args);
+        if (err) throw new Error(err);
+      }
+    },
+    [prayerId, ymd(new Date())],
+  );
+  // Today is what was done today, not a rate, and has no "up to date" line.
+  await pace.locator(".chip", { hasText: "Today" }).click();
+  await expect(memory.locator(".pace-fact")).toHaveText(["1 review", "0 verses added"], { timeout: 15_000 });
+  await expect(memory.locator(".strip i").last()).toHaveAttribute("data-day", "1");
+  await expect(prayer.locator('[data-trend="up"]')).toHaveCount(1);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
+});
+
+// Level with the period before is the tick, and Today draws no down arrow.
+//
+// Can it fail? The prayer is 20 days old, prayed 10 days ago and 3 days ago:
+// one day in the last 7 and one in the 7 before. "7 days" is level — no arrow
+// — and prayer is the only practice, so the card shows the tick; a mark drawn
+// only when something is up shows nothing. "Today" has no prayer against one
+// day in the 7 before it, which is DOWN by the arithmetic: the arrow must be
+// absent all the same, and a rule without the Today exception draws it. The
+// dots show the one day prayed, four from the left (3 days ago).
+test("level with the period before is a tick, and today draws no down arrow", async ({ page }) => {
+  await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
-    const err = await s.author("memoryGrade", "John 3:16", "good", new Date().toISOString());
-    if (err) throw new Error(err);
+    const ago = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
+    const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const run = async (...args: unknown[]) => {
+      const err = await s.author(...args);
+      if (err) throw new Error(err);
+    };
+    await run("prayerAdd", "Daily bread", "request", ago(20).toISOString().replace(/\.\d{3}Z$/, "Z"));
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    await run("prayerPrayed", id, local(ago(10)));
+    await run("prayerPrayed", id, local(ago(3)));
   });
-  await expect(memory.locator(".pace-fact").first()).toHaveText("0.1 reviews a day", { timeout: 15_000 });
-  await expect(memory.locator('[data-trend="up"]')).toHaveCount(1);
-  await expect(memory.locator("[data-trend]").first()).toHaveAttribute("aria-label", "Above average (30 days)");
-  // Today is what was done today, not a rate.
+  await openStudy(page);
+  const pace = page.locator('[data-surface="pace"]');
+  const prayer = pace.locator('[data-surface="pace-prayer"]');
+  await pace.locator(".chip", { hasText: "7 days" }).click();
+  await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 1 of 7 days", { timeout: 15_000 });
+  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "steady");
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "Keeping pace with the previous 7 days");
+  await expect(prayer.locator(".strip i").nth(3)).toHaveAttribute("data-day", "1");
+  await expect(prayer.locator('.strip i[data-day="1"]')).toHaveCount(1);
+
   await pace.locator(".chip", { hasText: "Today" }).click();
-  await expect(memory.locator(".pace-fact")).toHaveText(["1 review", "0 verses added"]);
+  await expect(prayer.locator(".pace-fact")).toHaveText("Not prayed");
+  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveCount(0);
 });

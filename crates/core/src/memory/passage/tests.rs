@@ -805,6 +805,12 @@ fn the_pace_counts_a_passages_verses_the_day_it_was_added() {
     let get = |id: &str| windows.iter().find(|w| w.id == id).unwrap();
     assert_eq!((get("day").added, get("day").reviews), (0, 3));
     assert_eq!(get("all").added, 11, "ten in the passage and the one verse");
+    // Against the period before: today's is the 7 days before it, the 1st to
+    // the 7th, which hold the eleven verses added and no review. The last 7
+    // days reach back to the 2nd, and the 7 before those lie before the first
+    // card, so that window has no period.
+    assert_eq!((get("day").prev_days, get("day").prev_added, get("day").prev_reviews), (7, 11, 0));
+    assert_eq!((get("week").prev_days, get("week").prev_added), (0, 0));
 }
 
 // ── rows and labels ──────────────────────────────────────────────────────────
@@ -836,4 +842,74 @@ fn the_same_cards_always_read_as_the_same_rows() {
     // Where the two chunks overlap, the earlier one's schedule is the verse's.
     assert_eq!(spread(&home.cards())[&ps(5)].reps, 1);
     assert_eq!(spread(&home.cards())[&ps(7)].reps, 2);
+}
+
+/// Reviews kept up, day by day. Can it fail? A verse added on the 1st is owed
+/// that day and every day until it is graded on the 3rd: two days missed,
+/// which a measure counting reviews alone cannot see. "Good" on the 3rd puts
+/// the next review days off, so the 4th owes nothing and is free — a rule that
+/// called every day without a review missed fails there. The 2nd is missed
+/// even though it has no entry of its own, and days before the card are free.
+#[test]
+fn upkeep_tells_a_missed_day_from_a_day_that_owed_nothing() {
+    let home = Home::new();
+    write_card(&home.0, &Card::new(VRef::new("John", 3, 16), TOK, &day(1))).unwrap();
+    let cards = home.cards();
+    assert_eq!(
+        recent(&cards, &day(2)).unwrap(),
+        [DAY_FREE, DAY_FREE, DAY_FREE, DAY_FREE, DAY_FREE, DAY_MISSED, DAY_MISSED]
+    );
+    // Graded on the 3rd, with the next review written in as five days off so
+    // the days can be read from the test whatever the scheduler would choose.
+    let mut card = cards.values().next().unwrap().clone();
+    review(&mut card, Grade::Good, &day(3));
+    card.reviews.last_mut().unwrap().interval_days = 5;
+    card.interval_days = 5;
+    card.due = "2026-03-08".to_string();
+    write_card(&home.0, &card).unwrap();
+    let cards = home.cards();
+    assert_eq!(
+        recent(&cards, &day(4)).unwrap(),
+        [DAY_FREE, DAY_FREE, DAY_FREE, DAY_MISSED, DAY_MISSED, DAY_REVIEWED, DAY_FREE]
+    );
+    // The 7 days through the 4th: five kept. Today alone: kept, nothing owed.
+    let windows = pace(&cards, &day(4), None).unwrap();
+    let get = |id: &str| windows.iter().find(|w| w.id == id).unwrap();
+    assert_eq!((get("week").kept, get("day").kept), (5, 1));
+    // Left alone it falls due on the 8th, and that day is missed.
+    let eighth = date_to_days(&day(8)).unwrap();
+    let upkeep = Upkeep::new(&cards, eighth);
+    assert_eq!((upkeep.at(eighth - 1), upkeep.at(eighth)), (DAY_FREE, DAY_MISSED));
+}
+
+/// The review log: which rows were reviewed on which of the last 14 days. Can
+/// it fail? Seen from the 20th the days run from the 7th. The passage is
+/// graded on the 8th (verse 1, a pass) and the 19th (verse 2, "Again"): one
+/// row with two days marked, the second as forgotten — a log kept per verse
+/// has two rows, and one that only counts reviews cannot tell the two days
+/// apart. John 3:16 was last reviewed on the 2nd, before the days shown: no
+/// day marked, the date kept. Gen 1:1 has never been reviewed and comes last,
+/// though it is first in reading order; the passage, reviewed most recently,
+/// comes first.
+#[test]
+fn the_review_log_marks_each_row_on_the_days_it_was_reviewed() {
+    let home = Home::new();
+    home.passage(1, 3, &day(1));
+    write_card(&home.0, &Card::new(VRef::new("Gen", 1, 1), TOK, &day(1))).unwrap();
+    let mut john = Card::new(VRef::new("John", 3, 16), TOK, &day(1));
+    review(&mut john, Grade::Good, &day(2));
+    write_card(&home.0, &john).unwrap();
+    home.grade(1, Grade::Good, &day(8));
+    home.grade(2, Grade::Again, &day(19));
+    let log = review_log(&home.cards(), &day(20));
+    assert_eq!(log.len(), 3);
+    let mut passage = vec![LOG_NONE; 14];
+    passage[1] = LOG_PASSED;
+    passage[12] = LOG_FORGOT;
+    assert_eq!((log[0].days.clone(), log[0].last.as_deref()), (passage, Some("2026-03-19")));
+    assert_eq!(
+        (log[1].ref_key.as_str(), log[1].days.clone(), log[1].last.as_deref()),
+        ("John 3:16", vec![LOG_NONE; 14], Some("2026-03-02"))
+    );
+    assert_eq!((log[2].ref_key.as_str(), log[2].last.as_deref()), ("Gen 1:1", None));
 }

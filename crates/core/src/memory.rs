@@ -706,6 +706,39 @@ pub fn card_list(cards: &HashMap<VRef, Card>, now: &str) -> Vec<CardSummary> {
     passage::Deck::new(cards).list(now)
 }
 
+/// How many days the review log shows, today included.
+pub const LOG_DAYS: i64 = 14;
+/// A day of a [`LogRow`]: the row was not reviewed.
+pub const LOG_NONE: u8 = 0;
+/// Reviewed, and every grade that day was a pass.
+pub const LOG_PASSED: u8 = 1;
+/// Reviewed, with at least one "Again".
+pub const LOG_FORGOT: u8 = 2;
+
+/// One hub row on the review log: which of the last [`LOG_DAYS`] days it was
+/// reviewed on. A passage is one row, marked on a day any of its verses was
+/// graded.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LogRow {
+    /// The row's key — its first verse, as [`CardSummary::ref_key`].
+    #[serde(rename = "ref")]
+    pub ref_key: String,
+    pub label: String,
+    /// [`LOG_NONE`], [`LOG_PASSED`] or [`LOG_FORGOT`] for each of the last
+    /// [`LOG_DAYS`] days, oldest first and today last.
+    pub days: Vec<u8>,
+    /// The reader's day of its most recent review, `YYYY-MM-DD`; absent for a
+    /// row never reviewed. It may lie before the days shown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last: Option<String>,
+}
+
+/// The review log at `now`: every hub row, the most recently reviewed first
+/// and the rows never reviewed last, each group in reading order.
+pub fn review_log(cards: &HashMap<VRef, Card>, now: &str) -> Vec<LogRow> {
+    passage::Deck::new(cards).log(now)
+}
+
 /// Reviews on one calendar day — the temporal activity heatmap.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct DayActivity {
@@ -746,6 +779,100 @@ pub struct MemoryWindow {
     /// Verses added in the window. A passage counts every verse it covers on
     /// the day it was added, not as each is first graded.
     pub added: u32,
+    /// Days in the period this window is measured against
+    /// ([`crate::reading::baseline`]); 0 when there is none.
+    pub prev_days: i64,
+    pub prev_reviews: u32,
+    pub prev_added: u32,
+    /// Days in the window on which the reviews were kept up ([`Upkeep`]): a
+    /// review was done, or none was owed. What the card's mark judges
+    /// memorization by, since the reviews a schedule asks for thin out as
+    /// verses mature and a count of them falls for a reader who misses none.
+    pub kept: u32,
+    pub prev_kept: u32,
+}
+
+/// A day in [`Upkeep`]: a review was owed and none was done.
+pub const DAY_MISSED: u8 = 0;
+/// A review was done that day.
+pub const DAY_REVIEWED: u8 = 1;
+/// No review was done and none was owed.
+pub const DAY_FREE: u8 = 2;
+
+/// Each day up to today as [`DAY_MISSED`], [`DAY_REVIEWED`] or [`DAY_FREE`],
+/// worked out from the review log. A card owes a review from the day it falls
+/// due until the day it is next graded: a new card from the day it was made,
+/// then from each review's day plus the interval that review scheduled, and
+/// last from the card's own `due`, which nothing has answered yet. A day with
+/// any review on it is kept whatever else was owed — the daily cap leaves cards
+/// over on purpose. Only cards count: a passage's verses not reached yet owe
+/// nothing here.
+pub struct Upkeep {
+    start: i64,
+    days: Vec<u8>,
+}
+
+impl Upkeep {
+    pub fn new(cards: &HashMap<VRef, Card>, today: i64) -> Upkeep {
+        let mut reviewed = std::collections::BTreeSet::new();
+        // +1 on the day a review falls owed, -1 on the day it is answered.
+        let mut delta: std::collections::BTreeMap<i64, i32> = std::collections::BTreeMap::new();
+        let mut owe = |from: i64, until: i64| {
+            if from < until {
+                *delta.entry(from).or_insert(0) += 1;
+                *delta.entry(until).or_insert(0) -= 1;
+            }
+        };
+        for c in cards.values() {
+            let mut due = date_to_days(&c.created);
+            for r in &c.reviews {
+                let Some(at) = date_to_days(&r.at) else { continue };
+                reviewed.insert(at);
+                if let Some(due) = due {
+                    owe(due, at);
+                }
+                due = Some(at + i64::from(r.interval_days));
+            }
+            // The schedule as it stands is the card's own word on it.
+            if let Some(due) = date_to_days(&c.due).or(due) {
+                owe(due, today + 1);
+            }
+        }
+        let start = delta.keys().chain(reviewed.iter()).copied().min().unwrap_or(today).min(today);
+        let mut owed = 0;
+        let days = (start..=today)
+            .map(|d| {
+                owed += delta.get(&d).copied().unwrap_or(0);
+                match (reviewed.contains(&d), owed > 0) {
+                    (true, _) => DAY_REVIEWED,
+                    (false, true) => DAY_MISSED,
+                    (false, false) => DAY_FREE,
+                }
+            })
+            .collect();
+        Upkeep { start, days }
+    }
+
+    /// The day's state; a day before anything was owed is free.
+    pub fn at(&self, day: i64) -> u8 {
+        usize::try_from(day - self.start).ok().and_then(|i| self.days.get(i)).copied().unwrap_or(DAY_FREE)
+    }
+
+    /// Days of `from..=to` that were not missed.
+    pub fn kept(&self, from: i64, to: i64) -> u32 {
+        (from..=to).filter(|d| self.at(*d) != DAY_MISSED).count() as u32
+    }
+}
+
+/// The Activity card's strip for memorization ([`crate::reading::recent`]),
+/// in [`Upkeep`]'s three states. `None` with no cards, as [`pace`].
+pub fn recent(cards: &HashMap<VRef, Card>, now: &str) -> Option<Vec<u8>> {
+    let today = date_to_days(now)?;
+    if cards.is_empty() {
+        return None;
+    }
+    let upkeep = Upkeep::new(cards, today);
+    Some(crate::reading::recent(today, |d| upkeep.at(d)))
 }
 
 /// Reviews done and verses added today, over the last 7 days, the last 30, and
@@ -757,17 +884,34 @@ pub fn pace(cards: &HashMap<VRef, Card>, now: &str, since: Option<&str>) -> Opti
     let today = date_to_days(now)?;
     let first = crate::reading::all_time_from(cards.values().filter_map(|c| date_to_days(&c.created)).min()?, since);
     let deck = passage::Deck::new(cards);
+    let upkeep = Upkeep::new(cards, today);
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;
+        let prev = crate::reading::baseline(id, days, today, first);
         let within = |stamp: &str| date_to_days(stamp).is_some_and(|d| d >= from);
+        let before = |stamp: &str| prev.is_some_and(|(a, b)| date_to_days(stamp).is_some_and(|d| (a..=b).contains(&d)));
         let (mut reviews, mut added) = (0u32, 0u32);
+        let (mut prev_reviews, mut prev_added) = (0u32, 0u32);
         for c in cards.values() {
             reviews += c.reviews.iter().filter(|r| within(&r.at)).count() as u32;
+            prev_reviews += c.reviews.iter().filter(|r| before(&r.at)).count() as u32;
             if within(&c.created) {
                 added += deck.added_by(c);
+            } else if before(&c.created) {
+                prev_added += deck.added_by(c);
             }
         }
-        MemoryWindow { id, days, reviews, added }
+        MemoryWindow {
+            id,
+            days,
+            reviews,
+            added,
+            prev_days: prev.map_or(0, |(a, b)| b - a + 1),
+            prev_reviews,
+            prev_added,
+            kept: upkeep.kept(from, today),
+            prev_kept: prev.map_or(0, |(a, b)| upkeep.kept(a, b)),
+        }
     };
     Some(vec![window("day", 1), window("week", 7), window("month", 30), window("all", (today - first).max(0) + 1)])
 }

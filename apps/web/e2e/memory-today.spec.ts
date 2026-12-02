@@ -69,3 +69,55 @@ test("today's memorization rides the plans surface under a daily cap", async ({ 
   await page.evaluate(() => (((window as any).__plumbline as any).showSettings = false));
   await expect(page.locator(".plan-chip-row [data-memory]")).toHaveAttribute("data-memory", "1");
 });
+
+// The review log replaced a table of counts and a bar per day (2026-12-01): it
+// says which verses were reviewed on which days.
+//
+// Can it fail? John 3:16 is passed 3 days ago and forgotten today; Gen 1:1 is
+// added and never reviewed. John's row leads (most recently reviewed, though
+// Genesis is first in reading order) with exactly two dots: a pass in the
+// column 3 days back and a miss in today's, the last. A log that counts
+// reviews per day has no rows; one that does not tell a pass from "Again"
+// draws the same dot twice. Genesis says it has not been reviewed and has no
+// dot. On the hub the level is a word in the reader's language — "New", where
+// the raw wire value is "new" — and the remove button has a name. The drill
+// last chosen is still chosen on the next visit, where it used to go back to
+// first letters.
+test("the review log shows which verses were reviewed when, and the hub reads in words", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const ago = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const run = async (...args: unknown[]) => {
+      const err = await s.author(...args);
+      if (err) throw new Error(err);
+    };
+    await run("memoryAdd", "John 3:16", ago(5));
+    await run("memoryGrade", "John 3:16", "good", ago(3));
+    await run("memoryGrade", "John 3:16", "again", ago(0));
+    await run("memoryAdd", "Gen 1:1", ago(0));
+    s.screen = "memorize";
+    s.memorize = { view: "hub" };
+  });
+  await expect(page.locator(".card .mastery").first()).toHaveText("New", { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Remove card: Gen 1:1" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Review log" }).click();
+  const rows = page.locator('[data-surface="memorize-log"] tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toHaveAttribute("data-ref", "John 3:16");
+  await expect(rows.nth(0).locator("td")).toHaveCount(14);
+  await expect(rows.nth(0).locator(".dot")).toHaveCount(2);
+  await expect(rows.nth(0).locator("td").nth(10).locator(".dot")).toHaveAttribute("data-day", "1");
+  await expect(rows.nth(0).locator("td").nth(13).locator(".dot")).toHaveAttribute("data-day", "2");
+  await expect(rows.nth(1)).toContainText("Not reviewed yet");
+  await expect(rows.nth(1).locator(".dot")).toHaveCount(0);
+
+  // The drill chosen is remembered.
+  await page.evaluate(() => (((window as any).__plumbline as any).memorize = { view: "review", only: "Gen 1:1" }));
+  await page.getByRole("button", { name: "Type it" }).click();
+  await expect(page.locator("textarea")).toBeVisible();
+  await page.evaluate(() => (((window as any).__plumbline as any).memorize = { view: "hub" }));
+  await page.evaluate(() => (((window as any).__plumbline as any).memorize = { view: "review", only: "Gen 1:1" }));
+  await expect(page.locator("textarea")).toBeVisible();
+});

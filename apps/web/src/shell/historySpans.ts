@@ -22,10 +22,16 @@ export interface HistoryEntry {
    *  through the core's config round trip untouched (config.rs keeps a history
    *  entry's extra keys). */
   readonly slot?: string;
+  /** The reader's own day it was opened on, `YYYY-MM-DD`, stamped by
+   *  `Session.pushHistory`. Absent on entries written before 2026-12-01. */
+  readonly day?: string;
 }
 
 export interface HistorySpan {
   readonly book: string;
+  /** The day of the run's MOST RECENT entry — when the reader was last there.
+   *  A run read over several days is still one line, under its latest day. */
+  readonly day?: string;
   /** The seating every entry in the run was read in — see [[HistoryEntry.slot]]. */
   readonly slot?: string;
   /** What a tap opens: the chapter of the run's MOST RECENT entry, which is
@@ -69,6 +75,7 @@ export function historySpans(history: readonly HistoryEntry[]): HistorySpan[] {
       lo: h.chapter,
       hi: h.chapter,
       ...(h.slot ? { slot: h.slot } : {}),
+      ...(h.day ? { day: h.day } : {}),
     });
   }
   return out;

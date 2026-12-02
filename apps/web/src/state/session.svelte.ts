@@ -2134,7 +2134,9 @@ export class Session {
     // Capped as the core caps it (`config::cap_history`): everyday entries and
     // each seating apart, so a week of reading cannot push Sunday off the list.
     const seen: Record<string, number> = {};
-    this.config.history = [{ book, chapter, ...(slot ? { slot } : {}) }, ...without].filter((e) => {
+    // WHEN, as the reader's own day, for the sheet's date. An extra key the
+    // core's config round trip keeps, as `slot` was before it was a field.
+    this.config.history = [{ book, chapter, ...(slot ? { slot } : {}), day: localDay() }, ...without].filter((e) => {
       const k = e.slot ?? "";
       seen[k] = (seen[k] ?? 0) + 1;
       return seen[k] <= (k ? SEATING_HISTORY_CAP : HISTORY_CAP);
