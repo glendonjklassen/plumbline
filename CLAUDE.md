@@ -105,6 +105,12 @@
   list shows the least recently prayed first (`prayer::today`), judged by the
   last day prayed BEFORE today, so the day's prayers do not shift as they are
   prayed. The reminder chip counts only those.
+- **A request can be kept as ongoing** (`prayer::set_ongoing`, 2026-12-03).
+  The dialog the Answered button opens also offers "Keep as ongoing": the
+  request stays on the list with no Answered button and never moves to the
+  answered list by itself. Its Edit form carries an Archive button, which is
+  `prayer::answer` with no comment; `ongoing` stays set on the file, and that
+  is what makes the answered list read "Archived" instead of "Answered".
 - **The default theme is Nord** (`config::DEFAULT_THEME`, 2026-11-28) for a
   home that has never chosen one. `ThemeChoice::default()` stays `System`: it
   is what an unreadable token falls back to. The first-ever splash is still

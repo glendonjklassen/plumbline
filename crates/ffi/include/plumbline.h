@@ -1440,7 +1440,7 @@ char *plumbline_engine_plan_set_appearance(struct PlumblineEngine *engine,
 // The prayer list at `today` (`YYYY-MM-DD`) as
 // `{praying:[…],answered:[…],kinds:[…],confession:[{label,verses}]}`, each prayer
 // `{id,title,kind,created,prayedDays,prayedToday,lastPrayed?,answered?,
-// answer?}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
+// answer?,ongoing}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
 // are newest first: `praying` by the day added, `answered` by the day
 // answered. Never null on a live engine.
 //
@@ -1514,6 +1514,16 @@ char *plumbline_engine_prayer_answer(struct PlumblineEngine *engine,
                                      const char *comment,
                                      const char *day,
                                      const char *stamp);
+
+// Mark prayer `id` ongoing: it stays on the list and is not offered as
+// answered. A type that is not answerable, and an answered prayer, are
+// refused. Null on success, else an owned error string.
+//
+// # Safety
+// `engine` is a live engine; the string args are valid NUL-terminated UTF-8.
+char *plumbline_engine_prayer_ongoing(struct PlumblineEngine *engine,
+                                      const char *id,
+                                      const char *stamp);
 
 // Move answered prayer `id` back to the list, dropping its answer. Null on
 // success, else an owned error string.

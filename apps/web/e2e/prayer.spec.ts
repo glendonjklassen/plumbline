@@ -99,7 +99,7 @@ test("a prayer is added, prayed for, answered, moved back and deleted", async ({
   await list.first().getByRole("button", { name: "Answered", exact: true }).click();
   const prompt = page.getByRole("dialog", { name: "Comment (optional)" });
   await prompt.locator("input").fill("Went well");
-  await prompt.getByRole("button", { name: "OK" }).click();
+  await prompt.getByRole("button", { name: "Answered", exact: true }).click();
   await expect(list).toHaveCount(0, { timeout: 30_000 });
   await page.locator(".views .chip", { hasText: "Answered" }).click();
   const answered = page.locator('[data-surface="prayer-answered"] .item');
@@ -373,4 +373,62 @@ test("a daily limit shows that many prayers, least recently prayed first, and ke
   await openPrayer(page);
   await expect(list).toHaveText(["First", "Second"], { timeout: 30_000 });
   expect(await page.evaluate(() => (window as any).__plumbline.prayersPerDay)).toBe(2);
+});
+
+// A request can be kept as ongoing instead of answered (maintainer,
+// 2026-12-03): it stays on the list for good, without the Answered button,
+// and is archived from its Edit dialog.
+//
+// Can it fail? Two requests. One is kept as ongoing from the Answered dialog:
+// it must still be on the list, say "Ongoing", and have lost its Answered
+// button while the other keeps its own — a build that answers it instead
+// leaves one row, and one that ignores the flag leaves two Answered buttons.
+// The plain request's Edit dialog has no Archive button; the ongoing one's
+// has, and pressing it moves the prayer to Answered, where it reads
+// "Archived", not "Answered". Moved back to the list it is ongoing still,
+// which a flag dropped on archive or on the way back fails.
+test("a request kept as ongoing stays on the list until it is archived from Edit", async ({ page }) => {
+  await boot(page);
+  await openPrayer(page);
+  await addPrayer(page, "Mum's health");
+  await addPrayer(page, "A new job");
+  const list = page.locator('[data-surface="prayer-list"] .item');
+  await expect(list).toHaveCount(2, { timeout: 30_000 });
+  const mum = list.filter({ hasText: "Mum's health" });
+  const job = list.filter({ hasText: "A new job" });
+
+  await mum.getByRole("button", { name: "Answered", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: "Comment (optional)" });
+  await ask.getByRole("button", { name: "Keep as ongoing" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(mum.locator("[data-ongoing]")).toHaveText("Ongoing", { timeout: 30_000 });
+  await expect(list).toHaveCount(2);
+  await expect(mum.getByRole("button", { name: "Answered", exact: true })).toHaveCount(0);
+  await expect(mum.getByRole("button", { name: "Prayed", exact: true })).toBeVisible();
+  await expect(job.getByRole("button", { name: "Answered", exact: true })).toBeVisible();
+  await expect(job.locator("[data-ongoing]")).toHaveCount(0);
+
+  // Archive is offered in Edit, and only for the ongoing prayer.
+  await tool(page, "Edit").click();
+  await job.getByRole("button", { name: "Edit", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Edit prayer" });
+  await expect(form.getByRole("button", { name: "Archive" })).toHaveCount(0);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await mum.getByRole("button", { name: "Edit", exact: true }).click();
+  await form.getByRole("button", { name: "Archive" }).click();
+  await expect(list).toHaveCount(1, { timeout: 30_000 });
+
+  await page.locator(".views .chip", { hasText: "Answered" }).click();
+  const answered = page.locator('[data-surface="prayer-answered"] .item');
+  await expect(answered).toHaveCount(1);
+  await expect(answered.first()).toContainText("Mum's health");
+  await expect(answered.first()).toContainText(/Archived .*\d{4}/);
+  await expect(answered.first()).not.toContainText("Answered");
+
+  // Moved back, it is ongoing still.
+  await tool(page, "Edit").click();
+  await answered.first().getByRole("button", { name: "Move to prayer list" }).click();
+  await page.locator(".views .chip", { hasText: "Prayer list" }).click();
+  await expect(list).toHaveCount(2, { timeout: 30_000 });
+  await expect(mum.locator("[data-ongoing]")).toHaveText("Ongoing");
 });

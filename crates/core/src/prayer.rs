@@ -10,6 +10,12 @@
 //! types that ask for something can be answered; praise, thanks and lament stay on the
 //! list. A prayer stays until the reader deletes it; there is no expiry.
 //!
+//! A prayer that can be answered can instead be marked ongoing: one that is
+//! prayed for without an end in view. It stays on the list and is no longer
+//! offered as answered; the reader archives it, which moves it to the answered
+//! prayers under the day it was archived, with `ongoing` still set so it reads
+//! there as archived and comes back ongoing if it is moved to the list again.
+//!
 //! Days are the reader's own calendar days (`YYYY-MM-DD`), handed in by the
 //! shell; `created` and `updated` are UTC stamps. Marking a day prayed does not
 //! touch `updated` — it is not an edit, and the merge unions the days anyway.
@@ -113,6 +119,10 @@ pub struct Prayer {
     /// The reader's comment on the answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<String>,
+    /// Marked ongoing ([`set_ongoing`]). Left out of the file when false. With
+    /// `answered` set, the prayer was archived, not answered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ongoing: bool,
     /// Keys this build has never heard of, carried back out on save (the
     /// formats evolve additively — see `usernote::NoteRepr::extra`).
     #[serde(flatten)]
@@ -214,6 +224,7 @@ pub fn add(home: impl AsRef<Path>, title: &str, kind: &str, id: &str, stamp: &st
         prayed: Vec::new(),
         answered: None,
         answer: None,
+        ongoing: false,
         extra: crate::i18n::stamped_extra(),
     };
     let path = prayer_file(&home, id);
@@ -282,7 +293,26 @@ pub fn answer(home: impl AsRef<Path>, id: &str, comment: Option<&str>, on: &str,
     })
 }
 
+/// Mark prayer `id` ongoing: it stays on the list and is not offered as
+/// answered. A type that has no answer is refused, as [`answer`] refuses it —
+/// it was never going to leave the list. An answered prayer is refused too; it
+/// is moved back to the list first.
+pub fn set_ongoing(home: impl AsRef<Path>, id: &str, stamp: &str) -> Result<(), Error> {
+    change(home, id, |p| {
+        if !kind_of(&p.kind).answerable {
+            return Err(Error::Corpus(format!("a prayer of {} is not ongoing", kind_of(&p.kind).id)));
+        }
+        if p.answered.is_some() {
+            return Err(Error::Corpus("an answered prayer is not ongoing".to_string()));
+        }
+        p.ongoing = true;
+        p.updated = stamp.to_string();
+        Ok(())
+    })
+}
+
 /// Move an answered prayer back to the list, dropping the day and the comment.
+/// An archived prayer comes back ongoing.
 pub fn reopen(home: impl AsRef<Path>, id: &str, stamp: &str) -> Result<(), Error> {
     change(home, id, |p| {
         p.answered = None;
@@ -455,6 +485,26 @@ mod tests {
         reopen(&home, ID_A, "2026-11-12T08:00:00Z").unwrap();
         let a = one(&home, ID_A);
         assert_eq!((a.answered, a.answer), (None, None));
+
+        // Ongoing: an edit, written as one key, and the prayer stays on the
+        // list. Archiving is answering it — off the list under that day — with
+        // `ongoing` kept, which is what tells archived from answered; moved
+        // back, it is ongoing still. A file without the key is not ongoing.
+        assert!(!a.ongoing);
+        assert!(!std::fs::read_to_string(prayer_file(&home, ID_A)).unwrap().contains("ongoing"));
+        set_ongoing(&home, ID_A, "2026-11-13T08:00:00Z").unwrap();
+        let a = one(&home, ID_A);
+        assert_eq!((a.ongoing, a.answered.clone(), a.updated.as_str()), (true, None, "2026-11-13T08:00:00Z"));
+        assert!(std::fs::read_to_string(prayer_file(&home, ID_A)).unwrap().contains("\"ongoing\": true"));
+        assert_eq!(today(&load(&home).0, "2026-11-14", 0).iter().filter(|p| p.id == ID_A).count(), 1);
+        answer(&home, ID_A, None, "2026-11-14", "2026-11-14T08:00:00Z").unwrap();
+        let a = one(&home, ID_A);
+        assert_eq!((a.ongoing, a.answered.as_deref()), (true, Some("2026-11-14")));
+        assert!(set_ongoing(&home, ID_B, "2026-11-14T09:00:00Z").is_err(), "an answered prayer was marked ongoing");
+        reopen(&home, ID_A, "2026-11-15T08:00:00Z").unwrap();
+        let a = one(&home, ID_A);
+        assert_eq!((a.ongoing, a.answered, a.updated.as_str()), (true, None, "2026-11-15T08:00:00Z"));
+        reopen(&home, ID_A, "2026-11-12T08:00:00Z").unwrap();
 
         assert_eq!(delete(&home, ID_A).unwrap().as_deref(), Some("2026-11-12T08:00:00Z"));
         assert_eq!(delete(&home, ID_A).unwrap(), None, "deleting nothing is not an error");
