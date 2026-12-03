@@ -399,7 +399,7 @@ test("a request kept as ongoing stays on the list until it is archived from Edit
 
   await mum.getByRole("button", { name: "Answered", exact: true }).click();
   const ask = page.getByRole("dialog", { name: "Comment (optional)" });
-  await ask.getByRole("button", { name: "Keep as ongoing" }).click();
+  await ask.getByRole("button", { name: "Ongoing", exact: true }).click();
   await expect(ask).toHaveCount(0);
   await expect(mum.locator("[data-ongoing]")).toHaveText("Ongoing", { timeout: 30_000 });
   await expect(list).toHaveCount(2);

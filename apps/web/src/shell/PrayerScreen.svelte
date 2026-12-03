@@ -216,7 +216,7 @@
     const a = answering;
     if (!a) return;
     answering = null;
-    await run(s.author("prayerOngoing", a.id, nowStamp()), t("prayer.markedOngoing"));
+    await run(s.author("prayerOngoing", a.id, nowStamp()), t("prayer.ongoing"));
   }
   /** Archive an ongoing prayer from its Edit dialog: to the Answered view,
    *  under today, where it reads as archived. */
@@ -530,7 +530,7 @@
         aria-label={t("prayer.answerComment")}
       />
       <div class="dialog-actions">
-        <button type="button" class="aside" onclick={keepOngoing}>{t("prayer.markOngoing")}</button>
+        <button type="button" class="aside" onclick={keepOngoing}>{t("prayer.ongoing")}</button>
         <button type="button" onclick={() => (answering = null)}>{t("common.cancel")}</button>
         <button type="submit" class="primary">{t("prayer.markAnswered")}</button>
       </div>

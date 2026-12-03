@@ -106,7 +106,7 @@
   last day prayed BEFORE today, so the day's prayers do not shift as they are
   prayed. The reminder chip counts only those.
 - **A request can be kept as ongoing** (`prayer::set_ongoing`, 2026-12-03).
-  The dialog the Answered button opens also offers "Keep as ongoing": the
+  The dialog the Answered button opens also offers "Ongoing": the
   request stays on the list with no Answered button and never moves to the
   answered list by itself. Its Edit form carries an Archive button, which is
   `prayer::answer` with no comment; `ongoing` stays set on the file, and that
