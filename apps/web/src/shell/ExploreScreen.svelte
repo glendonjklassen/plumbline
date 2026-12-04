@@ -290,13 +290,62 @@
     "M0.2 10.2Q0.2 11.6 1.6 11.6Q0.2 11.6 0.2 13Q0.2 11.6 -1.2 11.6Q0.2 11.6 0.2 10.2z",
     "M8.49 23.43Q8.2 24.8 9.57 25.09Q8.2 24.8 7.91 26.17Q8.2 24.8 6.83 24.51Q8.2 24.8 8.49 23.43z",
   ];
-  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; read: number; mem: number };
+  // What the next level takes, said with the mark's own message on a tap
+  // (maintainer, 2026-12-05): one sentence, in the practice's own terms —
+  // chapters a day, days of reviews, days prayed, verses. Reading is said in
+  // chapters, at the Bible's average of 664 words to one, to the nearest half.
+  const CHAPTER_WORDS = 664;
+  const today = $derived(paceId === "day");
+  /** Read `words` more a day. */
+  function nextRead(words: number): string {
+    const n = Math.max(0.5, Math.round((words / CHAPTER_WORDS) * 2) / 2);
+    const arg = { n: nf1.format(n) };
+    return today
+      ? plural("explore.paceNextReadToday.one", "explore.paceNextReadToday.other", n, arg)
+      : plural("explore.paceNextRead.one", "explore.paceNextRead.other", n, arg);
+  }
+  /** Reading up to `rate` words a day, from where the window stands. */
+  const readUpTo = (rate: number): string => nextRead(rate - (pace ? pace.words / Math.max(1, pace.days) : 0));
+  /** Reviews kept up, or prayer, on `share` of the window's days. */
+  function nextDays(kind: "Kept" | "Pray", have: number, days: number, share: number): string {
+    if (today) return t(kind === "Kept" ? "explore.paceNextKeptToday" : "explore.paceNextPrayToday");
+    const n = Math.max(1, Math.ceil(days * share - have));
+    const arg = { n: nf.format(n) };
+    return kind === "Kept"
+      ? plural("explore.paceNextKept.one", "explore.paceNextKept.other", n, arg)
+      : plural("explore.paceNextPray.one", "explore.paceNextPray.other", n, arg);
+  }
+  /** The next glint: reading's next pace, else memorization's next count. */
+  function nextShine(): string {
+    const pace = [1, 2, 3, 5].find((x) => x > perYear);
+    if (pace) return readUpTo(pace * YEAR_WORDS_A_DAY);
+    if (mem && !memKept) return nextDays("Kept", mem.kept, mem.days, HOLD);
+    const tier = MEM_TIERS.find((x) => x > memKnown);
+    if (!tier) return "";
+    return plural("explore.paceNextVerses.one", "explore.paceNextVerses.other", tier - memKnown, { n: nf.format(tier - memKnown) });
+  }
+  type Practice = { kind: "read" | "mem" | "pray"; p: NonNullable<Pair>; high: boolean; earns: boolean };
+  /** What brings one practice to `share` of the period before. */
+  function nextShare(e: Practice, share: number): string {
+    if (e.kind === "read") return nextRead(e.p.before * share - e.p.spared);
+    if (e.kind === "mem") return nextDays("Kept", mem?.kept ?? 0, mem?.days ?? 1, e.p.before * share);
+    return nextDays("Pray", pray?.prayedDays ?? 0, pray?.days ?? 1, e.p.before * share);
+  }
+  /** What puts one practice ahead: over its bar, or 10% up, whichever is nearer. */
+  function nextAhead(e: Practice): string {
+    if (e.kind === "read") return readUpTo(Math.min(YEAR_WORDS_A_DAY, e.p.before * BEAT + 1));
+    if (e.kind === "mem") return mem && !memKept ? nextDays("Kept", mem.kept, mem.days, HOLD) : t("explore.paceNextAdd");
+    return nextDays("Pray", pray?.prayedDays ?? 0, pray?.days ?? 1, HOLD);
+  }
+  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; next: string; read: number; mem: number };
   const standing = $derived.by((): Standing => {
-    const known = [
-      { p: wordsPair, high: perYear >= 1, earns: true },
-      { p: keptPair, high: memHigh, earns: true },
-      { p: prayPair, high: prayHigh, earns: false },
-    ].filter((e) => e.p !== null) as { p: NonNullable<Pair>; high: boolean; earns: boolean }[];
+    const known = (
+      [
+        { kind: "read", p: wordsPair, high: perYear >= 1, earns: true },
+        { kind: "mem", p: keptPair, high: memHigh, earns: true },
+        { kind: "pray", p: prayPair, high: prayHigh, earns: false },
+      ] as (Omit<Practice, "p"> & { p: Pair })[]
+    ).filter((e) => e.p !== null) as Practice[];
     // What holds a practice over its bar is said in its own terms, as whole
     // sentences: the pace in Bibles a year, the verses kept up. They are also
     // why the mark shines.
@@ -310,16 +359,18 @@
     // its shine there: all time is the window a faithful reader looks at, and
     // it showed them a dotted ring.
     if (known.length === 0) {
-      if (why.length > 0) return { id: "steady", label: why.join(". ") + ".", ...lit };
-      return { id: "none", label: t("explore.paceNoBefore"), ...quiet };
+      if (why.length > 0) return { id: "steady", label: why.join(". ") + ".", next: nextShine(), ...lit };
+      return { id: "none", label: t("explore.paceNoBefore"), next: readUpTo(YEAR_WORDS_A_DAY), ...quiet };
     }
     const n = nf.format(known[0].p.days);
     const all = known.filter((e) => e.p.now > 0 || e.p.before > 0);
-    if (all.every((e) => e.p.now === 0)) return { id: "empty", label: t("explore.paceEmpty"), ...quiet };
-    const under = all.filter((e) => !e.high);
-    if (under.some((e) => e.p.spared < e.p.before * HALF)) return { id: "low", label: t("explore.paceLow", { n }), ...quiet };
-    if (under.some((e) => e.p.spared < e.p.before * HOLD)) return { id: "most", label: t("explore.paceMost", { n }), ...quiet };
-    const grew = (e: (typeof all)[number]) => e.p.now > e.p.before * BEAT;
+    if (all.every((e) => e.p.now === 0)) return { id: "empty", label: t("explore.paceEmpty"), next: "", ...quiet };
+    // Under the tick, the next level is the weakest practice's to reach.
+    const under = all.filter((e) => !e.high).sort((a, b) => a.p.spared / a.p.before - b.p.spared / b.p.before);
+    const weak = under[0];
+    if (weak && weak.p.spared < weak.p.before * HALF) return { id: "low", label: t("explore.paceLow", { n }), next: nextShare(weak, HALF), ...quiet };
+    if (weak && weak.p.spared < weak.p.before * HOLD) return { id: "most", label: t("explore.paceMost", { n }), next: nextShare(weak, HOLD), ...quiet };
+    const grew = (e: Practice) => e.p.now > e.p.before * BEAT;
     const ahead = all.filter((e) => grew(e) || (e.high && e.earns && e.p.spared >= e.p.before * HOLD));
     const best = all.length > 1 && ahead.length > 0 && all.every((e) => e.high || ahead.includes(e));
     let id: Standing["id"] = "steady";
@@ -329,7 +380,18 @@
     if (all.length > 1 && all.every(grew)) label = t("explore.paceAheadAll", { n });
     else if (all.some(grew)) label = t("explore.paceAhead", { n });
     if (why.length > 0) label = [label, ...why].join(". ") + ".";
-    return { id, label, ...lit };
+    // Past the tick: the star takes one practice ahead, reading first; gold
+    // takes a second practice and none short; after gold, the next glint.
+    let next = "";
+    if (id === "best") next = nextShine();
+    else if (id === "ahead") {
+      const short = all.find((e) => !e.high && !ahead.includes(e));
+      next = all.length < 2 ? t("explore.paceNextSecond") : short ? nextAhead(short) : nextShine();
+    } else {
+      const earner = all.find((e) => e.earns);
+      next = earner ? nextAhead(earner) : t("explore.paceNextSecond");
+    }
+    return { id, label, next, ...lit };
   });
 
   // The last 7 days of each practice, oldest first and today last, as the
@@ -573,7 +635,8 @@
                   data-super={standing.read > 3 || standing.mem > 3 ? 1 : 0}
                   aria-label={standing.label}
                   title={standing.label}
-                  onclick={() => s.showToast(standing.label)}
+                  data-next={standing.next}
+                  onclick={() => s.showToast([standing.label.replace(/\.$/, ""), standing.next.replace(/\.$/, "")].filter(Boolean).join(". ") + ".")}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle class="ring" cx="12" cy="12" r="9" />

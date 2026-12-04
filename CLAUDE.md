@@ -105,7 +105,10 @@
   fourth glint and runs the ring through the palette's colours. A tap says
   why in whole sentences ("At this pace you read the whole Bible 3 times a
   year"); the pace is never a line of text on the card, and the guide has a
-  section on the levels. The glints shimmer, faster and deeper with each
+  section on the levels. The tap ends with what the next level takes
+  (2026-12-05), as a number and not a sentence: "2 more chapters a day to the
+  next level", days of reviews or prayer, verses, or a second practice for
+  gold. The glints shimmer, faster and deeper with each
   tier, and are still under `prefers-reduced-motion`. With no earlier period
   a practice over its bar still draws the tick and its shine, so all time is
   not a dotted ring for the readers who have done the most.
