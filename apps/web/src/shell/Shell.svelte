@@ -938,8 +938,15 @@
     --toastBottom: calc(max(var(--bottomNavH, 0px), var(--safeBottom)) + 22px);
     position: fixed;
     bottom: var(--toastBottom);
-    left: 50%;
-    transform: translateX(-50%);
+    /* Centred by its margins between the two edges, as wide as its words. It
+       was `left: 50%` with a shift back: a fixed box measured from the middle
+       has half the screen to fit in, so on a narrow one "A new version is
+       ready." broke over three lines beside its button (a folded Pixel,
+       2026-12-05). */
+    left: 12px;
+    right: 12px;
+    margin-inline: auto;
+    width: fit-content;
     z-index: 50;
     background: var(--ink, #211f1a);
     color: var(--paper, #fcf9f4);
@@ -948,7 +955,7 @@
     font-size: calc(14px * var(--uiScale, 1));
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
     /* A sentence wraps inside the screen instead of running edge to edge. */
-    max-width: min(560px, calc(100vw - 24px));
+    max-width: min(560px, calc(100% - 24px));
     box-sizing: border-box;
   }
   /* The passing confirmation rides over EVERY surface, Present included (z 60):
@@ -965,7 +972,6 @@
     align-items: center;
     gap: 12px;
     padding: 8px 10px 8px 16px;
-    max-width: min(560px, calc(100vw - 24px));
   }
   .toast.update .upd,
   .toast.warn .upd {

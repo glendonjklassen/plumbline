@@ -506,10 +506,10 @@ test("a high level held is the star, and reading past once a year makes the mark
   await expect(mark).toHaveAttribute("aria-label", "Keeping pace with the previous 7 days. At this pace you read the whole Bible 2 times a year.");
   // A tap also says what the next level takes (maintainer, 2026-12-05). This
   // reader holds the star on reading alone, so the next level is gold, which
-  // takes a second practice. Without the hint the toast ends at "a year.".
+  // takes memorization or prayer beside it. Without the hint the toast ends at "a year.".
   await mark.click();
   await expect(page.locator(".toast")).toContainText(
-    "At this pace you read the whole Bible 2 times a year. A second practice to the next level.",
+    "At this pace you read the whole Bible 2 times a year. Memorize a verse or pray as well to get to the next level.",
   );
 });
 

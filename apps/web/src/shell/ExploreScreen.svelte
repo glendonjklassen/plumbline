@@ -337,6 +337,9 @@
     if (e.kind === "mem") return mem && !memKept ? nextDays("Kept", mem.kept, mem.days, HOLD) : t("explore.paceNextAdd");
     return nextDays("Pray", pray?.prayedDays ?? 0, pray?.days ?? 1, HOLD);
   }
+  /** Gold takes two of the three: what to take up beside the one kept. */
+  const nextBesides = (kind: Practice["kind"]): string =>
+    t(kind === "read" ? "explore.paceNextBesidesRead" : kind === "mem" ? "explore.paceNextBesidesMem" : "explore.paceNextBesidesPray");
   type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; next: string; read: number; mem: number };
   const standing = $derived.by((): Standing => {
     const known = (
@@ -386,10 +389,10 @@
     if (id === "best") next = nextShine();
     else if (id === "ahead") {
       const short = all.find((e) => !e.high && !ahead.includes(e));
-      next = all.length < 2 ? t("explore.paceNextSecond") : short ? nextAhead(short) : nextShine();
+      next = all.length < 2 ? nextBesides(all[0].kind) : short ? nextAhead(short) : nextShine();
     } else {
       const earner = all.find((e) => e.earns);
-      next = earner ? nextAhead(earner) : t("explore.paceNextSecond");
+      next = earner ? nextAhead(earner) : nextBesides("pray");
     }
     return { id, label, next, ...lit };
   });

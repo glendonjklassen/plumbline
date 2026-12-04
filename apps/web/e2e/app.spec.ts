@@ -1090,6 +1090,20 @@ test("a new deploy offers an update, and only when the build really changed", as
   });
   await expect(page.locator(".toast.update")).toBeVisible();
   await expect(page.locator(".toast.update")).toContainText("A new version is ready");
+  // On a phone the offer is one line beside its button (a folded Pixel showed
+  // it squeezed, 2026-12-05). Can it fail? The toast was fixed at `left: 50%`
+  // and shifted back, which gives a shrink-to-fit box half the screen: 195px
+  // of 390, less than the sentence, the button and the close mark need, so the
+  // sentence broke over lines and its box was two or three lines tall.
+  // Centred between both edges it has the whole width and stays on one.
+  const was = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const words = page.locator(".toast.update span");
+  const lineHeight = await words.evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight) || Number.parseFloat(getComputedStyle(el).fontSize) * 1.5);
+  expect((await words.boundingBox())!.height, "the sentence is on one line").toBeLessThan(lineHeight * 1.5);
+  const box = (await page.locator(".toast.update").boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 195), "and the toast is centred").toBeLessThan(2);
+  await page.setViewportSize(was);
 
   // Dismissing leaves the reader where they were — no reload.
   await page.locator(".toast.update .dismiss").click();
