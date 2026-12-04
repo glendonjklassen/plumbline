@@ -98,7 +98,9 @@
   earlier period over it is ahead; a chapter a day is under the bar on
   purpose. Prayer's bar never earns the star by itself. Reading at 2, 3 and 5
   times a year adds one, two and three glints to the tick, star or disc, and
-  a tap says the pace; the pace is never a line of text on the card.
+  a tap says the pace; the pace is never a line of text on the card. The
+  glints shimmer, faster and deeper with each tier, and are still under
+  `prefers-reduced-motion`.
   Memorization is judged by the days its
   reviews were kept up (`memory::Upkeep`), not by how many there were: a
   schedule asks for fewer as verses mature. The card holds its shape

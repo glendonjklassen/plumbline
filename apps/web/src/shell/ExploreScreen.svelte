@@ -566,10 +566,10 @@
                       <path class="glint" d="M20.6 .4Q20.6 3.4 23.6 3.4 20.6 3.4 20.6 6.4 20.6 3.4 17.6 3.4 20.6 3.4 20.6 .4z" />
                     {/if}
                     {#if standing.shine > 1}
-                      <path class="glint" d="M3.4 17.6Q3.4 20.6 6.4 20.6 3.4 20.6 3.4 23.6 3.4 20.6 .4 20.6 3.4 20.6 3.4 17.6z" />
+                      <path class="glint g2" d="M3.4 17.6Q3.4 20.6 6.4 20.6 3.4 20.6 3.4 23.6 3.4 20.6 .4 20.6 3.4 20.6 3.4 17.6z" />
                     {/if}
                     {#if standing.shine > 2}
-                      <path class="glint" d="M3.6 1.4Q3.6 3.8 6 3.8 3.6 3.8 3.6 6.2 3.6 3.8 1.2 3.8 3.6 3.8 3.6 1.4z" />
+                      <path class="glint g3" d="M3.6 1.4Q3.6 3.8 6 3.8 3.6 3.8 3.6 6.2 3.6 3.8 1.2 3.8 3.6 3.8 3.6 1.4z" />
                     {/if}
                   </svg>
                 </button>
@@ -1249,6 +1249,49 @@
     fill: var(--gold, #9e7d38);
     stroke: var(--gold, #9e7d38);
     stroke-width: 0.8;
+  }
+  /* The glints shimmer, and more the higher the pace: slow and faint at
+     twice a year, quicker and deeper at three times, quickest at five, where
+     they also swell. Each glint is out of step with the next. Still for a
+     reader who asks for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .standing .glint {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: glint var(--shimmer, 6s) ease-in-out infinite;
+    }
+    .standing .g2 {
+      animation-delay: calc(var(--shimmer, 6s) / -3);
+    }
+    .standing .g3 {
+      animation-delay: calc(var(--shimmer, 6s) / -1.5);
+    }
+    .standing[data-shine="1"] {
+      --shimmer: 6s;
+      --dim: 0.6;
+      --swell: 1;
+    }
+    .standing[data-shine="2"] {
+      --shimmer: 4s;
+      --dim: 0.4;
+      --swell: 1;
+    }
+    .standing[data-shine="3"] {
+      --shimmer: 2.4s;
+      --dim: 0.25;
+      --swell: 1.25;
+    }
+  }
+  @keyframes glint {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(var(--swell, 1));
+    }
+    50% {
+      opacity: var(--dim, 0.6);
+      transform: scale(1);
+    }
   }
   /* Four equal chips across the card. */
   .pace-chips {
