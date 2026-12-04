@@ -34,6 +34,8 @@ struct WirePrayer {
     answered: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     answer: Option<String>,
+    /// Marked ongoing. In `answered`, the prayer was archived, not answered.
+    ongoing: bool,
 }
 
 #[derive(Serialize)]
@@ -102,13 +104,14 @@ fn wire(p: &prayer::Prayer, today: &str) -> WirePrayer {
         last_prayed: p.prayed.last().cloned(),
         answered: p.answered.clone(),
         answer: p.answer.clone(),
+        ongoing: p.ongoing,
     }
 }
 
 /// The prayer list at `today` (`YYYY-MM-DD`) as
 /// `{praying:[…],answered:[…],kinds:[…],confession:[{label,verses}]}`, each prayer
 /// `{id,title,kind,created,prayedDays,prayedToday,lastPrayed?,answered?,
-/// answer?}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
+/// answer?,ongoing}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
 /// are newest first: `praying` by the day added, `answered` by the day
 /// answered. Never null on a live engine.
 ///
@@ -304,6 +307,24 @@ pub unsafe extern "C" fn plumbline_engine_prayer_answer(
 ) -> *mut c_char {
     guard_err(|| match authoring(engine, [id, comment, day, stamp]) {
         Ok((_, home, [id, comment, day, stamp])) => done(prayer::answer(&home, id, Some(comment), day, stamp)),
+        Err(e) => e,
+    })
+}
+
+/// Mark prayer `id` ongoing: it stays on the list and is not offered as
+/// answered. A type that is not answerable, and an answered prayer, are
+/// refused. Null on success, else an owned error string.
+///
+/// # Safety
+/// `engine` is a live engine; the string args are valid NUL-terminated UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_prayer_ongoing(
+    engine: *mut PlumblineEngine,
+    id: *const c_char,
+    stamp: *const c_char,
+) -> *mut c_char {
+    guard_err(|| match authoring(engine, [id, stamp]) {
+        Ok((_, home, [id, stamp])) => done(prayer::set_ongoing(&home, id, stamp)),
         Err(e) => e,
     })
 }

@@ -47,6 +47,8 @@
     prayedToday: boolean;
     answered?: string;
     answer?: string;
+    /** Marked ongoing; on Answered, archived and not answered. */
+    ongoing?: boolean;
   };
 
   // `localDay()` is part of the cache key, so the list re-reads on a new day.
@@ -67,7 +69,9 @@
   let view = $state<"list" | "answered">("list");
   /** The prayer form: a new prayer (`id` null) or the one being edited, with
    *  its title and type as typed so far. Null while the form is closed. */
-  let form = $state<{ id: string | null; title: string; kind: string } | null>(null);
+  let form = $state<{ id: string | null; title: string; kind: string; ongoing?: boolean } | null>(null);
+  /** The prayer "Answered" was pressed on, and the comment being typed. */
+  let answering = $state<{ id: string; title: string; comment: string } | null>(null);
   /** The type picked in the form; none while Confession is picked. */
   const formInfo = $derived(kinds.find((k) => k.id === form?.kind) ?? null);
   let filtersOpen = $state(false);
@@ -165,7 +169,7 @@
     form = { id: null, title: "", kind: "request" };
   }
   function openEdit(p: Prayer): void {
-    form = { id: p.id, title: p.title, kind: p.kind };
+    form = { id: p.id, title: p.title, kind: p.kind, ongoing: !!p.ongoing };
   }
 
   async function saveForm(ev: SubmitEvent): Promise<void> {
@@ -197,12 +201,30 @@
     return s.q("verse", refKey)?.body ?? "";
   }
 
-  /** The comment is optional: OK on an empty field answers with none, and only
-   *  Cancel leaves the prayer on the list. */
-  async function answer(p: Prayer): Promise<void> {
-    const comment = await s.askText(t("prayer.answerComment"), "");
-    if (comment === null) return;
-    await run(s.author("prayerAnswer", p.id, comment.trim(), localDay(), nowStamp()), t("prayer.movedToAnswered"));
+  /** "Answered" asks two things in one dialog: an optional comment, and
+   *  whether the prayer is answered at all or is one prayed for without an end
+   *  in view. Answered moves it to the Answered view; ongoing keeps it on the
+   *  list for good, without this button, until it is archived from Edit. */
+  async function saveAnswer(ev: SubmitEvent): Promise<void> {
+    ev.preventDefault();
+    const a = answering;
+    if (!a) return;
+    answering = null;
+    await run(s.author("prayerAnswer", a.id, a.comment.trim(), localDay(), nowStamp()), t("prayer.movedToAnswered"));
+  }
+  async function keepOngoing(): Promise<void> {
+    const a = answering;
+    if (!a) return;
+    answering = null;
+    await run(s.author("prayerOngoing", a.id, nowStamp()), t("prayer.ongoing"));
+  }
+  /** Archive an ongoing prayer from its Edit dialog: to the Answered view,
+   *  under today, where it reads as archived. */
+  async function archive(): Promise<void> {
+    const f = form;
+    if (!f?.id) return;
+    form = null;
+    await run(s.author("prayerAnswer", f.id, "", localDay(), nowStamp()), t("prayer.movedToAnswered"));
   }
 
   async function remove(p: Prayer): Promise<void> {
@@ -286,7 +308,9 @@
                 <button class="x" aria-label={t("prayer.delete")} title={t("prayer.delete")} onclick={() => remove(p)}>✕</button>
               {/if}
             </div>
-            <span class="note">{t(`prayer.kind.${p.kind}`)} · {dayLabel(stampDay(p.created))}</span>
+            <span class="note">
+              {t(`prayer.kind.${p.kind}`)} · {dayLabel(stampDay(p.created))}{#if p.ongoing}{" · "}<span data-ongoing>{t("prayer.ongoing")}</span>{/if}
+            </span>
             <div class="foot">
               {#if p.prayedDays > 0}
                 <span class="note">
@@ -304,8 +328,9 @@
                   >
                     {t(p.prayedToday ? "prayer.prayedToday" : "prayer.prayed")}
                   </button>
-                  {#if answerable.has(p.kind)}
-                    <button onclick={() => answer(p)}>{t("prayer.markAnswered")}</button>
+                  <!-- Not on an ongoing prayer: it is archived from Edit. -->
+                  {#if answerable.has(p.kind) && !p.ongoing}
+                    <button onclick={() => (answering = { id: p.id, title: p.title, comment: "" })}>{t("prayer.markAnswered")}</button>
                   {/if}
                 {/if}
               </div>
@@ -324,7 +349,7 @@
               {/if}
             </div>
             <span class="note">
-              {t(`prayer.kind.${p.kind}`)} · {t("prayer.answeredOn", { date: dayLabel(p.answered ?? "") })}
+              {t(`prayer.kind.${p.kind}`)} · {t(p.ongoing ? "prayer.archivedOn" : "prayer.answeredOn", { date: dayLabel(p.answered ?? "") })}
             </span>
             {#if p.answer}<p class="answer">{p.answer}</p>{/if}
             <div class="foot">
@@ -471,12 +496,45 @@
       />
     {/if}
     <div class="dialog-actions">
+      <!-- Only an ongoing prayer is archived; any other is answered. -->
+      {#if form.id !== null && form.ongoing}
+        <button type="button" class="aside" data-surface="prayer-archive" onclick={archive}>{t("prayer.archive")}</button>
+      {/if}
       <button type="button" onclick={() => (form = null)}>{t("common.cancel")}</button>
       {#if form.kind !== CONFESSION}
         <button type="submit" class="primary" disabled={!form.title.trim()}>{t("common.save")}</button>
       {/if}
     </div>
    </form>
+  </div>
+{/if}
+
+{#if answering}
+  <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+  <div class="backdrop" onclick={() => (answering = null)}></div>
+  <div
+    class="dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-label={t("prayer.answerComment")}
+    tabindex="-1"
+    data-surface="prayer-answer"
+    use:modal={{ close: () => (answering = null) }}
+  >
+    <form onsubmit={saveAnswer}>
+      <h2>{answering.title}</h2>
+      <input
+        data-modal-focus
+        bind:value={answering.comment}
+        placeholder={t("prayer.answerComment")}
+        aria-label={t("prayer.answerComment")}
+      />
+      <div class="dialog-actions">
+        <button type="button" class="aside" onclick={keepOngoing}>{t("prayer.ongoing")}</button>
+        <button type="button" onclick={() => (answering = null)}>{t("common.cancel")}</button>
+        <button type="submit" class="primary">{t("prayer.markAnswered")}</button>
+      </div>
+    </form>
   </div>
 {/if}
 
@@ -641,8 +699,13 @@
       11px 50%,
       16px 50%;
   }
+  /* The other way out of a dialog, apart from its Cancel and its main button. */
+  .dialog-actions .aside {
+    margin-inline-end: auto;
+  }
   .dialog-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
   }

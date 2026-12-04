@@ -2735,7 +2735,7 @@ fn the_prayer_list_round_trips_via_abi() {
         assert_eq!(titles(&v["praying"]), ["Anna's surgery", "Exams"]);
         assert_eq!(
             v["praying"][1].as_object().unwrap().keys().collect::<Vec<_>>(),
-            ["created", "id", "kind", "prayedDays", "prayedToday", "title"]
+            ["created", "id", "kind", "ongoing", "prayedDays", "prayedToday", "title"]
         );
         assert_eq!(v["praying"][1]["kind"], "request");
         // The five types, each with what it can do and its example.
@@ -2822,6 +2822,16 @@ fn the_prayer_list_round_trips_via_abi() {
         assert_eq!(v["answered"][0]["prayedDays"], 1, "answering lost the days prayed");
         assert!(plumbline_engine_prayer_reopen(e, anna.as_ptr(), t2.as_ptr()).is_null());
         assert_eq!(list(today)["praying"].as_array().unwrap().len(), 2);
+
+        // Ongoing: still on the list and said to be; thanks is refused.
+        assert_eq!(list(today)["praying"][0]["ongoing"], false);
+        assert!(plumbline_engine_prayer_ongoing(e, anna.as_ptr(), t2.as_ptr()).is_null());
+        let v = list(today);
+        assert_eq!((titles(&v["praying"]).len(), &v["praying"][0]["ongoing"]), (2, &serde_json::json!(true)));
+        assert!(
+            !plumbline_engine_prayer_ongoing(e, exams.as_ptr(), t2.as_ptr()).is_null(),
+            "thanks was marked ongoing"
+        );
 
         // Deleted, with a deletion record behind it.
         assert!(plumbline_engine_prayer_delete(e, anna.as_ptr()).is_null());

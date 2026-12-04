@@ -342,6 +342,10 @@ export class StudyEngine {
   prayerAnswer(id: string, comment: string, day: string, stamp: string): string | null {
     return this.#author("plumbline_engine_prayer_answer", (f, ...p) => f(this.#engine, ...p), [id, comment, day, stamp]);
   }
+  /** Mark a prayer ongoing: it stays on the list and is not offered as answered. */
+  prayerOngoing(id: string, stamp: string): string | null {
+    return this.#author("plumbline_engine_prayer_ongoing", (f, ...p) => f(this.#engine, ...p), [id, stamp]);
+  }
   /** Move an answered prayer back to the list. */
   prayerReopen(id: string, stamp: string): string | null {
     return this.#author("plumbline_engine_prayer_reopen", (f, ...p) => f(this.#engine, ...p), [id, stamp]);
