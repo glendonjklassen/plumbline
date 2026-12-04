@@ -385,7 +385,7 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
   // The weakest practice is prayer, none against one day of seven: half of
   // that is one day, which is what the next level names. A hint drawn from
   // reading, which this reader does not do, names chapters.
-  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-next", "1 more day of prayer to the next level");
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-next", "1 more day of prayer for the next badge");
 
   // Twenty days with the app do not cover the 30 before the last 30.
   await pace.locator(".chip", { hasText: "30 days" }).click();
@@ -509,7 +509,7 @@ test("a high level held is the star, and reading past once a year makes the mark
   // takes memorization or prayer beside it. Without the hint the toast ends at "a year.".
   await mark.click();
   await expect(page.locator(".toast")).toContainText(
-    "At this pace you read the whole Bible 2 times a year. Memorize a verse or pray as well to get to the next level.",
+    "At this pace you read the whole Bible 2 times a year. Memorize a verse or pray as well for the next badge.",
   );
 });
 
