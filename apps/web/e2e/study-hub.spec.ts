@@ -456,6 +456,52 @@ test("level with the period before is a tick, and today draws no down arrow", as
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "empty");
 });
 
+// A high level held is ahead, and reading past once a year makes the mark
+// shine (maintainer, 2026-12-04: growth alone has a ceiling, and a reader of
+// ten chapters a day for a year was held to the tick; but a chapter a day is
+// not the star either).
+//
+// Can it fail? Numbers (about 32,900 words) was read 10 days ago and Exodus
+// (about 32,700) 3 days ago: the last 7 days are level with the 7 before, at
+// some 4,700 words a day — twice the Bible-in-a-year pace of 2,162. By growth
+// alone that is the tick; the star here can only come from the bar, and the
+// label says so. One glint is the 2× tier: a mark that does not know the pace
+// has data-shine 0. Reading alone cannot be "best", which needs two practices.
+// The first reader has Ruth 1 ten days ago and Ruth 4 three days ago (649
+// words against 621: within a tenth, where Ruth 2 is not), level again
+// and far under the bar: the tick, no glint — a rule that gives the star for
+// steadiness alone fails there.
+test("a high level held is the star, and reading past once a year makes the mark shine", async ({ page }) => {
+  await boot(page);
+  const read = (chapters: [string, number][], daysAgo: number) =>
+    page.evaluate(
+      async ([list, days]) => {
+        const s = (window as any).__plumbline;
+        const stamp = new Date(Date.now() - (days as number) * 24 * 3600 * 1000).toISOString();
+        for (const [book, ch] of list as [string, number][]) await s.engine.readingMarkRead(book, ch, stamp);
+      },
+      [chapters, daysAgo] as const,
+    );
+  const book = (id: string, n: number): [string, number][] => Array.from({ length: n }, (_, i) => [id, i + 1]);
+  await page.evaluate(async () => (window as any).__plumbline.engine.readingMarkRead("Ps", 117, "2026-08-10T12:00:00Z"));
+  await read([["Ruth", 1]], 10);
+  await read([["Ruth", 4]], 3);
+  await openStudy(page);
+  const pace = page.locator('[data-surface="pace"]');
+  const mark = pace.locator("[data-standing]");
+  await pace.locator(".chip", { hasText: "7 days" }).click();
+  await expect(mark).toHaveAttribute("data-standing", "steady", { timeout: 15_000 });
+  await expect(mark).toHaveAttribute("data-shine", "0");
+  await expect(mark.locator(".glint")).toHaveCount(0);
+
+  await read(book("Num", 36), 10);
+  await read(book("Exod", 40), 3);
+  await expect(mark).toHaveAttribute("data-standing", "ahead", { timeout: 15_000 });
+  await expect(mark).toHaveAttribute("data-shine", "1");
+  await expect(mark.locator(".glint")).toHaveCount(1);
+  await expect(mark).toHaveAttribute("aria-label", "Steady at a high level · Reading pace: the Bible 2 times a year");
+});
+
 // Nothing on the card moves when a chip is picked or the mark comes and goes
 // (maintainer, 2026-12-02: the star pushed the chips to a second line, and the
 // columns changed places between "Today" and the longer windows).

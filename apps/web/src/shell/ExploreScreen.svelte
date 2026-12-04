@@ -239,27 +239,71 @@
   //   low     the weakest practice under half of the earlier figure
   //   most    the weakest practice under 90% of it
   //   steady  every practice at 90% or better (a tick)
-  //   ahead   that, with at least one more than 10% above (a star)
-  //   best    two practices or more, every one more than 10% above
+  //   ahead   that, with at least one practice ahead (a star)
+  //   best    two practices or more, none of them short of ahead
   // The weakest practice decides the levels under "steady", as one lagging
   // practice used to take the tick away. None of them is a warning: the ring
   // only fills less.
+  //
+  // "Ahead" is growth OR a high level held (maintainer, 2026-12-04). Growth
+  // alone is a ratio with a ceiling: a reader who prays every day, or has read
+  // ten chapters a day for a year, can never be 10% up on that, and was held
+  // to the tick for it. So each practice has a bar in its own terms:
+  //   reading       the whole Bible in a year, in words a day
+  //   memorization  reviews kept up on 90% of days, with 50 verses carried
+  //                 or one added a week
+  //   prayer        prayed on 90% of days
+  // A practice over its bar is never counted below steady, and one that holds
+  // 90% of the earlier period over its bar is ahead. A chapter a day is under
+  // the reading bar on purpose: steadiness alone is the tick, not the star.
+  // Prayer has no "more" past every day, so its bar keeps it from holding the
+  // card back and never earns the star by itself.
   const HOLD = 0.9;
   const HALF = 0.5;
   const BEAT = 1.1;
-  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string };
+  /** The Bible once in a year: about 789,000 words over 365 days. */
+  const YEAR_WORDS_A_DAY = 2162;
+  const DECK_HIGH = 50;
+  /** How many times a year the window's reading goes through the Bible. */
+  const perYear = $derived(Math.floor((pace ? pace.words / Math.max(1, pace.days) : 0) / YEAR_WORDS_A_DAY));
+  // The mark's shine, for reading past once a year: one glint at twice, two
+  // at three times, three at five. Drawn on the tick, the star and the disc.
+  const shineOf = (n: number): number => (n >= 5 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : 0);
+  const memHigh = $derived.by(() => {
+    if (!mem || mem.kept < mem.days * HOLD) return false;
+    const deck = memWindows.find((w) => w.id === "all")?.added ?? 0;
+    return deck >= DECK_HIGH || mem.added * 7 >= mem.days;
+  });
+  const prayHigh = $derived(!!pray && pray.prayedDays >= pray.days * HOLD);
+  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; shine: number };
   const standing = $derived.by((): Standing => {
-    const known = [wordsPair, keptPair, prayPair].filter((p) => p !== null) as NonNullable<Pair>[];
-    if (known.length === 0) return { id: "none", label: t("explore.paceNoBefore") };
-    const n = nf.format(known[0].days);
-    const pairs = known.filter((p) => p.now > 0 || p.before > 0);
-    if (pairs.every((p) => p.now === 0)) return { id: "empty", label: t("explore.paceEmpty") };
-    if (pairs.some((p) => p.spared < p.before * HALF)) return { id: "low", label: t("explore.paceLow", { n }) };
-    if (pairs.some((p) => p.spared < p.before * HOLD)) return { id: "most", label: t("explore.paceMost", { n }) };
-    const up = pairs.filter((p) => p.now > p.before * BEAT).length;
-    if (up > 1 && up === pairs.length) return { id: "best", label: t("explore.paceAheadAll", { n }) };
-    if (up > 0) return { id: "ahead", label: t("explore.paceAhead", { n }) };
-    return { id: "steady", label: t("explore.paceSteady", { n }) };
+    const known = [
+      { p: wordsPair, high: perYear >= 1, earns: true },
+      { p: keptPair, high: memHigh, earns: true },
+      { p: prayPair, high: prayHigh, earns: false },
+    ].filter((e) => e.p !== null) as { p: NonNullable<Pair>; high: boolean; earns: boolean }[];
+    if (known.length === 0) return { id: "none", label: t("explore.paceNoBefore"), shine: 0 };
+    const n = nf.format(known[0].p.days);
+    const all = known.filter((e) => e.p.now > 0 || e.p.before > 0);
+    if (all.every((e) => e.p.now === 0)) return { id: "empty", label: t("explore.paceEmpty"), shine: 0 };
+    const under = all.filter((e) => !e.high);
+    if (under.some((e) => e.p.spared < e.p.before * HALF)) return { id: "low", label: t("explore.paceLow", { n }), shine: 0 };
+    if (under.some((e) => e.p.spared < e.p.before * HOLD)) return { id: "most", label: t("explore.paceMost", { n }), shine: 0 };
+    const grew = (e: (typeof all)[number]) => e.p.now > e.p.before * BEAT;
+    const ahead = all.filter((e) => grew(e) || (e.high && e.earns && e.p.spared >= e.p.before * HOLD));
+    const best = all.length > 1 && ahead.length > 0 && all.every((e) => e.high || ahead.includes(e));
+    let id: Standing["id"] = "steady";
+    let label = t("explore.paceSteady", { n });
+    if (best) {
+      id = "best";
+      label = all.every(grew) ? t("explore.paceAheadAll", { n }) : t("explore.paceHighAll");
+    } else if (ahead.length > 0) {
+      id = "ahead";
+      label = ahead.some(grew) ? t("explore.paceAhead", { n }) : t("explore.paceHigh");
+    }
+    // Why it shines is said with the rest, on a tap.
+    if (perYear >= 1) label += " · " + plural("explore.pacePerYear.one", "explore.pacePerYear.other", perYear, { n: nf.format(perYear) });
+    return { id, label, shine: shineOf(perYear) };
   });
 
   // The last 7 days of each practice, oldest first and today last, as the
@@ -498,6 +542,7 @@
                 <button
                   class="standing"
                   data-standing={standing.id}
+                  data-shine={standing.shine}
                   aria-label={standing.label}
                   title={standing.label}
                   onclick={() => s.showToast(standing.label)}
@@ -515,6 +560,16 @@
                       {:else if standing.id === "ahead"}
                         <path class="star" d="M12 6.5l1.35 3.64 3.88.16-3.04 2.41 1.04 3.74L12 14.3l-3.23 2.15 1.04-3.74-3.04-2.41 3.88-.16z" />
                       {/if}
+                    {/if}
+                    <!-- Glints in the corners the ring leaves free. -->
+                    {#if standing.shine > 0}
+                      <path class="glint" d="M20.6 .4Q20.6 3.4 23.6 3.4 20.6 3.4 20.6 6.4 20.6 3.4 17.6 3.4 20.6 3.4 20.6 .4z" />
+                    {/if}
+                    {#if standing.shine > 1}
+                      <path class="glint" d="M3.4 17.6Q3.4 20.6 6.4 20.6 3.4 20.6 3.4 23.6 3.4 20.6 .4 20.6 3.4 20.6 3.4 17.6z" />
+                    {/if}
+                    {#if standing.shine > 2}
+                      <path class="glint" d="M3.6 1.4Q3.6 3.8 6 3.8 3.6 3.8 3.6 6.2 3.6 3.8 1.2 3.8 3.6 3.8 3.6 1.4z" />
                     {/if}
                   </svg>
                 </button>
@@ -1185,6 +1240,15 @@
   .standing .cut {
     fill: var(--paper, #fcf9f4);
     stroke: none;
+  }
+  /* The shine: gold glints, whatever the mark's own colour. */
+  .standing svg {
+    overflow: visible;
+  }
+  .standing .glint {
+    fill: var(--gold, #9e7d38);
+    stroke: var(--gold, #9e7d38);
+    stroke-width: 0.8;
   }
   /* Four equal chips across the card. */
   .pace-chips {

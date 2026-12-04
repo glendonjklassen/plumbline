@@ -90,7 +90,16 @@
   up, and a filled star when two or more practices are all 10% up. A line: a
   green triangle for above, a hollow one for below, a dash for level (and for
   Today when behind), three dots with no earlier period. Nothing is drawn in
-  red and no level is a warning. Memorization is judged by the days its
+  red and no level is a warning. "Ahead" is growth OR a high level held
+  (2026-12-04): growth is a ratio with a ceiling, so each practice has a bar —
+  reading the Bible once a year in words a day, memorization kept up on 90% of
+  days with 50 verses carried or one added a week, prayer on 90% of days. A
+  practice over its bar never counts below steady, and holding 90% of the
+  earlier period over it is ahead; a chapter a day is under the bar on
+  purpose. Prayer's bar never earns the star by itself. Reading at 2, 3 and 5
+  times a year adds one, two and three glints to the tick, star or disc, and
+  a tap says the pace; the pace is never a line of text on the card.
+  Memorization is judged by the days its
   reviews were kept up (`memory::Upkeep`), not by how many there were: a
   schedule asks for fewer as verses mature. The card holds its shape
   (2026-12-02): the mark on the title's line, the chips on their own row, the
