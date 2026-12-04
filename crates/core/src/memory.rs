@@ -362,6 +362,14 @@ pub fn is_due(card: &Card, now: &str) -> bool {
     }
 }
 
+/// The verses the reader knows: those on a schedule of a day or more
+/// ([`Mastery::Young`] or [`Mastery::Mature`]). A verse only added, or one
+/// being learned again after a lapse, is not counted, so a long passage added
+/// in one tap is no verses known until its verses are passed.
+pub fn known(cards: &HashMap<VRef, Card>) -> u32 {
+    cards.values().filter(|c| matches!(mastery(c), Mastery::Young | Mastery::Mature)).count() as u32
+}
+
 /// The card's mastery bucket (coverage-map shading).
 pub fn mastery(card: &Card) -> Mastery {
     // `reps` too: a verse of a passage split from one chunk has that chunk's
@@ -1055,6 +1063,11 @@ mod tests {
         }
         assert!(c.interval_days >= MATURE_DAYS, "interval {}", c.interval_days);
         assert_eq!(mastery(&c), Mastery::Mature);
+        // Known counts the verse on a schedule, not the one only added.
+        let fresh = Card::new(VRef::new("Ps", 23, 2), "kjv1769-tok2", T0);
+        let cards: HashMap<VRef, Card> =
+            [(VRef::new("Ps", 23, 1), c.clone()), (VRef::new("Ps", 23, 2), fresh)].into_iter().collect();
+        assert_eq!(known(&cards), 1);
         // Due exactly on its scheduled day, but not the day before (scheduled ahead).
         assert!(is_due(&c, &(add_days(T0, day) + "T00:00:00Z")));
         assert!(!is_due(&c, &(add_days(T0, day - 1) + "T00:00:00Z")));

@@ -179,9 +179,11 @@
   // (`reading::baseline`): the last 7 days against the 7 before them, the 30
   // against the 30 before, today against the daily figure of the 7 days before
   // it. Up when this window's figure per day is the higher, down when it is
-  // the lower, nothing when they are level — and nothing for all time, or
+  // the lower, a dash when they are level — and three dots for all time, or
   // until the reader's time with the app covers the whole earlier period
-  // (`prevDays` is then 0).
+  // (`prevDays` is then 0). A line always carries one of the four, and the
+  // card always carries a mark (maintainer, 2026-12-04): a mark that came and
+  // went read as something broken, not as something to say.
   //
   // It was the next BROADER window (the 30 days against all time) until
   // 2026-12-01. That window contains the one measured, and the mark read as
@@ -202,13 +204,16 @@
     const spared = today && w.days > 1 ? Math.max(now, (total(w) - total(today)) / (w.days - 1)) : now;
     return { now, spared, before: before(w) / w.prevDays, days: w.prevDays };
   }
-  // No down arrow on Today: a day not over yet is not a day fallen short.
-  type Trend = { up: boolean; label: string } | null;
+  // No down arrow on Today: a day not over yet is not a day fallen short, so
+  // it draws the dash ("open") and says the day is not finished.
+  type Trend = { id: "up" | "down" | "level" | "open" | "none"; label: string };
   function trendOf(p: Pair): Trend {
-    if (!p || p.now === p.before) return null;
-    const up = p.now > p.before;
-    if (!up && paceId === "day") return null;
-    return { up, label: t(up ? "explore.paceAbove" : "explore.paceBelow", { n: nf.format(p.days) }) };
+    if (!p) return { id: "none", label: t("explore.paceNoBefore") };
+    const n = nf.format(p.days);
+    if (p.now === p.before) return { id: "level", label: t("explore.paceLevel", { n }) };
+    if (p.now > p.before) return { id: "up", label: t("explore.paceAbove", { n }) };
+    if (paceId === "day") return { id: "open", label: t("explore.paceOpen") };
+    return { id: "down", label: t("explore.paceBelow", { n }) };
   }
   const perDay = (n: number, days: number): number => n / Math.max(1, days);
   const wordsPair = $derived(pairOf(paceWindows, (w) => w.words, (w) => w.prevWords));
@@ -227,19 +232,104 @@
 
   // The card's one mark, from the lead figure of each practice — words read,
   // days the reviews were kept up, days prayed — against the same earlier
-  // period. A practice counts once it has anything in either period. "Steady"
-  // is every one of them at 90% of the earlier figure or better; "ahead" is
-  // that with at least one more than 10% above. Anything that fell further
-  // draws no mark: the arrows already say which, and the card has no mark for
-  // falling behind.
+  // period. A practice counts once it has anything in either period. There is
+  // always a mark, one of seven, and it reads in one direction:
+  //   none    no earlier period to measure against (a dotted ring)
+  //   empty   nothing in this window (an empty ring)
+  //   low     the weakest practice under half of the earlier figure
+  //   most    the weakest practice under 90% of it
+  //   steady  every practice at 90% or better (a tick)
+  //   ahead   that, with at least one practice ahead (a silver star)
+  //   best    two practices or more, none of them short of ahead (a gold one)
+  // The weakest practice decides the levels under "steady", as one lagging
+  // practice used to take the tick away. None of them is a warning: the ring
+  // only fills less.
+  //
+  // "Ahead" is growth OR a high level held (maintainer, 2026-12-04). Growth
+  // alone is a ratio with a ceiling: a reader who prays every day, or has read
+  // ten chapters a day for a year, can never be 10% up on that, and was held
+  // to the tick for it. So each practice has a bar in its own terms:
+  //   reading       the whole Bible in a year, in words a day
+  //   memorization  reviews kept up on 90% of days, with 50 verses known
+  //                 or one added a week
+  //   prayer        prayed on 90% of days
+  // A practice over its bar is never counted below steady, and one that holds
+  // 90% of the earlier period over its bar is ahead. A chapter a day is under
+  // the reading bar on purpose: steadiness alone is the tick, not the star.
+  // Prayer has no "more" past every day, so its bar keeps it from holding the
+  // card back and never earns the star by itself.
   const HOLD = 0.9;
+  const HALF = 0.5;
   const BEAT = 1.1;
-  const standing = $derived.by(() => {
-    const pairs = [wordsPair, keptPair, prayPair].filter((p) => p !== null && (p.now > 0 || p.before > 0)) as NonNullable<Pair>[];
-    if (pairs.length === 0 || pairs.some((p) => p.spared < p.before * HOLD)) return null;
-    const id = pairs.some((p) => p.now > p.before * BEAT) ? "ahead" : "steady";
-    const label = t(id === "ahead" ? "explore.paceAhead" : "explore.paceSteady", { n: nf.format(pairs[0].days) });
-    return { id, label };
+  /** The Bible once in a year: about 789,000 words over 365 days. */
+  const YEAR_WORDS_A_DAY = 2162;
+  /** How many times a year the window's reading goes through the Bible. */
+  const perYear = $derived(Math.floor((pace ? pace.words / Math.max(1, pace.days) : 0) / YEAR_WORDS_A_DAY));
+  // The mark's shine, on the tick and on either star. Reading on the right:
+  // a glint for each time a year up to three. Memorization on the left: a
+  // glint at 50 verses known with the reviews kept up, two at 100, three at
+  // 250. The top of either — five times a year, 500 verses — is level 4: a
+  // fourth glint, and the ring runs through the palette's colours.
+  const readTier = $derived(perYear >= 5 ? 4 : Math.min(perYear, 3));
+  /** Verses known (`memory::known`): on a schedule, not merely added. */
+  const memKnown = $derived((memQ?.known ?? 0) as number);
+  const MEM_TIERS = [50, 100, 250, 500];
+  const memKept = $derived(!!mem && mem.kept >= mem.days * HOLD);
+  const memTier = $derived(memKept ? MEM_TIERS.filter((n) => memKnown >= n).length : 0);
+  const memHigh = $derived(memKept && (memTier > 0 || mem!.added * 7 >= mem!.days));
+  const prayHigh = $derived(!!pray && pray.prayedDays >= pray.days * HOLD);
+  const READ_GLINTS = [
+    "M21.8 0.6Q21.8 3.6 24.8 3.6Q21.8 3.6 21.8 6.6Q21.8 3.6 18.8 3.6Q21.8 3.6 21.8 0.6z",
+    "M23.7 8.9Q23.7 10.4 25.2 10.4Q23.7 10.4 23.7 11.9Q23.7 10.4 22.2 10.4Q23.7 10.4 23.7 8.9z",
+    "M21.48 19.32Q20.8 21.2 22.68 21.88Q20.8 21.2 20.12 23.08Q20.8 21.2 18.92 20.52Q20.8 21.2 21.48 19.32z",
+    "M15.36 -2.38Q15.6 -1 16.98 -1.24Q15.6 -1 15.84 0.38Q15.6 -1 14.22 -0.76Q15.6 -1 15.36 -2.38z",
+  ];
+  const MEM_GLINTS = [
+    "M1.24 1.56Q1.8 4.2 4.44 3.64Q1.8 4.2 2.36 6.84Q1.8 4.2 -0.84 4.76Q1.8 4.2 1.24 1.56z",
+    "M2.08 16.31Q1.4 18.4 3.49 19.08Q1.4 18.4 0.72 20.49Q1.4 18.4 -0.69 17.72Q1.4 18.4 2.08 16.31z",
+    "M0.2 10.2Q0.2 11.6 1.6 11.6Q0.2 11.6 0.2 13Q0.2 11.6 -1.2 11.6Q0.2 11.6 0.2 10.2z",
+    "M8.49 23.43Q8.2 24.8 9.57 25.09Q8.2 24.8 7.91 26.17Q8.2 24.8 6.83 24.51Q8.2 24.8 8.49 23.43z",
+  ];
+  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; read: number; mem: number };
+  const standing = $derived.by((): Standing => {
+    const known = [
+      { p: wordsPair, high: perYear >= 1, earns: true },
+      { p: keptPair, high: memHigh, earns: true },
+      { p: prayPair, high: prayHigh, earns: false },
+    ].filter((e) => e.p !== null) as { p: NonNullable<Pair>; high: boolean; earns: boolean }[];
+    // What holds a practice over its bar is said in its own terms, as whole
+    // sentences: the pace in Bibles a year, the verses kept up. They are also
+    // why the mark shines.
+    const why: string[] = [];
+    if (perYear >= 1) why.push(plural("explore.pacePerYear.one", "explore.pacePerYear.other", perYear, { n: nf.format(perYear) }));
+    if (memHigh) why.push(memTier > 0 ? t("explore.paceMemDeck", { n: nf.format(memKnown) }) : t("explore.paceMemAdding"));
+    const quiet = { read: 0, mem: 0 };
+    const lit = { read: readTier, mem: memTier };
+    // No earlier period — all time, or a window the reader's time with the
+    // app does not cover. A practice over its bar is still worth the tick and
+    // its shine there: all time is the window a faithful reader looks at, and
+    // it showed them a dotted ring.
+    if (known.length === 0) {
+      if (why.length > 0) return { id: "steady", label: why.join(". ") + ".", ...lit };
+      return { id: "none", label: t("explore.paceNoBefore"), ...quiet };
+    }
+    const n = nf.format(known[0].p.days);
+    const all = known.filter((e) => e.p.now > 0 || e.p.before > 0);
+    if (all.every((e) => e.p.now === 0)) return { id: "empty", label: t("explore.paceEmpty"), ...quiet };
+    const under = all.filter((e) => !e.high);
+    if (under.some((e) => e.p.spared < e.p.before * HALF)) return { id: "low", label: t("explore.paceLow", { n }), ...quiet };
+    if (under.some((e) => e.p.spared < e.p.before * HOLD)) return { id: "most", label: t("explore.paceMost", { n }), ...quiet };
+    const grew = (e: (typeof all)[number]) => e.p.now > e.p.before * BEAT;
+    const ahead = all.filter((e) => grew(e) || (e.high && e.earns && e.p.spared >= e.p.before * HOLD));
+    const best = all.length > 1 && ahead.length > 0 && all.every((e) => e.high || ahead.includes(e));
+    let id: Standing["id"] = "steady";
+    let label = t("explore.paceSteady", { n });
+    if (best) id = "best";
+    else if (ahead.length > 0) id = "ahead";
+    if (all.length > 1 && all.every(grew)) label = t("explore.paceAheadAll", { n });
+    else if (all.some(grew)) label = t("explore.paceAhead", { n });
+    if (why.length > 0) label = [label, ...why].join(". ") + ".";
+    return { id, label, ...lit };
   });
 
   // The last 7 days of each practice, oldest first and today last, as the
@@ -412,11 +502,19 @@
      line still reads as its number alone; what it means is in its label, and
      a tap says it, since a phone has no hover. -->
 {#snippet arrow(tr: Trend)}
-  {#if tr}
-    <button class="trend" class:up={tr.up} aria-label={tr.label} title={tr.label} data-trend={tr.up ? "up" : "down"} onclick={() => s.showToast(tr.label)}>
-      <span class="tri"></span>
-    </button>
-  {/if}
+  <button class="trend" aria-label={tr.label} title={tr.label} data-trend={tr.id} onclick={() => s.showToast(tr.label)}>
+    <svg viewBox="0 0 14 14" aria-hidden="true">
+      {#if tr.id === "up"}
+        <path class="solid" d="M7 2.5l5 8.5H2z" />
+      {:else if tr.id === "down"}
+        <path class="solid" d="M7 11.5l5-8.5H2z" />
+      {:else if tr.id === "none"}
+        <circle class="solid" cx="3" cy="7" r="1" /><circle class="solid" cx="7" cy="7" r="1" /><circle class="solid" cx="11" cy="7" r="1" />
+      {:else}
+        <path d="M3 7h8" />
+      {/if}
+    </svg>
+  </button>
 {/snippet}
 
 <section class="screen" aria-label={t("nav.study")}>
@@ -463,25 +561,41 @@
                    (it did all three; maintainer, 2026-12-02). -->
               <div class="pace-head">
                 <span class="card-title">{t("explore.pace")}</span>
-                <!-- A tick for holding steady, a star for doing better. A tap
-                     says what it means and does nothing else. -->
-                {#if standing}
-                  <button
-                    class="standing"
-                    data-standing={standing.id}
-                    aria-label={standing.label}
-                    title={standing.label}
-                    onclick={() => s.showToast(standing.label)}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      {#if standing.id === "ahead"}
-                        <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />
-                      {:else}
-                        <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.4l2.8 2.8L16 9.6" />
-                      {/if}
-                    </svg>
-                  </button>
-                {/if}
+                <!-- One mark of seven, always there: a ring that fills as
+                     the window catches up with the period before, then a
+                     tick, then a star. A tap says what it means and does
+                     nothing else. -->
+                <button
+                  class="standing"
+                  data-standing={standing.id}
+                  data-read={standing.read}
+                  data-mem={standing.mem}
+                  data-super={standing.read > 3 || standing.mem > 3 ? 1 : 0}
+                  aria-label={standing.label}
+                  title={standing.label}
+                  onclick={() => s.showToast(standing.label)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle class="ring" cx="12" cy="12" r="9" />
+                    {#if standing.id === "low" || standing.id === "most"}
+                      <circle class="arc" cx="12" cy="12" r="9" pathLength="100" transform="rotate(-90 12 12)" />
+                    {:else if standing.id === "steady"}
+                      <path class="tick" d="M8 12.3l2.8 2.8 5.4-5.9" />
+                    {:else if standing.id === "ahead" || standing.id === "best"}
+                      <path class="star" d="M12 6.5l1.35 3.64 3.88.16-3.04 2.41 1.04 3.74L12 14.3l-3.23 2.15 1.04-3.74-3.04-2.41 3.88-.16z" />
+                    {/if}
+                    <!-- Glints around the ring, clear of it: reading's on the
+                         right, memorization's on the left. Not on the
+                         diagonals, not mirrored and not one size: they read
+                         as rote that way. -->
+                    {#each READ_GLINTS.slice(0, standing.read) as d, i (d)}
+                      <path class="glint r g{i + 1}" {d} />
+                    {/each}
+                    {#each MEM_GLINTS.slice(0, standing.mem) as d, i (d)}
+                      <path class="glint m g{i + 2}" {d} />
+                    {/each}
+                  </svg>
+                </button>
               </div>
               <div class="pace-chips" role="group" aria-label={t("explore.pace")}>
                 {#each PACE_IDS as id (id)}
@@ -491,7 +605,7 @@
                 {/each}
               </div>
               <div class="pace-cols">
-                <div class="pace-col">
+                <div class="pace-col" data-surface="pace-reading">
                   <p class="pace-sub">{t("explore.paceReading")}</p>
                   {#if paceId === "day"}
                     <p class="pace-line">
@@ -1089,7 +1203,9 @@
     gap: 8px;
     min-height: calc(24px * var(--uiScale, 1));
   }
-  /* The card's mark: a tick in the arrows' green, or a star in gold. */
+  /* The card's mark, one of seven: a ring in the faded ink that fills in the
+     arrows' green, a tick in that green, then a star in silver and in gold. No level is
+     drawn as a warning. */
   /* A 44px tap target that takes a line's height in the heading, as the
      arrows do, and sits flush with the card's edge. */
   .standing {
@@ -1101,19 +1217,164 @@
     border: none;
     background: none;
     cursor: pointer;
+    --mark: var(--planMoss, #55733f);
+  }
+  .standing[data-standing="ahead"] {
+    --mark: color-mix(in srgb, var(--ink, #211f1a) 62%, var(--paper, #fcf9f4));
+  }
+  .standing[data-standing="best"] {
+    --mark: var(--gold, #9e7d38);
   }
   .standing svg {
-    width: calc(18px * var(--uiScale, 1));
-    height: calc(18px * var(--uiScale, 1));
+    width: calc(22px * var(--uiScale, 1));
+    height: calc(22px * var(--uiScale, 1));
     fill: none;
-    stroke: var(--planMoss, #55733f);
-    stroke-width: 1.8;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .standing[data-standing="ahead"] svg {
-    fill: var(--gold, #9e7d38);
-    stroke: var(--gold, #9e7d38);
+  .standing .ring {
+    stroke: var(--mark);
+  }
+  .standing[data-standing="none"] .ring,
+  .standing[data-standing="empty"] .ring {
+    stroke: var(--faded, #8a8276);
+  }
+  .standing[data-standing="none"] .ring {
+    stroke-dasharray: 2 3.65;
+  }
+  .standing[data-standing="low"] .ring,
+  .standing[data-standing="most"] .ring {
+    stroke: var(--rule, #d8cba8);
+  }
+  .standing .arc {
+    stroke: var(--mark);
+    stroke-dasharray: 25 100;
+  }
+  .standing[data-standing="most"] .arc {
+    stroke-dasharray: 75 100;
+  }
+  .standing .tick {
+    stroke: var(--mark);
+  }
+  .standing .star {
+    fill: var(--mark);
+    stroke: none;
+  }
+  /* The shine: glints clear of the ring, reading's in the palette's sky and
+     memorization's in its violet — neither the tick's green nor the star's
+     gold. */
+  .standing svg {
+    overflow: visible;
+  }
+  .standing .glint {
+    stroke: none;
+  }
+  .standing .r {
+    fill: var(--planSky, #1f61ad);
+  }
+  .standing .m {
+    fill: var(--planViolet, #8c26d5);
+  }
+  /* The glints shimmer, and more the higher the tier: slow and faint at the
+     first, quicker and deeper at each one after, swelling from the third.
+     Each glint is out of step with the next. Still for a reader who asks for
+     less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .standing .glint {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: glint var(--shimmer, 6s) ease-in-out infinite;
+    }
+    .standing .g2 {
+      animation-delay: calc(var(--shimmer, 6s) / -3), -2s;
+    }
+    .standing .g3 {
+      animation-delay: calc(var(--shimmer, 6s) / -1.5), -2.5s;
+    }
+    .standing .g4 {
+      animation-delay: calc(var(--shimmer, 6s) / -2), -1s;
+    }
+    .standing .g5 {
+      animation-delay: calc(var(--shimmer, 6s) / -1.2), -0.5s;
+    }
+    .standing[data-read="1"] .r,
+    .standing[data-mem="1"] .m {
+      --shimmer: 6s;
+      --dim: 0.6;
+      --swell: 1;
+    }
+    .standing[data-read="2"] .r,
+    .standing[data-mem="2"] .m {
+      --shimmer: 4s;
+      --dim: 0.4;
+      --swell: 1;
+    }
+    .standing[data-read="3"] .r,
+    .standing[data-mem="3"] .m {
+      --shimmer: 2.4s;
+      --dim: 0.25;
+      --swell: 1.25;
+    }
+    .standing[data-read="4"] .r,
+    .standing[data-mem="4"] .m {
+      --shimmer: 1.6s;
+      --dim: 0.3;
+      --swell: 1.35;
+    }
+    /* The top tier of either: the ring runs through the palette's six
+       colours and its gold, and that side's glints run half a turn behind
+       it. Every one of them is text-grade on this paper, so the ring never
+       fades out. The tick or the star inside keeps its own colour, which is
+       what tells the three top marks apart. */
+    .standing[data-super="1"] svg {
+      animation: colours 3s linear infinite;
+    }
+    .standing[data-super="1"] .ring {
+      stroke: currentColor;
+    }
+    .standing[data-read="4"] .r,
+    .standing[data-mem="4"] .m {
+      fill: currentColor;
+      animation-name: glint, colours;
+      animation-duration: var(--shimmer), 3s;
+      animation-timing-function: ease-in-out, linear;
+    }
+  }
+  @keyframes glint {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(var(--swell, 1));
+    }
+    50% {
+      opacity: var(--dim, 0.6);
+      transform: scale(1);
+    }
+  }
+  @keyframes colours {
+    0%,
+    100% {
+      color: var(--gold, #9e7d38);
+    }
+    14% {
+      color: var(--planAmber, #9e7d38);
+    }
+    28% {
+      color: var(--planRose, #a8453f);
+    }
+    42% {
+      color: var(--planViolet, #6b4fa0);
+    }
+    57% {
+      color: var(--planSky, #1f61ad);
+    }
+    71% {
+      color: var(--planTeal, #1f7a78);
+    }
+    85% {
+      color: var(--planMoss, #55733f);
+    }
   }
   /* Four equal chips across the card. */
   .pace-chips {
@@ -1148,9 +1409,11 @@
     font-size: calc(15px * var(--uiScale, 1));
     color: var(--ink, #211f1a);
   }
-  /* Above or below the period before: a triangle in the palette's green or
-     red, which every theme holds to body-text contrast. */
-  /* The app's 44px tap floor applies to the arrow (app.css). Its negative
+  /* Against the period before, always one of four: a triangle in the
+     palette's green for above or its red for below, which every theme holds
+     to body-text contrast, a dash for level and three dots when there is no
+     earlier period. */
+  /* The app's 44px tap floor applies to the mark (app.css). Its negative
      margin gives the extra height back, so the line it sits in stays a line. */
   .trend {
     display: inline-flex;
@@ -1162,15 +1425,24 @@
     background: none;
     cursor: pointer;
   }
-  .tri {
-    width: 0;
-    height: 0;
-    border-inline: 5px solid transparent;
-    border-top: 8px solid var(--planRose, #a8453f);
+  .trend svg {
+    width: calc(12px * var(--uiScale, 1));
+    height: calc(12px * var(--uiScale, 1));
+    fill: none;
+    stroke: var(--faded, #8a8276);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .trend.up .tri {
-    border-top: none;
-    border-bottom: 8px solid var(--planMoss, #55733f);
+  .trend .solid {
+    fill: var(--faded, #8a8276);
+    stroke: none;
+  }
+  .trend[data-trend="up"] .solid {
+    fill: var(--planMoss, #55733f);
+  }
+  .trend[data-trend="down"] .solid {
+    fill: var(--planRose, #a8453f);
   }
   /* The last 7 days: a name, then a dot under each weekday's letter. A filled
      dot for a day done, a ring for a day not, a small faint one for a day that

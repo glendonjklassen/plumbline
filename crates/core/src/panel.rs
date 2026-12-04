@@ -2006,6 +2006,12 @@ pub fn guide_blocks_in(lang: i18n::Lang) -> Vec<Block> {
     guide_step(&mut out, lang, "guide.tags.title", &["guide.tags.p1"]);
 
     guide_section(&mut out, lang, "guide.memorize.title", &["guide.memorize.p1", "guide.memorize.p2"]);
+    guide_step(
+        &mut out,
+        lang,
+        "guide.activity.title",
+        &["guide.activity.p1", "guide.activity.p2", "guide.activity.p3", "guide.activity.p4"],
+    );
 
     guide_section(&mut out, lang, "guide.yours.title", &["guide.yours.p1", "guide.yours.p2", "guide.yours.p3"]);
 

@@ -289,18 +289,26 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   await expect(pace).toContainText("0 chapters a day");
   // Each window is measured against the period before it, not against a
   // broader one. Nothing was read in the last 7 days or the 7 before them, nor
-  // in the last 30 or the 30 before those: level, so no arrow — where a
-  // comparison with all time, which holds the fifty chapters, draws two "down"
-  // at "30 days" (the defect: a window marked down against a window that
-  // contains it). All time has nothing before it. With nothing in either
-  // period there is no practice to judge, so no mark on the card either.
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
-  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+  // in the last 30 or the 30 before those: level, so a dash on both lines —
+  // where a comparison with all time, which holds the fifty chapters, draws
+  // two "down" at "30 days" (the defect: a window marked down against a window
+  // that contains it). With nothing in the window the card's mark is the
+  // empty ring. All time has nothing before it: every line carries the three
+  // dots and the card the dotted ring, where a card that drops its marks
+  // there has none to find.
+  const reading = pace.locator('[data-surface="pace-reading"]');
+  await expect(reading.locator('[data-trend="level"]')).toHaveCount(2);
+  await expect(pace.locator('[data-trend="up"], [data-trend="down"]')).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "empty");
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "Nothing in this period");
   await pace.locator(".chip", { hasText: "30 days" }).click();
   await expect(pace).toContainText("0 chapters a day");
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(pace.locator('[data-trend="up"], [data-trend="down"]')).toHaveCount(0);
   await pace.locator(".chip", { hasText: "All time" }).click();
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(reading.locator('[data-trend="none"]')).toHaveCount(2);
+  await expect(pace.locator('[data-trend]:not([data-trend="none"])')).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "No earlier period to compare");
   const line = (await pace.locator(".pace-line").nth(1).textContent()) ?? "";
   const perDay = Number.parseFloat(line.replace(",", "."));
   expect(perDay).toBeGreaterThan(0);
@@ -329,10 +337,12 @@ test("coverage counts the chapters actually read", async ({ page }) => {
 // today, which owes one — against 4 of the 7 before (owed and missed 13 to 11
 // days ago): UP, though the reviews are "0 a day" against one in the period
 // before. An arrow drawn from the review count points DOWN, and a rule that
-// calls every day without a review missed reads "0 of 7". Verses added draw
-// no arrow, so the column has exactly one. Prayer is 0 days
-// against 1: down, and so no mark on the card. At "30 days" the reader's 20
-// days do not cover the 30 before, so nothing is drawn: a comparison against
+// calls every day without a review missed reads "0 of 7". Verses added are
+// level, none against none: a dash. Prayer is 0 days against 1: down, and
+// under half of the period before, so the card's ring is a quarter filled
+// ("low") — a card that only knows tick and star has no mark to read. At
+// "30 days" the reader's 20 days do not cover the 30 before, so every line
+// carries the three dots and the card the dotted ring: a comparison against
 // all time draws arrows there. After a review and a prayer today, "Today" is
 // kept and prayed against a week with no prayer: the card shows the star.
 test("memorization is judged by reviews kept up, prayer by days, each against the period before", async ({ page }) => {
@@ -360,22 +370,25 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
   const prayer = pace.locator('[data-surface="pace-prayer"]');
   await pace.locator(".chip", { hasText: "7 days" }).click();
   await expect(memory.locator(".pace-fact")).toHaveText(["Up to date on 6 of 7 days", "0 verses added a day"], { timeout: 15_000 });
-  await expect(memory.locator("[data-trend]")).toHaveCount(1);
+  await expect(memory.locator("[data-trend]")).toHaveCount(2);
   await expect(memory.locator('[data-fact="kept"] [data-trend]')).toHaveAttribute("data-trend", "up");
-  await expect(memory.locator("[data-trend]")).toHaveAttribute("aria-label", "More than the previous 7 days");
+  await expect(memory.locator('[data-fact="kept"] [data-trend]')).toHaveAttribute("aria-label", "More than the previous 7 days");
+  await expect(memory.locator('[data-trend="level"]')).toHaveAttribute("aria-label", "Same as the previous 7 days");
   // The dots: six days that owed nothing, then today, which owes a review.
   const memDots = pace.locator('[data-week="memory"] i');
   await expect(pace.locator('[data-week="memory"] i[data-day="2"]')).toHaveCount(6);
   await expect(memDots.last()).toHaveAttribute("data-day", "0");
   await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 0 of 7 days");
   await expect(prayer.locator('[data-trend="down"]')).toHaveCount(1);
-  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "low");
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "Under half of the previous 7 days");
 
   // Twenty days with the app do not cover the 30 before the last 30.
   await pace.locator(".chip", { hasText: "30 days" }).click();
   await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 1 of 30 days");
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
-  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+  await expect(prayer.locator('[data-trend="none"]')).toHaveCount(1);
+  await expect(pace.locator('[data-trend]:not([data-trend="none"])')).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
 
   await page.evaluate(
     async ([id, today]) => {
@@ -401,11 +414,13 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
 // Level with the period before is the tick, and Today draws no down arrow.
 //
 // Can it fail? The prayer is 20 days old, prayed 10 days ago and 3 days ago:
-// one day in the last 7 and one in the 7 before. "7 days" is level — no arrow
+// one day in the last 7 and one in the 7 before. "7 days" is level — a dash
 // — and prayer is the only practice, so the card shows the tick; a mark drawn
-// only when something is up shows nothing. "Today" has no prayer against one
-// day in the 7 before it, which is DOWN by the arithmetic: the arrow must be
-// absent all the same, and a rule without the Today exception draws it. The
+// only when something is up shows something else. "Today" has no prayer
+// against one day in the 7 before it, which is DOWN by the arithmetic: the
+// line must carry the dash that says the day is not finished, and a rule
+// without the Today exception draws "down". Nothing done today is the empty
+// ring. The
 // dots show the one day prayed, four from the left (3 days ago).
 test("level with the period before is a tick, and today draws no down arrow", async ({ page }) => {
   await boot(page);
@@ -427,7 +442,8 @@ test("level with the period before is a tick, and today draws no down arrow", as
   const prayer = pace.locator('[data-surface="pace-prayer"]');
   await pace.locator(".chip", { hasText: "7 days" }).click();
   await expect(prayer.locator(".pace-fact")).toHaveText("Prayed 1 of 7 days", { timeout: 15_000 });
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
+  await expect(prayer.locator('[data-trend="level"]')).toHaveCount(1);
+  await expect(pace.locator('[data-trend="up"], [data-trend="down"]')).toHaveCount(0);
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "steady");
   await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "Keeping pace with the previous 7 days");
   await expect(pace.locator('[data-week="prayer"] i').nth(3)).toHaveAttribute("data-day", "1");
@@ -435,8 +451,101 @@ test("level with the period before is a tick, and today draws no down arrow", as
 
   await pace.locator(".chip", { hasText: "Today" }).click();
   await expect(prayer.locator(".pace-fact")).toHaveText("Not prayed");
-  await expect(pace.locator("[data-trend]")).toHaveCount(0);
-  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+  await expect(prayer.locator('[data-trend="open"]')).toHaveAttribute("aria-label", "Today is not finished");
+  await expect(pace.locator('[data-trend="up"], [data-trend="down"]')).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "empty");
+});
+
+// A high level held is ahead, and reading past once a year makes the mark
+// shine (maintainer, 2026-12-04: growth alone has a ceiling, and a reader of
+// ten chapters a day for a year was held to the tick; but a chapter a day is
+// not the star either).
+//
+// Can it fail? Numbers (about 32,900 words) was read 10 days ago and Exodus
+// (about 32,700) 3 days ago: the last 7 days are level with the 7 before, at
+// some 4,700 words a day — twice the Bible-in-a-year pace of 2,162. By growth
+// alone that is the tick; the star here can only come from the bar, and the
+// label says so. Two glints are twice a year, one for each: a mark that does
+// not know the pace has data-read 0. Reading alone cannot be "best", which needs two practices.
+// The first reader has Ruth 1 ten days ago and Ruth 4 three days ago (649
+// words against 621: within a tenth, where Ruth 2 is not), level again
+// and far under the bar: the tick, no glint — a rule that gives the star for
+// steadiness alone fails there.
+test("a high level held is the star, and reading past once a year makes the mark shine", async ({ page }) => {
+  await boot(page);
+  const read = (chapters: [string, number][], daysAgo: number) =>
+    page.evaluate(
+      async ([list, days]) => {
+        const s = (window as any).__plumbline;
+        const stamp = new Date(Date.now() - (days as number) * 24 * 3600 * 1000).toISOString();
+        for (const [book, ch] of list as [string, number][]) await s.engine.readingMarkRead(book, ch, stamp);
+      },
+      [chapters, daysAgo] as const,
+    );
+  const book = (id: string, n: number): [string, number][] => Array.from({ length: n }, (_, i) => [id, i + 1]);
+  await page.evaluate(async () => (window as any).__plumbline.engine.readingMarkRead("Ps", 117, "2026-08-10T12:00:00Z"));
+  await read([["Ruth", 1]], 10);
+  await read([["Ruth", 4]], 3);
+  await openStudy(page);
+  const pace = page.locator('[data-surface="pace"]');
+  const mark = pace.locator("[data-standing]");
+  await pace.locator(".chip", { hasText: "7 days" }).click();
+  await expect(mark).toHaveAttribute("data-standing", "steady", { timeout: 15_000 });
+  await expect(mark).toHaveAttribute("data-read", "0");
+  await expect(mark.locator(".glint")).toHaveCount(0);
+
+  await read(book("Num", 36), 10);
+  await read(book("Exod", 40), 3);
+  await expect(mark).toHaveAttribute("data-standing", "ahead", { timeout: 15_000 });
+  await expect(mark).toHaveAttribute("data-read", "2");
+  await expect(mark.locator(".glint")).toHaveCount(2);
+  await expect(mark).toHaveAttribute("aria-label", "Keeping pace with the previous 7 days. At this pace you read the whole Bible 2 times a year.");
+});
+
+// With no earlier period the mark is still the tick, with its shine, for a
+// practice over its bar (maintainer, 2026-12-04: all time is the window a
+// faithful reader looks at, and it showed them a dotted ring).
+//
+// Can it fail? The reader began 12 days ago: Numbers then, Exodus 3 days ago,
+// some 65,600 words over 13 days — about 5,000 a day, twice the bar of 2,162
+// (and still twice if the window is counted a day short). "All time" has
+// nothing before it, so a mark that needs a comparison draws the dotted ring
+// ("none"). Fifty verses were added and passed 3 days ago and none is owed
+// since: at "30 days", which the reader's time does not cover either,
+// memorization is over its bar too, one glint on its side. A count of verses
+// merely added would say 110 — sixty more were added today and not passed:
+// the label must say 50.
+test("all time carries the tick and its shine for a practice over its bar", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const stamp = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const run = async (...args: unknown[]) => {
+      const err = await s.author(...args);
+      if (err) throw new Error(err);
+    };
+    for (let c = 1; c <= 36; c++) await s.engine.readingMarkRead("Num", c, stamp(12));
+    for (let c = 1; c <= 40; c++) await s.engine.readingMarkRead("Exod", c, stamp(3));
+    for (let v = 1; v <= 50; v++) {
+      await run("memoryAdd", `Ps 119:${v}`, stamp(3));
+      await run("memoryGrade", `Ps 119:${v}`, "easy", stamp(3));
+    }
+    await run("memoryAddPassage", "Ps 119:61", "Ps 119:120", stamp(0));
+  });
+  await openStudy(page);
+  const pace = page.locator('[data-surface="pace"]');
+  const mark = pace.locator("[data-standing]");
+  await pace.locator(".chip", { hasText: "All time" }).click();
+  await expect(mark).toHaveAttribute("data-standing", "steady", { timeout: 15_000 });
+  await expect(mark).toHaveAttribute("data-read", "2");
+  await expect(mark.locator(".glint")).toHaveCount(2);
+  await expect(mark).toHaveAttribute("aria-label", "At this pace you read the whole Bible 2 times a year.");
+  // Memorization began 3 days ago, so all time is 4 days of it and today's
+  // unpassed passage is one day in four behind: no glint for it there. Over
+  // 30 days it is one day in thirty, and the fifty verses known count.
+  await pace.locator(".chip", { hasText: "30 days" }).click();
+  await expect(mark).toHaveAttribute("data-mem", "1");
+  await expect(mark).toHaveAttribute("aria-label", /Reviews are up to date for 50 memorized verses\.$/);
 });
 
 // Nothing on the card moves when a chip is picked or the mark comes and goes
@@ -445,7 +554,7 @@ test("level with the period before is a tick, and today draws no down arrow", as
 //
 // Can it fail? At a phone's width, with reading only: "Today" carries the star
 // (a chapter today against none in the 7 days before) and "All time" carries
-// no mark and no arrow, and its lines are longer. The card must be the same
+// the dotted ring and the three dots, and its lines are longer. The card must be the same
 // height on both and the chips in the same place. With the mark beside the
 // title and the chips sharing its row, the chips drop a line when the star is
 // drawn; with columns that wrap by their text, the card grows on "All time".
@@ -469,7 +578,7 @@ test("the activity card holds its shape across chips at a phone's width", async 
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
   const withMark = await shape();
   await pace.locator(".chip", { hasText: "All time" }).click();
-  await expect(pace.locator("[data-standing]")).toHaveCount(0);
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   await expect(pace).toContainText("a day");
   expect(await shape()).toEqual(withMark);
 });

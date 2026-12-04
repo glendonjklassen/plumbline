@@ -149,10 +149,12 @@ struct WireMemoryPace {
     windows: Vec<memory::MemoryWindow>,
     /// [`memory::recent`]; empty with no cards.
     recent: Vec<u8>,
+    /// [`memory::known`]: the verses on a schedule of a day or more.
+    known: u32,
 }
 
 /// Memorization activity over the reading pace's windows, as
-/// `{windows:[{id,days,reviews,added,kept,prevDays,prevReviews,prevAdded,prevKept}],recent}` — [`memory::pace`] over the home's
+/// `{windows:[{id,days,reviews,added,kept,prevDays,prevReviews,prevAdded,prevKept}],recent,known}` — [`memory::pace`] over the home's
 /// cards at `now` (RFC3339 UTC). No cards, or no home, answers no windows.
 /// Never null on a live engine.
 ///
@@ -172,6 +174,7 @@ pub unsafe extern "C" fn plumbline_engine_memory_pace_json(
         out_json(&WireMemoryPace {
             windows: memory::pace(&cards, now, since.as_deref()).unwrap_or_default(),
             recent: memory::recent(&cards, now).unwrap_or_default(),
+            known: memory::known(&cards),
         })
     })
 }
