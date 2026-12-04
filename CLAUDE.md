@@ -86,21 +86,29 @@
   broken). The card: a dotted ring with no earlier period, an empty ring with
   nothing in the window, a ring a quarter filled when the weakest practice is
   under half of the earlier period, three quarters when it is under 90%, a
-  tick when every practice is at 90% or better, a star when one is also 10%
-  up, and a filled star when two or more practices are all 10% up. A line: a
-  green triangle for above, a hollow one for below, a dash for level (and for
-  Today when behind), three dots with no earlier period. Nothing is drawn in
-  red and no level is a warning. "Ahead" is growth OR a high level held
+  tick when every practice is at 90% or better, a silver star when one is
+  also ahead, and a gold star when two or more practices are all ahead. A line: a
+  green triangle for above, a red one for below, a dash for level (and for
+  Today when behind), three dots with no earlier period. No level of the card's
+  mark is a warning. "Ahead" is growth OR a high level held
   (2026-12-04): growth is a ratio with a ceiling, so each practice has a bar —
   reading the Bible once a year in words a day, memorization kept up on 90% of
-  days with 50 verses carried or one added a week, prayer on 90% of days. A
+  days with 50 verses known or one added a week, prayer on 90% of days. A
   practice over its bar never counts below steady, and holding 90% of the
   earlier period over it is ahead; a chapter a day is under the bar on
-  purpose. Prayer's bar never earns the star by itself. Reading at 2, 3 and 5
-  times a year adds one, two and three glints to the tick, star or disc, and
-  a tap says the pace; the pace is never a line of text on the card. The
-  glints shimmer, faster and deeper with each tier, and are still under
-  `prefers-reduced-motion`.
+  purpose. Prayer's bar never earns the star by itself. The mark shines on the
+  tick and on either star (2026-12-04): glints on its right for reading, one
+  for each time a year the pace goes through the Bible up to three, and on
+  its left for memorization, at 50, 100 and 250 verses known with the reviews
+  kept up. Known is on a schedule of a day or more (`memory::known`), never
+  merely added. The top of either, 5 times a year or 500 verses, adds a
+  fourth glint and runs the ring through the palette's colours. A tap says
+  why in whole sentences ("At this pace you read the whole Bible 3 times a
+  year"); the pace is never a line of text on the card, and the guide has a
+  section on the levels. The glints shimmer, faster and deeper with each
+  tier, and are still under `prefers-reduced-motion`. With no earlier period
+  a practice over its bar still draws the tick and its shine, so all time is
+  not a dotted ring for the readers who have done the most.
   Memorization is judged by the days its
   reviews were kept up (`memory::Upkeep`), not by how many there were: a
   schedule asks for fewer as verses mature. The card holds its shape

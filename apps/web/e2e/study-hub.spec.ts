@@ -465,8 +465,8 @@ test("level with the period before is a tick, and today draws no down arrow", as
 // (about 32,700) 3 days ago: the last 7 days are level with the 7 before, at
 // some 4,700 words a day — twice the Bible-in-a-year pace of 2,162. By growth
 // alone that is the tick; the star here can only come from the bar, and the
-// label says so. One glint is the 2× tier: a mark that does not know the pace
-// has data-shine 0. Reading alone cannot be "best", which needs two practices.
+// label says so. Two glints are twice a year, one for each: a mark that does
+// not know the pace has data-read 0. Reading alone cannot be "best", which needs two practices.
 // The first reader has Ruth 1 ten days ago and Ruth 4 three days ago (649
 // words against 621: within a tenth, where Ruth 2 is not), level again
 // and far under the bar: the tick, no glint — a rule that gives the star for
@@ -491,15 +491,61 @@ test("a high level held is the star, and reading past once a year makes the mark
   const mark = pace.locator("[data-standing]");
   await pace.locator(".chip", { hasText: "7 days" }).click();
   await expect(mark).toHaveAttribute("data-standing", "steady", { timeout: 15_000 });
-  await expect(mark).toHaveAttribute("data-shine", "0");
+  await expect(mark).toHaveAttribute("data-read", "0");
   await expect(mark.locator(".glint")).toHaveCount(0);
 
   await read(book("Num", 36), 10);
   await read(book("Exod", 40), 3);
   await expect(mark).toHaveAttribute("data-standing", "ahead", { timeout: 15_000 });
-  await expect(mark).toHaveAttribute("data-shine", "1");
-  await expect(mark.locator(".glint")).toHaveCount(1);
-  await expect(mark).toHaveAttribute("aria-label", "Steady at a high level · Reading pace: the Bible 2 times a year");
+  await expect(mark).toHaveAttribute("data-read", "2");
+  await expect(mark.locator(".glint")).toHaveCount(2);
+  await expect(mark).toHaveAttribute("aria-label", "Keeping pace with the previous 7 days. At this pace you read the whole Bible 2 times a year.");
+});
+
+// With no earlier period the mark is still the tick, with its shine, for a
+// practice over its bar (maintainer, 2026-12-04: all time is the window a
+// faithful reader looks at, and it showed them a dotted ring).
+//
+// Can it fail? The reader began 12 days ago: Numbers then, Exodus 3 days ago,
+// some 65,600 words over 13 days — about 5,000 a day, twice the bar of 2,162
+// (and still twice if the window is counted a day short). "All time" has
+// nothing before it, so a mark that needs a comparison draws the dotted ring
+// ("none"). Fifty verses were added and passed 3 days ago and none is owed
+// since: at "30 days", which the reader's time does not cover either,
+// memorization is over its bar too, one glint on its side. A count of verses
+// merely added would say 110 — sixty more were added today and not passed:
+// the label must say 50.
+test("all time carries the tick and its shine for a practice over its bar", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const stamp = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const run = async (...args: unknown[]) => {
+      const err = await s.author(...args);
+      if (err) throw new Error(err);
+    };
+    for (let c = 1; c <= 36; c++) await s.engine.readingMarkRead("Num", c, stamp(12));
+    for (let c = 1; c <= 40; c++) await s.engine.readingMarkRead("Exod", c, stamp(3));
+    for (let v = 1; v <= 50; v++) {
+      await run("memoryAdd", `Ps 119:${v}`, stamp(3));
+      await run("memoryGrade", `Ps 119:${v}`, "easy", stamp(3));
+    }
+    await run("memoryAddPassage", "Ps 119:61", "Ps 119:120", stamp(0));
+  });
+  await openStudy(page);
+  const pace = page.locator('[data-surface="pace"]');
+  const mark = pace.locator("[data-standing]");
+  await pace.locator(".chip", { hasText: "All time" }).click();
+  await expect(mark).toHaveAttribute("data-standing", "steady", { timeout: 15_000 });
+  await expect(mark).toHaveAttribute("data-read", "2");
+  await expect(mark.locator(".glint")).toHaveCount(2);
+  await expect(mark).toHaveAttribute("aria-label", "At this pace you read the whole Bible 2 times a year.");
+  // Memorization began 3 days ago, so all time is 4 days of it and today's
+  // unpassed passage is one day in four behind: no glint for it there. Over
+  // 30 days it is one day in thirty, and the fifty verses known count.
+  await pace.locator(".chip", { hasText: "30 days" }).click();
+  await expect(mark).toHaveAttribute("data-mem", "1");
+  await expect(mark).toHaveAttribute("aria-label", /Reviews are up to date for 50 memorized verses\.$/);
 });
 
 // Nothing on the card moves when a chip is picked or the mark comes and goes
