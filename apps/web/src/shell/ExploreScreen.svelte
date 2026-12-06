@@ -160,7 +160,8 @@
   }
   const pace = $derived(paceWindows.find((w) => w.id === paceId) ?? null);
   // Memorization over the same windows (`memory::pace`): reviews done and
-  // verses added. Empty until there is a card.
+  // verses added. Empty until there is a card. Verses added is shown as the
+  // window's count and is not compared with the period before.
   type MemoryWindow = { id: string; days: number; reviews: number; added: number; prevDays: number; prevReviews: number; prevAdded: number; kept: number; prevKept: number };
   const memQ = $derived(s.qStale("memoryPace", dayStamp()));
   const memWindows = $derived((memQ?.windows ?? []) as MemoryWindow[]);
@@ -215,7 +216,6 @@
     if (paceId === "day") return { id: "open", label: t("explore.paceOpen") };
     return { id: "down", label: t("explore.paceBelow", { n }) };
   }
-  const perDay = (n: number, days: number): number => n / Math.max(1, days);
   const wordsPair = $derived(pairOf(paceWindows, (w) => w.words, (w) => w.prevWords));
   // Memorization is judged by the days its reviews were kept up, which the
   // core works out (`memory::Upkeep`), not by how many there were: a schedule
@@ -227,7 +227,6 @@
   const wordsTrend = $derived(trendOf(wordsPair));
   const chaptersTrend = $derived(trendOf(pairOf(paceWindows, (w) => w.chapters, (w) => w.prevChapters)));
   const keptTrend = $derived(trendOf(keptPair));
-  const addedTrend = $derived(trendOf(pairOf(memWindows, (w) => w.added, (w) => w.prevAdded)));
   const prayTrend = $derived(trendOf(prayPair));
 
   // The card's one mark, from the lead figure of each practice — words read,
@@ -494,7 +493,7 @@
     if (c) void dispatchLink(s, goUri(`${c.book} ${c.chapter}:1`), ev);
   }
 
-  // The two daily activities lead the page, side by side above everything
+  // The daily activities lead the page, side by side above everything
   // else (maintainer, 2026-11-27: Memorize was a card below the activity and
   // reading bands, off the first screen). Memorize carries what is due today.
   const lead = $derived([
@@ -521,6 +520,25 @@
       count: dueCount,
       go: openMemorize,
     },
+    // Tags and notes sit beside them (maintainer, 2026-12-06): what a reader
+    // makes while reading, a tap from the top of the page and not cards below
+    // the activity. Each counts what is in it. A luggage tag; a written page.
+    {
+      id: "tags",
+      name: "explore.tags",
+      full: "explore.tags",
+      icon: "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01",
+      count: ((s.qStale("tags")?.tags ?? []) as any[]).length,
+      go: () => (s.screen = "tags"),
+    },
+    {
+      id: "notes",
+      name: "explore.notes",
+      full: "explore.notes",
+      icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6",
+      count: ((s.qStale("userNotes")?.notes ?? []) as any[]).length,
+      go: () => (s.panel = { kind: "notesBrowser" }),
+    },
   ]);
 
   // The library tools, each with the count of what is IN it.
@@ -528,11 +546,6 @@
     // Its own door, not a section of Plans (maintainer, 2026-10-29): a sweep for
     // a theme is a study activity in its own right, with its own reader mode.
     { id: "conceptStudy", count: null as number | null, go: openConceptStudy },
-    {
-      id: "notes",
-      count: ((s.qStale("userNotes")?.notes ?? []) as any[]).length,
-      go: () => (s.panel = { kind: "notesBrowser" }),
-    },
     {
       id: "threads",
       count: ((s.qStale("threads")?.threads ?? []) as any[]).length,
@@ -545,9 +558,6 @@
       count: ((s.qStale("threads")?.threads ?? []) as any[]).filter((t) => (t.outline?.length ?? 0) > 0).length,
       go: () => s.openSermons("explore"),
     },
-    // A door: there is more than one thing to do with a tag library (browse,
-    // rename, merge) and a card raising the panel directly fits only one.
-    { id: "tags", count: ((s.qStale("tags")?.tags ?? []) as any[]).length, go: () => (s.screen = "tags") },
     // A door for the same reason: the weave library and its suggested-review
     // queue are two views of one collection. The band above still surfaces the
     // pending review count directly.
@@ -698,8 +708,8 @@
                     <p class="pace-fact">
                       {plural("explore.paceReviews.one", "explore.paceReviews.other", mem?.reviews ?? 0, { n: nf.format(mem?.reviews ?? 0) })}
                     </p>
-                    <p class="pace-fact">
-                      {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}{@render arrow(addedTrend)}
+                    <p class="pace-fact" data-fact="added">
+                      {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}
                     </p>
                   {:else}
                     <!-- Two lines, as reading has: the days the reviews were
@@ -711,8 +721,13 @@
                         days: nf.format(mem?.days ?? 1),
                       })}{@render arrow(keptTrend)}
                     </p>
-                    <p class="pace-fact">
-                      {rate("explore.paceAddedRate.one", "explore.paceAddedRate.other", perDay(mem?.added ?? 0, mem?.days ?? 1), nf1)}{@render arrow(addedTrend)}
+                    <!-- Verses added is a count for the window, with no arrow
+                         and never a figure per day (maintainer, 2026-12-06):
+                         "0.1 verses added a day" under a red triangle read as
+                         a daily duty fallen short. Adding is not daily; the
+                         reviews are, and they have the line above. -->
+                    <p class="pace-fact" data-fact="added">
+                      {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}
                     </p>
                   {/if}
                 </div>
@@ -1588,13 +1603,19 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     align-content: start;
   }
-  /* Two across at every width, a phone included: one short line each — an
-     icon, a name and what is due — in the in-progress rows' own look. No
-     chevron: on a phone it cost "Memorize" its last four letters. */
+  /* Four doors: two by two on a phone, four across where there is room, and
+     never three and one. One short line each — an icon, a name and a count —
+     in the in-progress rows' own look. No chevron: on a phone it cost
+     "Memorize" its last four letters. */
   .lead {
     display: grid;
     gap: 10px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 720px) {
+    .lead {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .lead .ex-card {
     flex-direction: row;

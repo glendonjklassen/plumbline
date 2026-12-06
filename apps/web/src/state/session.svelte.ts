@@ -96,6 +96,17 @@ export type MapPopup = { kind: "chord" } | { kind: "constellation" };
 const HISTORY_CAP = 50; // mirrors core config::HISTORY_CAP
 const SEATING_HISTORY_CAP = 12; // mirrors core config::SEATING_HISTORY_CAP
 
+/** The service the reader removed, as `<local day>|<seating>`: see
+ *  `Session.dismissService`. On this device only — it is about one sitting. */
+const SLOT_DISMISSED_KEY = "plumbline:serviceDismissed";
+function readSlotDismissed(): string {
+  try {
+    return localStorage.getItem(SLOT_DISMISSED_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The delimiter between an engine method name and its arguments in a cache key.
  *
@@ -2209,6 +2220,10 @@ export class Session {
       } catch {
         return; // no answer: the seating stands as it was
       }
+      // Removed by the reader for this service (a double tap on the bar's
+      // mark): the rest of this window is the everyday seating. Another
+      // service, or the same one on another day, is detected as usual.
+      if (slot !== "other" && readSlotDismissed() === `${localDate}|${slot}`) slot = "other";
     }
     this.slot = slot;
     if (!restore || slot === before) return;
@@ -2236,6 +2251,24 @@ export class Session {
     // (maintainer, 2026-11-22). Stamped with the seating, so it joins that
     // list and does not reorder everyday reading.
     this.#pushHistory(pane.book, pane.chapter);
+    this.saveConfig();
+  }
+
+  /** Take the reader out of the service the app detected, until that service's
+   *  window is over. The window runs up to three and a half hours and the mark
+   *  had no way out short of turning detection off for good (maintainer,
+   *  2026-12-06). Kept on this device, so a reload inside the window does not
+   *  bring the service back. Nothing moves: the reader stays where they are,
+   *  and from here their place is saved as everyday reading. */
+  dismissService(): void {
+    const slot = this.slot;
+    if (!slot || slot === "other") return;
+    try {
+      localStorage.setItem(SLOT_DISMISSED_KEY, `${localDay()}|${slot}`);
+    } catch {
+      // No storage: it holds until the next time the seating is asked.
+    }
+    this.slot = "other";
     this.saveConfig();
   }
 

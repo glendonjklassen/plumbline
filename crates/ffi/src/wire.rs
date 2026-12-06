@@ -1650,11 +1650,45 @@ pub struct WireMemoryCoverage {
     /// Per-verse shading for the coverage map — a passage card contributes
     /// every verse it covers.
     pub verses: Vec<memory::VerseCoverage>,
-    /// One row per card, for the hub's list (additive).
-    pub cards: Vec<memory::CardSummary>,
+    /// One row per card, for the hub's list (additive), the least known first.
+    pub cards: Vec<WireMemoryRow>,
     pub sections: Vec<memory::SectionCoverage>,
     /// The review log: each hub row against the last 14 days (additive).
     pub log: Vec<memory::LogRow>,
+}
+
+/// A hub row with the words its first verse opens with.
+#[derive(Serialize)]
+pub struct WireMemoryRow {
+    #[serde(flatten)]
+    pub card: memory::CardSummary,
+    /// The first words of the row's first verse, in the reader's Bible; empty
+    /// when this Bible does not have the verse (additive).
+    pub opening: String,
+}
+
+/// How many words of a verse a hub row shows.
+pub const MEMORY_OPENING_WORDS: usize = 8;
+/// And how many characters at most.
+pub const MEMORY_OPENING_CHARS: usize = 60;
+
+/// The first [`MEMORY_OPENING_WORDS`] words of `text`, with an ellipsis when
+/// that is not all of it.
+pub fn opening_words(text: &str) -> String {
+    let mut words = text.split_whitespace();
+    let head: Vec<&str> = words.by_ref().take(MEMORY_OPENING_WORDS).collect();
+    let mut out = head.join(" ");
+    // A script written without spaces is one long word: cut it by characters.
+    let long = out.char_indices().nth(MEMORY_OPENING_CHARS).map(|(i, _)| i);
+    if let Some(at) = long {
+        out.truncate(at);
+    }
+    if long.is_some() || words.next().is_some() {
+        // No comma or colon left hanging before the ellipsis.
+        out.truncate(out.trim_end_matches(|c: char| c.is_ascii_punctuation()).len());
+        out.push('\u{2026}');
+    }
+    out
 }
 
 /// The activity heatmap: reviews per calendar day, oldest first.

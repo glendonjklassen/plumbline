@@ -313,16 +313,8 @@ impl Deck {
         TodayQueue { refs, due_total: due.len(), reviewed_today, cap }
     }
 
-    /// The hub's rows.
+    /// The hub's rows, in reading order.
     pub fn list(&self, now: &str) -> Vec<CardSummary> {
-        fn rank(m: Mastery) -> u8 {
-            match m {
-                Mastery::New => 0,
-                Mastery::Learning => 1,
-                Mastery::Young => 2,
-                Mastery::Mature => 3,
-            }
-        }
         self.runs(now)
             .into_iter()
             .map(|run| {
@@ -331,7 +323,7 @@ impl Deck {
                     .iter()
                     .filter(|c| learned(c))
                     .map(|c| mastery(c))
-                    .min_by_key(|m| rank(*m))
+                    .min_by_key(|m| m.rank())
                     .unwrap_or(Mastery::New);
                 CardSummary {
                     ref_key: run.head.ref_key(),
@@ -342,6 +334,7 @@ impl Deck {
                     mastery: lowest,
                     reps: cards.iter().map(|c| c.reps).sum(),
                     lapses: cards.iter().map(|c| c.lapses).sum(),
+                    interval: cards.iter().filter(|c| learned(c)).map(|c| c.interval_days).min().unwrap_or(0),
                 }
             })
             .collect()

@@ -264,7 +264,7 @@ test("a prayer has a type, thanks is not answered, and the list filters and page
   await expect(editForm.getByPlaceholder("New prayer…")).toHaveValue("A good harvest");
   await expect(editForm.locator('[data-surface="prayer-kind"]')).toHaveValue("thanks");
   // Confession is read, not kept: it is not a type a prayer can be changed to.
-  await expect(editForm.locator('[data-surface="prayer-kind"] option')).toHaveCount(6);
+  await expect(editForm.locator('[data-surface="prayer-kind"] option')).toHaveCount(7);
   await editForm.locator('[data-surface="prayer-kind"]').selectOption("request");
   await editForm.getByRole("button", { name: "Save" }).click();
   await expect(list.first()).toHaveAttribute("data-kind", "request", { timeout: 30_000 });
@@ -281,12 +281,16 @@ test("a prayer has a type, thanks is not answered, and the list filters and page
   await expect(picker.locator("option")).toHaveText([
     "Request",
     "Intercession",
+    "Question",
     "Praise",
     "Thanks",
     "Lament",
     "Imprecation",
     "Confession",
   ]);
+  await picker.selectOption("question");
+  await expect(info).toContainText("Asking God a question.");
+  await expect(info.getByRole("button", { name: "1 Samuel 23:2" })).toBeVisible();
   await picker.selectOption("imprecation");
   await expect(info).toContainText("Asking God to judge the wicked.");
   await expect(info.getByRole("button", { name: "Psalms 69:24" })).toBeVisible();
@@ -431,4 +435,32 @@ test("a request kept as ongoing stays on the list until it is archived from Edit
   await page.locator(".views .chip", { hasText: "Prayer list" }).click();
   await expect(list).toHaveCount(2, { timeout: 30_000 });
   await expect(mum.locator("[data-ongoing]")).toHaveText("Ongoing");
+});
+
+// A question is a type of prayer, and it can be answered.
+//
+// Can it fail? A Question the core does not know is refused when it is added,
+// so there is no row. The Answered button is drawn from the wire's
+// `kinds[].answerable`, and the core refuses to answer a type that is not: a
+// question filed with praise and thanks has no button, and its answer comes
+// back as an error with the prayer still on the list.
+test("a question is a type of prayer that can be answered", async ({ page }) => {
+  await boot(page);
+  await openPrayer(page);
+  const list = page.locator('[data-surface="prayer-list"] .item');
+  await addPrayer(page, "Should we move?", "question");
+  await expect(list).toHaveCount(1, { timeout: 30_000 });
+  await expect(list.first()).toHaveAttribute("data-kind", "question");
+  await expect(list.first()).toContainText("Question ·");
+  await expect(list.first().getByRole("button", { name: "Answered", exact: true })).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const p = (await s.rpc.call("prayers", day)).praying[0];
+    const err = await s.author("prayerAnswer", p.id, "Stay", day, new Date().toISOString());
+    const after = await s.rpc.call("prayers", day);
+    return { err, praying: after.praying.length, answered: after.answered.map((a: any) => [a.kind, a.answer]) };
+  });
+  expect(result).toEqual({ err: null, praying: 0, answered: [["question", "Stay"]] });
 });

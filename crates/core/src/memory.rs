@@ -279,6 +279,18 @@ pub enum Mastery {
     Mature,
 }
 
+impl Mastery {
+    /// The standings in order, [`Mastery::New`] lowest.
+    pub fn rank(self) -> u8 {
+        match self {
+            Mastery::New => 0,
+            Mastery::Learning => 1,
+            Mastery::Young => 2,
+            Mastery::Mature => 3,
+        }
+    }
+}
+
 // ── SM-2 scheduling ────────────────────────────────────────────────────────────
 
 /// Apply a review `grade` at `now` (RFC3339 UTC): update the SM-2 schedule and
@@ -707,11 +719,26 @@ pub struct CardSummary {
     pub lapses: u32,
     /// Whether the row is in the queue at `now` ([`passage::Run::actionable`]).
     pub due: bool,
+    /// The shortest schedule among the verses learned so far, in days; 0 when
+    /// none is learned (additive).
+    pub interval: u32,
 }
 
-/// Every row, in reading order — the memorize hub's list.
+impl CardSummary {
+    /// How well the row is known, lowest first: the share of its verses
+    /// learned is not in it, because a long passage half learned is known
+    /// better than a verse never passed.
+    fn known_key(&self) -> (u8, u32, u32) {
+        (self.mastery.rank(), self.interval, self.reps)
+    }
+}
+
+/// Every row, the least known first — the memorize hub's list. Rows that are
+/// level stay in reading order.
 pub fn card_list(cards: &HashMap<VRef, Card>, now: &str) -> Vec<CardSummary> {
-    passage::Deck::new(cards).list(now)
+    let mut rows = passage::Deck::new(cards).list(now);
+    rows.sort_by_key(CardSummary::known_key);
+    rows
 }
 
 /// How many days the review log shows, today included.

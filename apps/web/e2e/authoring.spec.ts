@@ -88,8 +88,8 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
   await verseMenu(page).getByRole("button", { name: "Tag…" }).click();
   await expect(picker, "Tag… must open the picker sheet").toBeVisible();
 
-  await picker.getByPlaceholder("New tag…").fill(TAG);
-  await picker.getByRole("button", { name: "＋", exact: true }).click();
+  await picker.getByPlaceholder("Find or add a tag").fill(TAG);
+  await picker.getByRole("button", { name: "Add tag", exact: true }).click();
   await expect(picker, "the sheet closes itself once the tag is added").toBeHidden();
   // Matched on the name alone — the toast's ref label is being reworked.
   await expect(page.locator(".toast", { hasText: TAG })).toBeVisible({ timeout: 15_000 });
@@ -117,7 +117,7 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
 
   // ── Study ▸ Tags: two members, and the conversion on offer ──
   await page.locator("nav.browse").getByRole("button", { name: "Study" }).click();
-  await page.locator(".ex-card", { hasText: /^Tags/ }).click();
+  await page.locator('[data-lead="tags"]').click();
   const tagRow = page.locator(".tag-row", { hasText: TAG });
   await expect(tagRow, "both verses are in the tag").toContainText("2 members", { timeout: 30_000 });
   await tagRow.click();

@@ -63,8 +63,14 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
     );
   expect(await names()).toContain("DoomedTag");
 
-  await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
-  await page.locator(".row", { hasText: "DoomedTag" }).locator("button.del").click();
+  // Deleting is on the tag's own menu on the Tags screen; the picker sheet
+  // only tags and untags.
+  const menu = async () => {
+    await page.getByRole("button", { name: "Options for “DoomedTag”" }).click();
+    await page.locator('[data-surface="pick"]').getByRole("button", { name: "Delete tag", exact: true }).click();
+  };
+  await page.evaluate(() => ((window as any).__plumbline.screen = "tags"));
+  await menu();
 
   await expect(confirm(page)).toBeVisible();
   await expect(confirm(page)).toContainText("DoomedTag");
@@ -73,7 +79,7 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
   expect(await names(), "Cancel must not delete").toContain("DoomedTag");
 
   // Now mean it.
-  await page.locator(".row", { hasText: "DoomedTag" }).locator("button.del").click();
+  await menu();
   await confirm(page).getByRole("button", { name: "Delete tag" }).click();
   await expect.poll(names, { timeout: 15_000 }).not.toContain("DoomedTag");
 });

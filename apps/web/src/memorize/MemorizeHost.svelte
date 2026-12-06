@@ -1,8 +1,12 @@
 <script lang="ts">
-  // Memorization (manifest §Memorization, Android-hub layout): a hub listing
-  // every card with Review due / Review log, the SM-2 review drill
-  // (first letters / blank-out slider / typed recall + four grades), and the
-  // stats view (8-section coverage rollup + reviews-per-day activity).
+  // Memorization: a hub of every row being memorized, the least known first,
+  // with Review due / Review log; the SM-2 review drill (first letters /
+  // blank-out slider / typed recall + four grades); and the review log.
+  //
+  // A review that runs out of rows returns to the hub. It ended on a screen
+  // of its own that said every card was reviewed and offered nothing to do
+  // (maintainer, 2026-12-06); the hub says the same by its button reading
+  // "Review due (0)", and has every row on it to drill further.
   //
   // A row of the hub is a verse or a passage, and the review walks ROWS. A
   // passage is one row however long it is, and is drilled a verse at a time
@@ -158,6 +162,8 @@
     const head = queue[i];
     if (!head) {
       opening = false;
+      // Out of rows — the queue is worked, or was empty: back to the hub.
+      if (s.memorize?.view === "review") s.memorize = { view: "hub" };
       return;
     }
     opening = true;
@@ -242,6 +248,9 @@
     mature: "var(--tierHuman, #6f8f6a)",
   };
 
+  /** How far along a row is, for its three-step meter. */
+  const MASTERY_STEPS: Record<string, number> = { new: 0, learning: 1, young: 2, mature: 3 };
+
   const MASTERY_KEY: Record<string, string> = {
     new: "memorize.masteryNew",
     learning: "memorize.masteryLearning",
@@ -255,6 +264,58 @@
   // reviewed and never which verses.
   type LogRow = { ref: string; label: string; days: number[]; last?: string };
   const log = $derived((coverage?.log ?? []) as LogRow[]);
+
+  // ── the hub's rows and the log's, found and paged ──
+  // Both lists grow with the reader: 500 verses is a level of the Activity
+  // card. Each is shown a page at a time, with a box to find a verse once
+  // there is more than a page's worth of looking, and the log can be narrowed
+  // to what was reviewed, what was not recalled, and what was not reviewed.
+  type HubRow = {
+    ref: string;
+    label: string;
+    verses: number;
+    learned: number;
+    mastery: string;
+    due: boolean;
+    /** The first words of the row's first verse. */
+    opening?: string;
+  };
+  /** The hub's rows as the core orders them: the least known first. */
+  const cards = $derived((coverage?.cards ?? []) as HubRow[]);
+  const HUB_PAGE = 24;
+  const LOG_PAGE = 20;
+  /** A find box earns its place once the list is longer than a glance. */
+  const FIND_FROM = 9;
+  let hubFind = $state("");
+  let hubPage = $state(0);
+  let logFind = $state("");
+  let logPage = $state(0);
+  type LogShow = "all" | "reviewed" | "forgot" | "idle";
+  let logShow = $state<LogShow>("all");
+  const LOG_SHOWS: { id: LogShow; key: string; has: (r: LogRow) => boolean }[] = [
+    { id: "all", key: "memorize.logAll", has: () => true },
+    { id: "reviewed", key: "memorize.logReviewed", has: (r) => r.days.some((d) => d !== 0) },
+    { id: "forgot", key: "memorize.logForgot", has: (r) => r.days.some((d) => d === 2) },
+    { id: "idle", key: "memorize.logIdle", has: (r) => r.days.every((d) => d === 0) },
+  ];
+  /** Whether `text` holds what was typed, whatever its case. */
+  const holds = (text: string | undefined, typed: string): boolean =>
+    (text ?? "").toLocaleLowerCase().includes(typed.trim().toLocaleLowerCase());
+  const hubShown = $derived(cards.filter((c) => holds(c.label, hubFind) || holds(c.opening, hubFind)));
+  const logShown = $derived.by(() => {
+    const has = LOG_SHOWS.find((x) => x.id === logShow)!.has;
+    return log.filter((r) => has(r) && holds(r.label, logFind));
+  });
+  /** One page of `rows`. A page past the end — the last row of the last page
+   *  was removed — falls back to the last page there is. */
+  function pageOf<T>(rows: T[], size: number, page: number): { rows: T[]; at: number; pages: number } {
+    const pages = Math.max(1, Math.ceil(rows.length / size));
+    const at = Math.min(page, pages - 1);
+    return { rows: rows.slice(at * size, at * size + size), at, pages };
+  }
+  const hubPaged = $derived(pageOf(hubShown, HUB_PAGE, hubPage));
+  const logPaged = $derived(pageOf(logShown, LOG_PAGE, logPage));
+  const nf = $derived(new Intl.NumberFormat(dateLocale()));
   const fromParts = (ymd: string): Date => {
     const [y, m, d] = ymd.split("-").map(Number);
     return new Date(y, m - 1, d);
@@ -323,44 +384,70 @@
           </button>
           <button onclick={() => (s.memorize = { view: "stats" })}>{t("memorize.stats")}</button>
         </div>
-        <!-- One row per CARD, not per verse: a passage card is a single row
+        <!-- One card per ROW, not per verse: a passage is a single card
              labelled "Ps 23:1–6" (its `ref` is the first verse, which every
-             card endpoint takes). -->
-        {#if !coverage?.cards?.length}
+             card endpoint takes). The least known lead, as the core orders
+             them, each with the words its first verse opens with. -->
+        {#if cards.length === 0}
           <p class="empty">{t("memorize.empty")}</p>
         {:else}
-          {#each coverage.cards as v (v.ref)}
-            <div class="card">
-              <button class="ref" onclick={() => goRef(v.ref)}>{v.label ?? v.ref}</button>
-              <span class="mastery" style:color={masteryColor[v.mastery] ?? "inherit"}>
-                {MASTERY_KEY[v.mastery] ? t(MASTERY_KEY[v.mastery]) : v.mastery}
-              </span>
-              {#if v.verses > 1}
-                <span class="progress">{t("memorize.progress", { learned: v.learned ?? 0, n: v.verses })}</span>
-              {/if}
-              {#if v.due}<span class="due">{t("memorize.due")}</span>{/if}
-              <span class="spacer"></span>
-              <button class="drill" onclick={() => (s.memorize = { view: "review", only: v.ref })}>{t("memorize.drill")}</button>
-              <button
-                class="remove"
-                title={t("memorize.removeCard")}
-                aria-label={`${t("memorize.removeCard")}: ${v.label ?? v.ref}`}
-                onclick={() => void removeCard(v.ref, v.label ?? v.ref)}>✕</button
-              >
+          {#if cards.length >= FIND_FROM}
+            <input
+              class="find"
+              type="search"
+              data-surface="memorize-find"
+              placeholder={t("memorize.find")}
+              aria-label={t("memorize.find")}
+              bind:value={hubFind}
+              oninput={() => (hubPage = 0)}
+            />
+          {/if}
+          {#if hubShown.length === 0}
+            <p class="empty">{t("memorize.noMatch")}</p>
+          {/if}
+          <ul class="cards" data-surface="memorize-hub">
+            {#each hubPaged.rows as v (v.ref)}
+              <li class="card" data-ref={v.ref} data-mastery={v.mastery} data-due={v.due}>
+                <div class="card-head">
+                  <button class="ref" onclick={() => goRef(v.ref)}>{v.label ?? v.ref}</button>
+                  {#if v.due}<span class="due">{t("memorize.due")}</span>{/if}
+                  <span class="spacer"></span>
+                  <button
+                    class="remove"
+                    title={t("memorize.removeCard")}
+                    aria-label={`${t("memorize.removeCard")}: ${v.label ?? v.ref}`}
+                    onclick={() => void removeCard(v.ref, v.label ?? v.ref)}>✕</button
+                  >
+                </div>
+                {#if v.opening}<p class="opening">{v.opening}</p>{/if}
+                <div class="card-foot">
+                  <span class="meter" aria-hidden="true" style:--step={masteryColor[v.mastery]}>
+                    {#each [1, 2, 3] as step (step)}<i class:on={(MASTERY_STEPS[v.mastery] ?? 0) >= step}></i>{/each}
+                  </span>
+                  <span class="mastery">{MASTERY_KEY[v.mastery] ? t(MASTERY_KEY[v.mastery]) : v.mastery}</span>
+                  {#if v.verses > 1}
+                    <span class="progress">{t("memorize.progress", { learned: v.learned ?? 0, n: v.verses })}</span>
+                  {/if}
+                  <span class="spacer"></span>
+                  <button class="drill" onclick={() => (s.memorize = { view: "review", only: v.ref })}>{t("memorize.drill")}</button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+          {#if hubPaged.pages > 1}
+            <div class="pager" data-surface="memorize-pager">
+              <button disabled={hubPaged.at === 0} onclick={() => (hubPage = hubPaged.at - 1)}>{t("prayer.pagePrev")}</button>
+              <span class="note">{t("prayer.pageOf", { n: nf.format(hubPaged.at + 1), total: nf.format(hubPaged.pages) })}</span>
+              <button disabled={hubPaged.at >= hubPaged.pages - 1} onclick={() => (hubPage = hubPaged.at + 1)}>{t("prayer.pageNext")}</button>
             </div>
-          {/each}
+          {/if}
         {/if}
       </div>
     {:else if view.view === "review"}
       <div class="content">
-        {#if opening}
-          <!-- Nothing: the row's verses are a moment away, and "Nothing due"
-               flashed in the gap would be false. -->
-        {:else if !currentRef}
-          <p class="empty">
-            {queue.length === 0 ? t("memorize.nothingDue") : t("memorize.allReviewed")}
-          </p>
-        {:else if drill}
+        <!-- Nothing while a row opens: its verses are a moment away. And
+             nothing once the rows run out: `openRow` has gone to the hub. -->
+        {#if !opening && currentRef && drill}
           <p class="drillref" data-surface="memorize-verse" data-ref={currentRef}>
             {drill.label ?? currentRef}
             {#if run && run.total > 1}<span class="psg" data-surface="memorize-passage">{run.label}</span>{/if}
@@ -417,11 +504,39 @@
         {:else}
           <!-- Verses down, days across, today last. A dot is a day the row was
                reviewed; a row with none in sight says when it last was. -->
+          <div class="chips" role="group" aria-label={t("memorize.stats")} data-surface="memorize-log-show">
+            {#each LOG_SHOWS as show (show.id)}
+              <button
+                class="chip"
+                class:on={logShow === show.id}
+                aria-pressed={logShow === show.id}
+                data-show={show.id}
+                onclick={() => {
+                  logShow = show.id;
+                  logPage = 0;
+                }}>{t(show.key)}</button
+              >
+            {/each}
+          </div>
+          {#if log.length >= FIND_FROM}
+            <input
+              class="find"
+              type="search"
+              data-surface="memorize-log-find"
+              placeholder={t("memorize.find")}
+              aria-label={t("memorize.find")}
+              bind:value={logFind}
+              oninput={() => (logPage = 0)}
+            />
+          {/if}
           <p class="log-key">
             <span class="dot" data-day="1"></span>{t("memorize.logReviewed")}
             <span class="dot" data-day="2"></span>{t("memorize.logForgot")}
           </p>
-          <table class="log" data-surface="memorize-log">
+          {#if logShown.length === 0}
+            <p class="empty">{t("memorize.noMatch")}</p>
+          {/if}
+          <table class="log" data-surface="memorize-log" hidden={logShown.length === 0}>
             <thead>
               <tr>
                 <td></td>
@@ -433,7 +548,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each log as row (row.ref)}
+              {#each logPaged.rows as row (row.ref)}
                 <tr data-ref={row.ref}>
                   <th scope="row">
                     <button class="ref" onclick={() => goRef(row.ref)}>{row.label}</button>
@@ -456,6 +571,13 @@
               {/each}
             </tbody>
           </table>
+          {#if logPaged.pages > 1}
+            <div class="pager" data-surface="memorize-log-pager">
+              <button disabled={logPaged.at === 0} onclick={() => (logPage = logPaged.at - 1)}>{t("prayer.pagePrev")}</button>
+              <span class="note">{t("prayer.pageOf", { n: nf.format(logPaged.at + 1), total: nf.format(logPaged.pages) })}</span>
+              <button disabled={logPaged.at >= logPaged.pages - 1} onclick={() => (logPage = logPaged.at + 1)}>{t("prayer.pageNext")}</button>
+            </div>
+          {/if}
         {/if}
       </div>
     {/if}
@@ -508,21 +630,118 @@
     color: var(--faded, #8a8276);
     font-size: calc(14px * var(--uiScale, 1));
   }
+  /* The hub: a card per row, as many across as the screen has room for. */
+  .cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 10px;
+  }
   .card {
     display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--rule, #d8cba8) 12%, var(--paper, #fcf9f4));
+  }
+  /* A row with work in it is marked along its leading edge. */
+  .card[data-due="true"] {
+    border-inline-start: 3px solid var(--tierResearch, #b04a3a);
+  }
+  .card-head,
+  .card-foot {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 3px 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--rule, #d8cba8) 50%, transparent);
+    gap: 8px;
+    min-width: 0;
   }
   .ref {
     color: var(--gold, #9e7d38);
+  }
+  .card .ref {
+    font-weight: 600;
+    font-size: calc(15.5px * var(--uiScale, 1));
+    text-align: start;
+  }
+  /* The verse's opening words, in the reader's face: one line, cut short. */
+  .opening {
+    margin: 0;
+    font-size: calc(15px * var(--uiScale, 1));
+    line-height: 1.4;
+    color: var(--ink, #211f1a);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Three steps: learning, young, mature. None lit is a row not passed yet. */
+  .meter {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .meter i {
+    width: calc(14px * var(--uiScale, 1));
+    height: calc(5px * var(--uiScale, 1));
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--rule, #d8cba8) 80%, transparent);
+  }
+  .meter i.on {
+    background: var(--step, var(--tierHuman, #6f8f6a));
+  }
+  .find {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 7px;
+    background: var(--paper, #fcf9f4);
+    color: var(--ink, #211f1a);
+    font-size: calc(14px * var(--uiScale, 1));
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    padding: 4px 11px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 999px;
+    font-size: calc(13px * var(--uiScale, 1));
+  }
+  .chip.on {
+    border-color: var(--gold, #9e7d38);
+    color: var(--gold, #9e7d38);
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .pager button {
+    padding: 6px 12px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 7px;
+  }
+  .pager button:disabled {
+    opacity: 0.45;
+  }
+  .pager .note {
+    color: var(--faded, #8a8276);
+    font-size: calc(13px * var(--uiScale, 1));
+    font-variant-numeric: tabular-nums;
   }
   .ref:hover {
     text-decoration: underline;
   }
   .mastery {
     font-size: calc(12px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
   }
   .due {
     font-size: calc(11px * var(--uiScale, 1));
@@ -532,7 +751,10 @@
     padding: 0 4px;
   }
   .drill {
-    font-size: calc(12.5px * var(--uiScale, 1));
+    padding: 4px 12px;
+    border: 1px solid var(--gold, #9e7d38);
+    border-radius: 7px;
+    font-size: calc(13px * var(--uiScale, 1));
     color: var(--gold, #9e7d38);
   }
   .remove {

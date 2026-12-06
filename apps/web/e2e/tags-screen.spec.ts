@@ -52,6 +52,12 @@ async function openTags(page: Page): Promise<void> {
   await expect(page.locator(".bar h2")).toHaveText("Tags", { timeout: 15_000 });
 }
 
+/** A tag's own menu on its row, then one entry of it. */
+async function act(page: Page, tag: string, entry: string): Promise<void> {
+  await page.getByRole("button", { name: `Options for “${tag}”` }).click();
+  await page.getByRole("dialog", { name: tag, exact: true }).getByRole("button", { name: entry, exact: true }).click();
+}
+
 const tagNames = (page: Page): Promise<string[]> =>
   page.evaluate(() => ((window as any).__plumbline.q("tags")?.tags ?? []).map((t: any) => t.name));
 
@@ -61,9 +67,9 @@ test("Tags is a page under Study, and ‹ returns to the hub", async ({ page }) 
   // A page, not the panel: the hub's cards are gone while it is up.
   await expect(page.getByRole("button", { name: /^Devotionals and reading plans/ })).toHaveCount(0);
   // Browsing IS the page: the tags render inline (the stock set seeds some),
-  // with the organization actions as buttons after the list.
+  // each with its own menu.
   await expect(page.locator(".tag-row").first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: /^Rename a tag/ })).toBeVisible();
+  await expect(page.locator(".trow .more").first()).toBeVisible();
 
   // Tapping a tag opens its detail card directly — no Browse door between.
   await page.locator(".tag-row").first().click();
@@ -79,8 +85,7 @@ test("renaming keeps the tag's members", async ({ page }) => {
   await seedTags(page);
   await openTags(page);
 
-  await page.getByRole("button", { name: /^Rename a tag/ }).click();
-  await page.getByRole("dialog", { name: /Choose a tag/ }).getByRole("button", { name: "Zeta grace" }).click();
+  await act(page, "Zeta grace", "Rename");
   const field = page.getByRole("dialog", { name: /New name/ }).locator("input");
   await field.fill("Zeta favour");
   await page.getByRole("button", { name: "OK" }).click();
@@ -108,8 +113,7 @@ test("merging asks first, names both sides, and deletes the source", async ({ pa
   await seedTags(page);
   await openTags(page);
 
-  await page.getByRole("button", { name: /^Merge two tags/ }).click();
-  await page.getByRole("dialog", { name: /Choose a tag/ }).getByRole("button", { name: "Zeta mercy" }).click();
+  await act(page, "Zeta mercy", "Merge into another tag");
   // The tag being merged is not offered as its own destination.
   const into = page.getByRole("dialog", { name: /Choose the tag to merge/ });
   await expect(into.getByRole("button", { name: "Zeta mercy" })).toHaveCount(0);
@@ -138,12 +142,50 @@ test("backing out of the merge question changes nothing", async ({ page }) => {
   await seedTags(page);
   await openTags(page);
 
-  await page.getByRole("button", { name: /^Merge two tags/ }).click();
-  await page.getByRole("dialog", { name: /Choose a tag/ }).getByRole("button", { name: "Zeta mercy" }).click();
+  await act(page, "Zeta mercy", "Merge into another tag");
   await page.getByRole("dialog", { name: /Choose the tag to merge/ }).getByRole("button", { name: "Zeta grace" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
 
   const names = await tagNames(page);
   expect(names).toContain("Zeta mercy");
   expect(names).toContain("Zeta grace");
+});
+
+// The list can be searched and sorted once it is long enough to need it.
+//
+// Can it fail? Ten tags, of which "Zeta mercy" holds three verses and was used
+// last: by name it is not first, so a sort chip that does nothing fails both
+// "Most verses" and "Recent". The find box is given "zeta g", which one tag
+// holds. Sorted by anything but name the list is flat, so a tap must still
+// open the tag it names: the row keeps the tag's own ordinal.
+test("the tag list is searched and sorted, and a sorted row still opens its own tag", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    for (let i = 1; i <= 8; i++) await s.engine.tagAdd(`Zeta ${i}`, "verse", "Eph 2:8", null, `2026-08-0${i}T00:00:00Z`);
+    await s.engine.tagAdd("Zeta grace", "verse", "Eph 2:8", null, "2026-08-14T00:00:00Z");
+    for (const [ref, day] of [["Ps 23:6", "15"], ["Ps 23:5", "16"], ["Titus 3:5", "2030-01-01"]])
+      await s.engine.tagAdd("Zeta mercy", "verse", ref, null, day.length > 2 ? `${day}T00:00:00Z` : `2026-08-${day}T00:00:00Z`);
+    s.invalidate();
+  });
+  await expect.poll(async () => (await tagNames(page)).includes("Zeta mercy"), { timeout: 15_000 }).toBe(true);
+  await openTags(page);
+  const names = page.locator(".trow .tname");
+  await expect(names.first()).not.toHaveText("Zeta mercy", { timeout: 15_000 });
+
+  const sorts = page.locator('[data-surface="tags-sort"]');
+  await sorts.getByRole("button", { name: "Most verses" }).click();
+  await expect(names.first()).toHaveText("Zeta mercy");
+  await sorts.getByRole("button", { name: "Name", exact: true }).click();
+  await expect(names.first()).not.toHaveText("Zeta mercy");
+  await sorts.getByRole("button", { name: "Recent" }).click();
+  await expect(names.first()).toHaveText("Zeta mercy");
+  await page.locator(".tag-row").first().click();
+  await expect(page.locator(".panel")).toContainText("Zeta mercy");
+  await page.keyboard.press("Escape");
+
+  await page.locator('[data-surface="tags-find"]').fill("zeta g");
+  await expect(names).toHaveText(["Zeta grace"]);
+  await page.locator('[data-surface="tags-find"]').fill("no such tag");
+  await expect(page.getByText("No tags match.")).toBeVisible();
 });

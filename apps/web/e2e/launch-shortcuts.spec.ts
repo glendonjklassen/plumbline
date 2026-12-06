@@ -40,12 +40,11 @@ test("a Review-due shortcut cold-starts into the drill, and consumes its query",
   await boot(page);
   await reenter(page, "/?open=review");
 
-  // The empty-queue line is the review view's own copy (memorize.nothingDue), so
-  // reaching it on a fresh profile proves the view and not just the screen. Exact,
-  // because "Nothing due" is also the short form's whole text and the body's opening
-  // words, and a substring match would trip strict mode.
-  await expect(page.getByText("Nothing due.", { exact: true })).toBeVisible({ timeout: 90_000 });
-  expect(await shellState(page)).toEqual({ screen: "memorize", view: "review", search: "" });
+  // A fresh profile has nothing to review, and a review with nothing in it
+  // goes to the hub: its own button, counting none due, proves the Memorize
+  // screen was reached through the review and not just opened.
+  await expect(page.getByRole("button", { name: "Review due (0)" })).toBeVisible({ timeout: 90_000 });
+  expect(await shellState(page)).toEqual({ screen: "memorize", view: "hub", search: "" });
 });
 
 test("a Hymnal shortcut cold-starts into the hymnal", async ({ page }) => {

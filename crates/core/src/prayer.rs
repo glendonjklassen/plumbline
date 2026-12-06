@@ -7,8 +7,8 @@
 //!
 //! A prayer has a title, a type ([`KINDS`]), the days the reader marked it
 //! prayed for, and — once answered — the day and an optional comment. Only the
-//! types that ask for something can be answered; praise, thanks and lament stay on the
-//! list. A prayer stays until the reader deletes it; there is no expiry.
+//! types that ask for something, a question included, can be answered; praise,
+//! thanks and lament stay on the list. A prayer stays until the reader deletes it; there is no expiry.
 //!
 //! A prayer that can be answered can instead be marked ongoing: one that is
 //! prayed for without an end in view. It stays on the list and is no longer
@@ -56,9 +56,12 @@ pub struct Kind {
 pub const REQUEST: &str = "request";
 
 /// Every type, in the order a picker lists them.
-pub const KINDS: [Kind; 6] = [
+pub const KINDS: [Kind; 7] = [
     Kind { id: REQUEST, answerable: true, example: "1Sam 1:11", example_to: None },
     Kind { id: "intercession", answerable: true, example: "Num 14:19", example_to: None },
+    // Something asked of God that an answer settles: David asks whether to go
+    // up against the Philistines, and is told.
+    Kind { id: "question", answerable: true, example: "1Sam 23:2", example_to: None },
     Kind { id: "praise", answerable: false, example: "Ps 145:1", example_to: Some(3) },
     Kind { id: "thanks", answerable: false, example: "Ps 136:1", example_to: None },
     Kind { id: "lament", answerable: false, example: "Ps 13:1", example_to: Some(2) },

@@ -280,7 +280,7 @@ pub fn write_tag(path: impl AsRef<Path>, tag: &Tag, now: &str) -> Result<(), Err
 
 /// Add `target` to the tag named `name` (case-insensitive match among
 /// `loaded`), creating its file on first use. A target already present is left
-/// as-is (no duplicate). Returns the file written. Ported from `addMember`
+/// as-is: no duplicate, and nothing written, so adding twice is adding once. Returns the file written. Ported from `addMember`
 /// (caller supplies the `added` timestamp).
 pub fn add_member(
     home: impl AsRef<Path>,
@@ -293,7 +293,18 @@ pub fn add_member(
 ) -> Result<PathBuf, Error> {
     let member = TagMember { target: target.clone(), note, added: added.to_string(), extra: Map::new() };
     let wanted = name.trim().to_lowercase();
-    if let Some(lt) = loaded.iter().find(|lt| lt.tag.name.to_lowercase() == wanted) {
+    let path = tag_file(&home, name);
+    // By name, else by the file the name is kept in: "Faith" and "faith!" slug
+    // to one file, so they are one tag, and the second is not an error. A name
+    // with no letters or digits has no file of its own to go by.
+    let named = !crate::store::slug(name, "").is_empty();
+    let existing = loaded
+        .iter()
+        .find(|lt| lt.tag.name.to_lowercase() == wanted)
+        .or_else(|| loaded.iter().find(|lt| named && lt.file == path));
+    if let Some(lt) = existing {
+        // Already a member: nothing is written, so the tag's `updated` stamp
+        // and the member's own `added` and note stand as they were.
         if lt.tag.member_of(&target) {
             return Ok(lt.file.clone());
         }
@@ -302,7 +313,6 @@ pub fn add_member(
         write_tag(&lt.file, &tag, added)?;
         Ok(lt.file.clone())
     } else {
-        let path = tag_file(&home, name);
         if path.exists() {
             return Err(Error::Corpus(format!(
                 "{} exists but could not be read — refusing to overwrite",
@@ -549,6 +559,34 @@ mod tests {
         assert_eq!(loaded[0].tag.members.len(), 1);
         assert_eq!(loaded[0].tag.members[0].target, concept);
 
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// Adding a verse to a tag it is already in changes nothing on disk — not
+    /// the member list, not its `added` stamp or note, not the tag's `updated`.
+    /// And a name that differs only in punctuation is the same tag, where it
+    /// was an error ("exists but could not be read"). The byte comparison fails
+    /// against a re-add that rewrites the file; the last assertion against one
+    /// that matches by name alone.
+    #[test]
+    fn adding_the_same_tag_twice_is_adding_it_once() {
+        let home = std::env::temp_dir().join(format!("plumbline-tag-twice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let john = TagTarget::Verse(VRef::new("John", 3, 16));
+        let add = |name: &str, note: Option<&str>, at: &str| {
+            let (loaded, _) = load_tags(&home);
+            add_member(&home, &loaded, name, "kjv1769-tok2", john.clone(), note.map(str::to_string), at).unwrap()
+        };
+        let file = add("Faith", Some("first"), "2026-01-01T00:00:00Z");
+        let before = std::fs::read(&file).unwrap();
+        for name in ["Faith", " faith ", "FAITH", "faith!"] {
+            assert_eq!(add(name, Some("second"), "2026-02-02T00:00:00Z"), file, "{name}");
+            assert_eq!(std::fs::read(&file).unwrap(), before, "{name}");
+        }
+        let (loaded, errs) = load_tags(&home);
+        assert!(errs.is_empty());
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].tag.members.len(), 1);
         let _ = std::fs::remove_dir_all(&home);
     }
 
