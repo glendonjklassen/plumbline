@@ -3930,7 +3930,8 @@ pub unsafe extern "C" fn plumbline_engine_memory_due_json(
 
 /// The coverage-map data at `now`: per-verse standing (mastery + recency) plus
 /// the 8-section rollup and the review log, as
-/// `{verses:[...],cards:[...],sections:[...],log:[{ref,label,days,last?}]}`.
+/// `{verses:[...],cards:[...],sections:[...],log:[{ref,label,days,last?}]}`. The cards are
+/// the hub's rows, the least known first, each with the `opening` words of its first verse.
 ///
 /// # Safety
 /// `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
@@ -3946,7 +3947,15 @@ pub unsafe extern "C" fn plumbline_engine_memory_coverage_json(
         let cards = e.home.as_ref().map(|h| memory::load_cards(h).0).unwrap_or_default();
         out_json(&wire::WireMemoryCoverage {
             verses: memory::coverage(&cards, now),
-            cards: memory::card_list(&cards, now),
+            cards: memory::card_list(&cards, now)
+                .into_iter()
+                .map(|card| wire::WireMemoryRow {
+                    opening: VRef::parse_ref_key(&card.ref_key)
+                        .and_then(|v| e.corpus.verse(&v).map(|verse| wire::opening_words(&verse.body())))
+                        .unwrap_or_default(),
+                    card,
+                })
+                .collect(),
             sections: memory::coverage_by_section(&cards),
             log: memory::review_log(&cards, now),
         })

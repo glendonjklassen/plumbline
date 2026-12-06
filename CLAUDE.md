@@ -122,18 +122,44 @@
   per column.
 - **Memorize has a review log, not stats** (2026-12-01, `memory::review_log`):
   each hub row against the last 14 days, a dot on a day it was reviewed. The
-  table of counts by section and the bar per day are gone.
+  table of counts by section and the bar per day are gone. The log is paged,
+  with chips for reviewed, not recalled and not reviewed, and a find box
+  (2026-12-06).
+- **The Memorize hub is cards, the least known first** (2026-12-06,
+  `memory::card_list`): each with the first words of its verse. A review that
+  runs out of rows goes to the hub; there is no "every card reviewed" screen.
+- **Verses added is a count, not a rate** (2026-12-06). The Activity card
+  shows it for the window with no arrow and never "a day": adding is not a
+  daily duty. The bar of one verse added a week still counts toward the star.
+- **Memorize says it in plain words** (2026-12-06): a row's button is
+  "Review", and a verse is New, Learning, Known or Known well. Not "drill",
+  "young" or "mature", which are the scheduling literature's terms.
+- **The tag picker is a box first** (2026-12-06): typing narrows the list and
+  Enter takes the tag of exactly that name or makes it; the five most recently
+  used tags are chips under the box once there are nine tags. Rename, category,
+  merge and delete are on each tag's own menu on the Tags screen
+  (`study/tagActions`), never on the picker's rows. The Tags screen is searched
+  and sorted by name, most verses or most recent.
+- **The Study page leads with four doors** (2026-12-06): Plans, Memorize, Tags
+  and Notes, two by two on a phone and four across from 720px.
+- **Re-adding a tag is a no-op** (`tag::add_member`): nothing is written when
+  the verse is already in the tag, and a name that slugs to an existing tag's
+  file is that tag.
 - **Service detection** (`core::session_slot`, 2026-11-29). The Sunday window
   is 30 minutes before `config.sundayService` to 3 hours after, so one stored
   time covers a late service too. The shell asks which seating it is at boot,
   on a return to the foreground, before a save and once a minute while on
   screen. A named seating shows a mark in the top bar; a tap on it says why it
-  is there and does nothing else. `config.serviceDetectionOff` (Settings ›
+  is there, and a double tap removes the service for the rest of that window
+  (2026-12-06, `Session.dismissService`; kept in the shell's `localStorage`
+  as day and seating, so the next service is detected as usual). `config.serviceDetectionOff` (Settings ›
   Advanced) turns all of it off: every moment is the everyday seating.
 - **A daily prayer limit** (`config.prayersPerDay`, 0 = none, 2026-11-29). The
   list shows the least recently prayed first (`prayer::today`), judged by the
   last day prayed BEFORE today, so the day's prayers do not shift as they are
   prayed. The reminder chip counts only those.
+- **A question is a type of prayer** (2026-12-06, `prayer::KINDS`), and it
+  can be answered, kept as ongoing and archived like a request.
 - **A request can be kept as ongoing** (`prayer::set_ongoing`, 2026-12-03).
   The dialog the Answered button opens also offers "Ongoing": the
   request stays on the list with no Answered button and never moves to the

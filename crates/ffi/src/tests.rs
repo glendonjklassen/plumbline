@@ -1447,6 +1447,10 @@ fn tier0_endpoints_via_abi() {
         let cov: Value =
             serde_json::from_str(&take(plumbline_engine_memory_coverage_json(e, stamp.as_ptr())).unwrap()).unwrap();
         assert_eq!(cov["verses"][0]["ref"], "John 3:16");
+        // A hub row carries the words its verse opens with.
+        assert_eq!(cov["cards"][0]["ref"], "John 3:16");
+        assert!(cov["cards"][0]["opening"].as_str().is_some_and(|w| !w.is_empty()));
+        assert!(cov["cards"][0]["interval"].is_u64());
         let gospels = cov["sections"].as_array().unwrap().iter().find(|s| s["label"] == "Gospels").unwrap().clone();
         assert_eq!(gospels["cards"], 1);
         let act: Value = serde_json::from_str(&take(plumbline_engine_memory_activity_json(e)).unwrap()).unwrap();
@@ -2738,13 +2742,14 @@ fn the_prayer_list_round_trips_via_abi() {
             ["created", "id", "kind", "ongoing", "prayedDays", "prayedToday", "title"]
         );
         assert_eq!(v["praying"][1]["kind"], "request");
-        // The five types, each with what it can do and its example.
+        // The types, each with what it can do and its example.
         let kinds = v["kinds"].as_array().unwrap();
         assert_eq!(
             kinds.iter().map(|k| (k["id"].as_str().unwrap(), k["answerable"].as_bool().unwrap())).collect::<Vec<_>>(),
             [
                 ("request", true),
                 ("intercession", true),
+                ("question", true),
                 ("praise", false),
                 ("thanks", false),
                 ("lament", false),
@@ -2756,7 +2761,7 @@ fn the_prayer_list_round_trips_via_abi() {
         assert_eq!(v["confession"][0]["verses"], serde_json::json!(["Ps 51:1", "Ps 51:2", "Ps 51:3", "Ps 51:4"]));
         assert_eq!(v["confession"][2]["verses"], serde_json::json!(["Heb 8:12"]));
         assert_eq!(
-            (&kinds[2]["example"], &kinds[2]["exampleLabel"]),
+            (&kinds[3]["example"], &kinds[3]["exampleLabel"]),
             (&serde_json::json!("Ps 145:1"), &serde_json::json!("Ps 145:1\u{2013}3"))
         );
         assert_eq!(kinds[0]["exampleLabel"], "1Sam 1:11");

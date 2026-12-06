@@ -22,14 +22,19 @@ async function makeTags(page: Page): Promise<void> {
   });
 }
 
+/** A tag's menu on the Tags screen, then its Category entry. */
+async function categoryOf(page: Page, tag: string): Promise<void> {
+  await page.getByRole("button", { name: `Options for “${tag}”` }).click();
+  await page.locator('[data-surface="pick"]').getByRole("button", { name: "Category", exact: true }).click();
+}
+
 test("a category set on the management screen groups the picker and the library", async ({ page }) => {
   await boot(page);
   await makeTags(page);
 
   // The management screen's card, through the real dialogs.
   await page.evaluate(() => ((window as any).__plumbline.screen = "tags"));
-  await page.getByRole("button", { name: /Categorize a tag/ }).click();
-  await page.locator('[data-surface="pick"]').getByRole("button", { name: "kingdom", exact: true }).click();
+  await categoryOf(page, "kingdom");
   const dialog = page.locator('.dialog[role="dialog"]');
   await dialog.locator("input[data-modal-focus]").fill("Doctrine");
   await dialog.locator("button.primary").click();
@@ -73,7 +78,7 @@ test("a category set on the management screen groups the picker and the library"
 // typo quietly forks a second heading. Freetext survives behind "New
 // category…", and "No category" clears without an empty-string convention.
 //
-// MUTATION: in TagsScreen.categorize, skip the `existing.length > 0` branch.
+// MUTATION: in tagActions.categorizeTag, skip the `existing.length > 0` branch.
 // Red: the pick dialog below never appears (the flow goes straight to text).
 test("an existing category is picked, not retyped — and freetext stays behind New", async ({ page }) => {
   await boot(page);
@@ -90,8 +95,7 @@ test("an existing category is picked, not retyped — and freetext stays behind 
   });
 
   await page.evaluate(() => ((window as any).__plumbline.screen = "tags"));
-  await page.getByRole("button", { name: /Categorize a tag/ }).click();
-  await page.locator('[data-surface="pick"]').getByRole("button", { name: "mercy", exact: true }).click();
+  await categoryOf(page, "mercy");
 
   // The category question is a PICK now: the existing heading, a door to a new
   // one, and a way to clear.
@@ -112,8 +116,7 @@ test("an existing category is picked, not retyped — and freetext stays behind 
 
   // And "New category…" opens the text prompt — the ADD path the UAT asked for.
   await page.evaluate(() => ((window as any).__plumbline.screen = "tags"));
-  await page.getByRole("button", { name: /Categorize a tag/ }).click();
-  await page.locator('[data-surface="pick"]').getByRole("button", { name: "zeal", exact: true }).click();
+  await categoryOf(page, "zeal");
   await pick.getByRole("button", { name: "New category…" }).click();
   const dialog = page.locator('.dialog[role="dialog"]');
   await dialog.locator("input[data-modal-focus]").fill("Virtue");

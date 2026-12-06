@@ -1,41 +1,82 @@
 <script lang="ts">
-  // TAGS — a page of its own under Study, the Android twin being the second
-  // MapOverlay in ui/StudyScreen.kt's ExploreScreen.
+  // TAGS — a page of its own under Study.
   //
   // BROWSING IS THE PAGE (maintainer, 2026-08-24): the tags themselves render
-  // right here, grouped under their category headings, and tapping one opens
-  // its detail card. The organization actions — rename, categorize, merge —
-  // are a row of buttons AFTER the list: they are the library's housekeeping,
-  // not its front door. (It opened as a card menu whose first card was
-  // "Browse tags"; browsing being the basic act, the extra tap was the menu.)
+  // right here, and tapping one opens its detail card.
   //
-  // Rename and Merge are the two operations a tag collection actually
-  // accumulates a need for: names drift ("grace", "Grace", "God's grace") and
-  // end up wanting to be one tag.
+  // What can be done to a tag starts FROM the tag (maintainer, 2026-12-06):
+  // each row has a menu — rename, category, merge, delete. It was three buttons
+  // after the list, each of which first asked which tag in a second list. The
+  // list can be searched, and sorted by name (under the category headings),
+  // by the most verses, or by the most recently used (both flat: a heading
+  // every few rows is in the way of a ranking).
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { plural, t } from "../lib/i18n.svelte";
-  import { renameTag } from "../study/tagActions";
+  import { categorizeTag, deleteTag, mergeTag, recentTags, renameTag } from "../study/tagActions";
 
   const s = getSession();
 
   const tagObjs = $derived((s.q("tags")?.tags ?? []) as any[]);
   const tags = $derived(tagObjs.map((x) => String(x.name)));
 
-  /** The list, grouped exactly the way the core groups the library panel
-   *  (`panel::tags_list`): headings the moment ANY tag has a category, dead
-   *  flat until then; categories alphabetical; the uncategorized bring up the
-   *  rear under "No category". `index` is the tag's position in the wire's
-   *  own order — the ordinal `{kind:"tag"}` aims at — so grouping can never
-   *  re-aim a tap. */
-  const grouped = $derived.by(() => {
-    const rows = tagObjs.map((x, index) => ({
-      name: String(x.name),
-      members: ((x.members ?? []) as any[]).length,
-      category: String(x.category ?? "").trim(),
-      index,
+  type Row = { name: string; members: number; category: string; index: number };
+  type Sort = "name" | "size" | "recent";
+  const SORTS: { id: Sort; key: string }[] = [
+    { id: "name", key: "tags.sortName" },
+    { id: "size", key: "tags.sortSize" },
+    { id: "recent", key: "tags.sortRecent" },
+  ];
+  // The sort last chosen, kept on this device: a per-viewer convenience, so a
+  // failure to store it is harmless.
+  const SORT_KEY = "plumbline:tagSort";
+  function readSort(): Sort {
+    try {
+      const v = localStorage.getItem(SORT_KEY);
+      return v === "size" || v === "recent" ? v : "name";
+    } catch {
+      return "name";
+    }
+  }
+  let sort = $state<Sort>(readSort());
+  function pickSort(id: Sort): void {
+    sort = id;
+    try {
+      localStorage.setItem(SORT_KEY, id);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }
+  let find = $state("");
+  /** A find box and a sort earn their place once the list is longer than a glance. */
+  const TOOLS_FROM = 9;
+
+  /** `index` is the tag's position in the wire's own order — the ordinal
+   *  `{kind:"tag"}` aims at — so no sort, search or grouping can re-aim a tap. */
+  const rows = $derived.by((): Row[] => {
+    const typed = find.trim().toLocaleLowerCase();
+    const all = tagObjs.map((x, index) => ({ tag: x, index }));
+    const kept = typed ? all.filter((r) => String(r.tag.name).toLocaleLowerCase().includes(typed)) : all;
+    const order =
+      sort === "recent"
+        ? recentTags(kept.map((r) => ({ ...r.tag, index: r.index }))).map((x: any) => ({ tag: x, index: x.index as number }))
+        : sort === "size"
+          ? [...kept].sort((a, b) => (b.tag.members?.length ?? 0) - (a.tag.members?.length ?? 0))
+          : kept;
+    return order.map((r) => ({
+      name: String(r.tag.name),
+      members: ((r.tag.members ?? []) as any[]).length,
+      category: String(r.tag.category ?? "").trim(),
+      index: r.index,
     }));
-    if (!rows.some((r) => r.category)) return [{ heading: null as string | null, rows }];
+  });
+
+  /** By name, the list is grouped exactly the way the core groups the library
+   *  panel (`panel::tags_list`): headings the moment ANY tag has a category,
+   *  dead flat until then; categories alphabetical; the uncategorized bring up
+   *  the rear under "No category". Any other sort is one flat list. */
+  const grouped = $derived.by(() => {
+    if (sort !== "name" || !tagObjs.some((x) => String(x.category ?? "").trim())) return [{ heading: null as string | null, rows }];
     const cats = [...new Set(rows.map((r) => r.category).filter(Boolean))].sort((a, b) =>
       a.toLowerCase().localeCompare(b.toLowerCase()),
     );
@@ -49,72 +90,18 @@
     s.screen = "explore";
   };
 
-  /** Pick which tag, then the shared rename flow (`study/tagActions`) — the
-   *  same prompt the tag card and the picker raise, with the tag already known. */
-  async function rename(): Promise<void> {
-    const from = await s.askPick(t("tags.renameWhich"), tags);
-    if (!from) return;
-    await renameTag(s, from);
+  /** A tag's menu: what can be done to it, as a list to tap. Merge needs a
+   *  second tag to merge INTO, so it is not offered to the only one. */
+  async function more(name: string): Promise<void> {
+    const acts: { label: string; go: () => unknown }[] = [
+      { label: t("tags.actRename"), go: () => renameTag(s, name) },
+      { label: t("tags.actCategory"), go: () => categorizeTag(s, name, tagObjs) },
+      ...(tags.length > 1 ? [{ label: t("tags.actMerge"), go: () => mergeTag(s, name, tags) }] : []),
+      { label: t("tag.deleteVerb"), go: () => deleteTag(s, name) },
+    ];
+    const picked = await s.askPick(name, acts.map((a) => a.label));
+    await acts.find((a) => a.label === picked)?.go();
   }
-
-  /** Merge DELETES the source tag, so it asks first and names both sides in the
-   *  question — "merge X into Y" is not a symmetrical sentence and the reader
-   *  has to be able to tell which one survives. */
-  async function merge(): Promise<void> {
-    const from = await s.askPick(t("tags.mergeWhich"), tags);
-    if (!from) return;
-    const into = await s.askPick(t("tags.mergeInto", { name: from }), tags.filter((x) => x !== from));
-    if (!into) return;
-    const ok = await s.askConfirm(t("tags.mergeAsk", { from, into }), t("tags.mergeBody", { from, into }), t("tags.mergeVerb"));
-    if (!ok) return;
-    const err = await s.author("tagMerge", from, into);
-    s.showToast(err ?? t("tags.merged", { from, into }));
-  }
-
-  /** Category = a grouping heading for the tag LISTS (picker + library panel).
-   *  Assigned here and only here — never while reading (maintainer UAT,
-   *  2026-08-18: "no need when you're going through the bible").
-   *
-   *  The picker idiom, not a bare prompt: the categories that exist are a list
-   *  you tap, freetext only for a genuinely NEW one — retyping "Doctrine" for
-   *  every tag filed under it is how a typo quietly forks a second heading.
-   *  With no categories yet there is nothing to pick, so it goes straight to
-   *  the prompt, which is where the reader ADDS their first one. */
-  async function categorize(): Promise<void> {
-    const name = await s.askPick(t("tags.categorizeWhich"), tags);
-    if (!name) return;
-    const current = String(tagObjs.find((x) => x.name === name)?.category ?? "");
-    const existing = [...new Set(tagObjs.map((x) => String(x.category ?? "").trim()).filter(Boolean))].sort((a, b) =>
-      a.toLowerCase().localeCompare(b.toLowerCase()),
-    );
-    let cat: string | null;
-    if (existing.length > 0) {
-      const newLabel = t("tags.categoryNew");
-      const noneLabel = t("tags.uncategorized");
-      const picked = await s.askPick(t("tags.categoryFor", { name }), [...existing, newLabel, noneLabel]);
-      if (picked === null) return;
-      if (picked === noneLabel) cat = "";
-      else if (picked === newLabel) cat = await s.askText(t("tags.categoryFor", { name }), current);
-      else cat = picked;
-    } else {
-      cat = await s.askText(t("tags.categoryFor", { name }), current);
-    }
-    if (cat === null || cat.trim() === current) return;
-    const err = await s.author("tagSetCategory", name, cat.trim());
-    s.showToast(
-      err ??
-        (cat.trim()
-          ? t("tags.categorized", { name, category: cat.trim() })
-          : t("tags.categoryCleared", { name })),
-    );
-  }
-
-  const actions = $derived([
-    { id: "rename", go: rename, need: 1 },
-    { id: "categorize", go: categorize, need: 1 },
-    // Two tags, or there is nothing to merge INTO.
-    { id: "merge", go: merge, need: 2 },
-  ]);
 </script>
 
 <section class="screen" aria-label={t("explore.tags")}>
@@ -124,35 +111,43 @@
     {#if tagObjs.length === 0}
       <p class="empty">{t("tags.empty")}</p>
     {:else}
+      {#if tagObjs.length >= TOOLS_FROM}
+        <input
+          class="find"
+          type="search"
+          data-surface="tags-find"
+          placeholder={t("tags.find")}
+          aria-label={t("tags.find")}
+          bind:value={find}
+        />
+        <div class="sorts" role="group" aria-label={t("tags.sort")} data-surface="tags-sort">
+          {#each SORTS as o (o.id)}
+            <button class="chip" class:on={sort === o.id} aria-pressed={sort === o.id} data-sort={o.id} onclick={() => pickSort(o.id)}>
+              {t(o.key)}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if rows.length === 0}
+        <p class="empty">{t("tags.noMatch")}</p>
+      {/if}
       <div class="list">
         {#each grouped as g (g.heading ?? "")}
           {#if g.heading !== null}
             <p class="ghead">{g.heading}</p>
           {/if}
           {#each g.rows as r (r.index)}
-            <button class="tag-row" onclick={() => (s.panel = { kind: "tag", index: r.index })}>
-              <span class="tname">{r.name}</span>
-              <span class="tcount">{plural("panel.members.one", "panel.members.other", r.members)}</span>
-            </button>
+            <div class="trow" data-tag={r.name}>
+              <button class="tag-row" onclick={() => (s.panel = { kind: "tag", index: r.index })}>
+                <span class="tname">{r.name}</span>
+                <span class="tcount">{plural("panel.members.one", "panel.members.other", r.members)}</span>
+              </button>
+              <button class="more" aria-label={t("tags.more", { name: r.name })} title={t("tags.more", { name: r.name })} onclick={() => void more(r.name)}>⋯</button>
+            </div>
           {/each}
         {/each}
       </div>
     {/if}
-    <!-- An action with nothing to act on is DISABLED rather than hidden: a menu
-         whose items appear as you acquire data is a menu you cannot learn. The
-         reason it is off rides the tooltip. -->
-    <div class="org">
-      {#each actions as a (a.id)}
-        <button
-          class="org-btn"
-          disabled={tags.length < a.need}
-          title={tags.length < a.need ? t(`tags.${a.id}.needs`) : t(`tags.${a.id}.desc`)}
-          onclick={a.go}
-        >
-          {t(`tags.${a.id}`)}
-        </button>
-      {/each}
-    </div>
   </div>
 </section>
 
@@ -197,15 +192,53 @@
     text-transform: uppercase;
     color: var(--sectionGold, #a0894a);
   }
+  .trow {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--rule, #d8cba8);
+  }
   .tag-row {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: baseline;
     gap: 10px;
     text-align: start;
     padding: 10px 6px;
     border: none;
-    border-bottom: 1px solid var(--rule, #d8cba8);
     background: none;
+  }
+  .more {
+    padding: 6px 12px;
+    color: var(--faded, #8a8276);
+    font-size: calc(18px * var(--uiScale, 1));
+    border-radius: 6px;
+  }
+  .more:hover {
+    color: var(--gold, #9e7d38);
+  }
+  .find {
+    padding: 7px 10px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 7px;
+    background: var(--paper, #fcf9f4);
+    color: var(--ink, #211f1a);
+    font-size: calc(14px * var(--uiScale, 1));
+  }
+  .sorts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    padding: 4px 11px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 999px;
+    font-size: calc(13px * var(--uiScale, 1));
+  }
+  .chip.on {
+    border-color: var(--gold, #9e7d38);
+    color: var(--gold, #9e7d38);
   }
   .tag-row:hover .tname {
     text-decoration: underline;
@@ -218,25 +251,5 @@
   .tcount {
     font-size: calc(12.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
-  }
-  .org {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 2px;
-  }
-  .org-btn {
-    padding: 8px 14px;
-    border: 1px solid var(--rule, #d8cba8);
-    border-radius: 8px;
-    background: var(--popupPaper, #f2eee6);
-    color: var(--ink, #211f1a);
-    font-size: calc(14px * var(--uiScale, 1));
-  }
-  .org-btn:hover:not(:disabled) {
-    border-color: var(--gold, #9e7d38);
-  }
-  .org-btn:disabled {
-    opacity: 0.55;
   }
 </style>

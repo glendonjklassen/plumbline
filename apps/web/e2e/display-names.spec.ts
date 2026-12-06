@@ -45,8 +45,8 @@ test("the tag sheet names the book in full, and the tag file still holds the ref
   await expect(sheet.locator("h2"), "the tag sheet is reading out an OSIS id").toHaveText(`Tag ${SHOWN}`);
 
   const name = "Charity";
-  await sheet.getByPlaceholder("New tag…").fill(name);
-  await sheet.getByRole("button", { name: "＋", exact: true }).click();
+  await sheet.getByPlaceholder("Find or add a tag").fill(name);
+  await sheet.getByRole("button", { name: "Add tag", exact: true }).click();
 
   // The toast is the other half of the sentence the sheet started.
   await expect(page.locator(".toast"), "the toast is reading out an OSIS id").toContainText(`Tagged ${SHOWN}`);

@@ -80,6 +80,22 @@
    *  service detection off there is never a named seating, so never a mark. */
   const seating = $derived(s.slot && SEATING_ICONS[s.slot] ? s.slot : null);
 
+  // Two taps inside DOUBLE_TAP_MS are a double tap. Timed here and not left to
+  // `dblclick`, which a touch screen does not reliably send.
+  const DOUBLE_TAP_MS = 450;
+  let seatingTapAt = -Infinity;
+  function tapSeating(slot: string): void {
+    const now = performance.now();
+    const double = now - seatingTapAt < DOUBLE_TAP_MS;
+    seatingTapAt = double ? -Infinity : now;
+    if (double) {
+      s.dismissService();
+      s.showToast(t("shell.serviceRemoved"));
+    } else {
+      s.showToast(t("shell.serviceWhy", { service: t(SEATING_LABEL_KEY[slot]) }));
+    }
+  }
+
   const subtitle = $derived.by(() => {
     const p = s.panes[s.activePane];
     return p ? `${s.bookName(p.book)} ${p.chapter}` : "";
@@ -373,15 +389,17 @@
       {/each}
     </nav>
     <span class="spacer"></span>
-    <!-- A tap says why the mark is there and where to turn it off, and does
-         nothing else (maintainer, 2026-11-29). -->
+    <!-- A tap says why the mark is there and how to remove it; a second tap
+         within the double-tap time removes it for this service (maintainer,
+         2026-12-06 — it was a tap that did nothing else, and the mark stayed
+         for the whole three-hour window). -->
     {#if seating}
       <button
         class="seating"
         data-seating={seating}
         aria-label={t(SEATING_LABEL_KEY[seating])}
         title={t(SEATING_LABEL_KEY[seating])}
-        onclick={() => s.showToast(t("shell.serviceWhy", { service: t(SEATING_LABEL_KEY[seating!]) }))}
+        onclick={() => tapSeating(seating!)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SEATING_ICONS[seating]} /></svg>
       </button>

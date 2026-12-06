@@ -134,11 +134,10 @@ test("a passage is one row, drilled a verse at a time in order", async ({ page }
 
   // Enough for today: the rest of the passage waits.
   await page.getByRole("button", { name: "Stop here" }).click();
-  await expect(page.getByText("Done — every card reviewed.")).toBeVisible();
 
-  // Still one row, two verses in; worked today, so nothing is due — and only
-  // the verses reached have cards.
-  await page.locator(".navbtn").click();
+  // The queue is worked, and that ends on the hub — there is no screen in
+  // between to say so. Still one row, two verses in; worked today, so nothing
+  // is due — and only the verses reached have cards.
   await expect(rows).toHaveCount(1);
   await expect(rows.first().locator(".progress")).toHaveText("2 of 6 verses", { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Review due (0)" })).toBeDisabled();
@@ -198,10 +197,7 @@ test("the next day a passage starts from the beginning with what is due, then th
   await grade(page, "Good");
   await expect(verse(page)).toHaveAttribute("data-ref", "Ps 23:6");
   await grade(page, "Good");
-  // The last verse passed ends the passage, and with it the queue.
-  await expect(page.getByText("Done — every card reviewed.")).toBeVisible();
-
-  await page.locator(".navbtn").click();
+  // The last verse passed ends the passage, and with it the queue: the hub.
   await expect(page.locator(".card .progress")).toHaveText("6 of 6 verses", { timeout: 30_000 });
   expect((await home(page)).cards).toHaveLength(6);
 
@@ -249,5 +245,6 @@ test("a single verse beside a passage is its own row, and each is one place in t
   await expect(page.locator('[data-surface="memorize-leadin"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop here" })).toHaveCount(0);
   await grade(page, "Good");
-  await expect(page.getByText("Done — every card reviewed.")).toBeVisible();
+  await expect(page.locator(".card")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Review due (0)" })).toBeDisabled();
 });

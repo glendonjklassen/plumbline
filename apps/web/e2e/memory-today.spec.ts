@@ -52,7 +52,8 @@ test("today's memorization rides the plans surface under a daily cap", async ({ 
   for (let i = 0; i < 2; i++) {
     await page.locator('[data-grade="good"]').click();
   }
-  await expect(page.getByText("Done — every card reviewed.")).toBeVisible();
+  // The day's queue worked, the review ends on the hub.
+  await expect(page.locator('[data-surface="memorize-hub"] .card')).toHaveCount(3);
 
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
   await expect(card).toContainText("Done for today.");
@@ -120,4 +121,100 @@ test("the review log shows which verses were reviewed when, and the hub reads in
   await page.evaluate(() => (((window as any).__plumbline as any).memorize = { view: "hub" }));
   await page.evaluate(() => (((window as any).__plumbline as any).memorize = { view: "review", only: "Gen 1:1" }));
   await expect(page.locator("textarea")).toBeVisible();
+});
+
+// The hub is cards, the least known first, each with the words its verse
+// opens with; a review that runs out of rows ends on it; and the review log
+// can be narrowed.
+//
+// Can it fail? Genesis 1:1 is passed twice and Revelation 22:21 never: reading
+// order puts Genesis first, so a hub in reading order fails the order. The
+// opening is cut at eight words, so a hub that prints the whole verse, or
+// none, fails the text. After the one grade the old review view stayed up
+// saying every card was reviewed, with no card on screen: the hub's cards are
+// what is waited for. On the log, "Not reviewed" keeps the one row without a
+// dot and "Reviewed, not recalled" keeps none, so chips that filter nothing
+// fail both counts.
+test("the hub is cards with the least known first, a finished review returns to it, and the log filters", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const ago = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const run = async (...args: unknown[]) => {
+      const err = await s.author(...args);
+      if (err) throw new Error(err);
+    };
+    await run("memoryAdd", "Gen 1:1", ago(6));
+    await run("memoryGrade", "Gen 1:1", "good", ago(5));
+    await run("memoryGrade", "Gen 1:1", "good", ago(3));
+    await run("memoryAdd", "Rev 22:21", ago(0));
+    s.screen = "memorize";
+    s.memorize = { view: "hub" };
+  });
+  const cards = page.locator('[data-surface="memorize-hub"] .card');
+  await expect(cards.locator(".ref")).toHaveText(["Rev 22:21", "Gen 1:1"], { timeout: 15_000 });
+  await expect(cards.nth(1).locator(".opening")).toHaveText("In the beginning God created the heaven and…");
+  await expect(cards.nth(0).locator(".meter i.on")).toHaveCount(0);
+  await expect(cards.nth(1).locator(".meter i.on")).not.toHaveCount(0);
+  // Two cards need no box to find one in.
+  await expect(page.locator('[data-surface="memorize-find"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Review log" }).click();
+  const rows = page.locator('[data-surface="memorize-log"] tbody tr');
+  await expect(rows).toHaveCount(2);
+  const shows = page.locator('[data-surface="memorize-log-show"]');
+  await shows.getByRole("button", { name: "Not reviewed", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute("data-ref", "Rev 22:21");
+  await shows.getByRole("button", { name: "Reviewed, not recalled" }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByText("No verses match.")).toBeVisible();
+  await shows.getByRole("button", { name: "All", exact: true }).click();
+  await expect(rows).toHaveCount(2);
+
+  // One row drilled and graded: the review is out of rows, and that is the hub.
+  await page.evaluate(() => (((window as any).__plumbline as any).memorize = { view: "review", only: "Rev 22:21" }));
+  await page.locator('[data-grade="good"]').click();
+  await expect(cards).toHaveCount(2);
+  expect(await page.evaluate(() => (window as any).__plumbline.memorize.view)).toBe("hub");
+});
+
+// Both lists are shown a page at a time, with a box to find a verse.
+//
+// Can it fail? 26 verses: a hub that draws them all has 26 cards and no pager,
+// and a log that does has 26 rows. The second page holds what the first left,
+// so a pager that does not slice shows the same rows twice. The find box is
+// given "119:26", which one row holds.
+test("the hub and the review log are paged and can be searched", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const now = new Date().toISOString();
+    for (let v = 1; v <= 26; v++) {
+      const err = await s.author("memoryAdd", `Ps 119:${v}`, now);
+      if (err) throw new Error(err);
+    }
+    s.screen = "memorize";
+    s.memorize = { view: "hub" };
+  });
+  const cards = page.locator('[data-surface="memorize-hub"] .card');
+  await expect(cards).toHaveCount(24, { timeout: 15_000 });
+  const pager = page.locator('[data-surface="memorize-pager"]');
+  await expect(pager).toContainText("Page 1 of 2");
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(cards.locator(".ref")).toHaveText(["Ps 119:25", "Ps 119:26"]);
+  await page.locator('[data-surface="memorize-find"]').fill("119:26");
+  await expect(cards.locator(".ref")).toHaveText(["Ps 119:26"]);
+  await expect(pager).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Review log" }).click();
+  const rows = page.locator('[data-surface="memorize-log"] tbody tr');
+  await expect(rows).toHaveCount(20);
+  const logPager = page.locator('[data-surface="memorize-log-pager"]');
+  await expect(logPager).toContainText("Page 1 of 2");
+  await logPager.getByRole("button", { name: "Next" }).click();
+  await expect(rows).toHaveCount(6);
+  await page.locator('[data-surface="memorize-log-find"]').fill("119:26");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute("data-ref", "Ps 119:26");
 });

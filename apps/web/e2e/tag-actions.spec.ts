@@ -3,9 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 // TAG HOUSEKEEPING WHERE THE READER IS (feedback, 2026-10-11): a reader looked
 // for "rename a tag" in the study panel and for "take this verse out of a tag"
 // in the tag sheet, and found neither — both lived only on the Tags screen and
-// in the verse's own tag list. The flows now exist on the surfaces a reader is
-// actually looking at when the need arises, through ONE implementation each
-// (`study/tagActions`), so what a rename asks and says cannot differ by door.
+// in the verse's own tag list. Rename is on the tag's own card and its menu on
+// the Tags screen, and untagging is in the sheet, through ONE implementation
+// each (`study/tagActions`), so what a rename asks and says cannot differ by
+// door. The sheet itself is for tagging: a box, recent tags, the list.
 
 async function boot(page: Page): Promise<void> {
   await page.goto("/");
@@ -26,31 +27,87 @@ async function makeTag(page: Page, tag: string, ref: string): Promise<void> {
   );
 }
 
+const confirm = (page: Page) => page.locator('[data-surface="confirm"]');
+const membersOf = async (page: Page, tag: string): Promise<string[]> => {
+  const tags = ((await page.evaluate(() => (window as any).__plumbline.rpc.call("tags"))) as any).tags;
+  return (tags.find((t: any) => t.name === tag)?.members ?? []).map((m: any) => m.verse);
+};
 const prompt = (page: Page) => page.locator('.dialog[role="dialog"]');
 const sheet = (page: Page) => page.locator('[data-surface="tag picker"]');
 
-// MUTATION this would catch: drop the ✎ button from TagPicker's row, or make
-// `renameTag` author `tagAdd` instead of `tagRename` — the old name survives
-// and the poll below never sees the new one. Reasoned, not run (CLAUDE.md).
-test("a tag is renamed from the picker sheet, through the shared prompt", async ({ page }) => {
+// The picker is a box first: typing narrows the list, Enter tags the verse with
+// the tag of that name or makes it, and a row carries no rename or delete.
+//
+// Can it fail? "king" narrows three tags to one, so a box that does not filter
+// leaves three rows. "MERCY" entered must land in "mercy": a picker that adds
+// whatever was typed makes a second tag, and the name list grows. "king" entered
+// is a new tag though "kingdom" holds it: one that takes the first match tags
+// the verse "kingdom" and the name list does not grow. Reasoned, not run.
+test("the picker's box narrows the list, and Enter takes the tag of that name or makes it", async ({ page }) => {
   await boot(page);
   await makeTag(page, "kingdom", "Matt 6:33");
+  await makeTag(page, "mercy", "Titus 3:5");
+  await makeTag(page, "zeal", "Rom 12:11");
+  const mine = async () => (await tagNames(page)).filter((n) => ["kingdom", "mercy", "zeal", "king", "MERCY"].includes(n));
 
   await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
-  await sheet(page).locator(".row", { hasText: "kingdom" }).getByRole("button", { name: "Rename this tag" }).click();
+  const box = sheet(page).getByPlaceholder("Find or add a tag");
+  // Housekeeping is not here.
+  await expect(sheet(page).getByRole("button", { name: /Rename|Delete/ })).toHaveCount(0);
 
-  // The prompt opens pre-filled with the current name — a rename edits, it does
-  // not retype.
-  await expect(prompt(page)).toBeVisible();
-  await expect(prompt(page).locator("input[data-modal-focus]")).toHaveValue("kingdom");
-  await prompt(page).locator("input[data-modal-focus]").fill("kingdom of God");
-  await prompt(page).locator("button.primary").click();
+  await box.fill("king");
+  await expect(sheet(page).locator(".row button.tag")).toHaveText([/kingdom/]);
+  await expect(sheet(page).locator('[data-surface="tag create"]')).toHaveText(/Add “king”/);
 
-  await expect.poll(() => tagNames(page), { timeout: 15_000 }).toContain("kingdom of God");
-  expect(await tagNames(page)).not.toContain("kingdom");
-  // The sheet is still up and now lists the new name: the picker is where the
-  // reader was, and a rename is not a reason to leave it.
-  await expect(sheet(page).locator("button.tag", { hasText: "kingdom of God" })).toBeVisible();
+  await box.fill("MERCY");
+  await expect(sheet(page).locator('[data-surface="tag create"]')).toHaveCount(0);
+  await box.press("Enter");
+  await expect(sheet(page)).toBeHidden();
+  await expect.poll(() => membersOf(page, "mercy"), { timeout: 15_000 }).toContain("John 3:16");
+  expect(await mine()).toEqual(["kingdom", "mercy", "zeal"]);
+
+  await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
+  await box.fill("king");
+  await box.press("Enter");
+  await expect.poll(mine, { timeout: 15_000 }).toEqual(["king", "kingdom", "mercy", "zeal"]);
+  expect(await membersOf(page, "kingdom")).not.toContain("John 3:16");
+
+  // Entering a tag the verse is already in leaves it in: Enter never removes,
+  // and adding twice is adding once.
+  await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
+  await box.fill("mercy");
+  await box.press("Enter");
+  await expect(sheet(page)).toBeHidden();
+  expect((await membersOf(page, "mercy")).filter((v) => v === "John 3:16")).toHaveLength(1);
+});
+
+// The most recently used tags lead the sheet as chips, five at most, once the
+// list is long enough for a shortcut to save anything.
+//
+// Can it fail? Twelve tags stamped a day apart: the five newest are t12…t08, in
+// that order. Chips drawn alphabetically start at t01, chips without a limit
+// number twelve, and typing must put them away.
+test("the picker leads with the five most recently used tags", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    for (let i = 1; i <= 12; i++) {
+      const n = String(i).padStart(2, "0");
+      const err = await s.author("tagAdd", `t${n}`, "verse", "Matt 6:33", null, `2030-01-${n}T00:00:00Z`);
+      if (err) throw new Error(err);
+    }
+    await s.fetchQ("tags");
+    s.tagPickFor = "John 3:16";
+  });
+  const chips = sheet(page).locator('[data-surface="tag recent"] .chip');
+  await expect(chips).toHaveText(["t12", "t11", "t10", "t09", "t08"], { timeout: 15_000 });
+  await chips.first().click();
+  await expect(sheet(page)).toBeHidden();
+  await expect.poll(() => membersOf(page, "t12"), { timeout: 15_000 }).toContain("John 3:16");
+
+  await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
+  await sheet(page).getByPlaceholder("Find or add a tag").fill("t0");
+  await expect(chips).toHaveCount(0);
 });
 
 // MUTATION this would catch: remove the `renametag:` run from `tag_detail`
@@ -88,11 +145,6 @@ test("a tag is renamed from its own card in the study panel, and the card follow
   await expect(panel).not.toContainText("zeal");
 });
 
-const confirm = (page: Page) => page.locator('[data-surface="confirm"]');
-const membersOf = async (page: Page, tag: string): Promise<string[]> => {
-  const tags = ((await page.evaluate(() => (window as any).__plumbline.rpc.call("tags"))) as any).tags;
-  return (tags.find((t: any) => t.name === tag)?.members ?? []).map((m: any) => m.verse);
-};
 
 // MUTATION this would catch: drop the `carried` toggle in TagPicker so a tap on
 // a carried tag ADDS again — the sheet closes on the add and the confirmation

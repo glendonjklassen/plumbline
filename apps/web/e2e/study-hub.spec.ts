@@ -369,11 +369,14 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
   const memory = pace.locator('[data-surface="pace-memory"]');
   const prayer = pace.locator('[data-surface="pace-prayer"]');
   await pace.locator(".chip", { hasText: "7 days" }).click();
-  await expect(memory.locator(".pace-fact")).toHaveText(["Up to date on 6 of 7 days", "0 verses added a day"], { timeout: 15_000 });
-  await expect(memory.locator("[data-trend]")).toHaveCount(2);
+  // Verses added is the window's count: no figure per day and no arrow, which
+  // read as a daily duty. Fails against "0 verses added a day" and against an
+  // arrow on that line (two marks in the column, not one).
+  await expect(memory.locator(".pace-fact")).toHaveText(["Up to date on 6 of 7 days", "0 verses added"], { timeout: 15_000 });
+  await expect(memory.locator("[data-trend]")).toHaveCount(1);
+  await expect(memory.locator('[data-fact="added"] [data-trend]')).toHaveCount(0);
   await expect(memory.locator('[data-fact="kept"] [data-trend]')).toHaveAttribute("data-trend", "up");
   await expect(memory.locator('[data-fact="kept"] [data-trend]')).toHaveAttribute("aria-label", "More than the previous 7 days");
-  await expect(memory.locator('[data-trend="level"]')).toHaveAttribute("aria-label", "Same as the previous 7 days");
   // The dots: six days that owed nothing, then today, which owes a review.
   const memDots = pace.locator('[data-week="memory"] i');
   await expect(pace.locator('[data-week="memory"] i[data-day="2"]')).toHaveCount(6);

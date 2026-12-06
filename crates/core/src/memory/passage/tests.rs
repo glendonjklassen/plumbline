@@ -913,3 +913,22 @@ fn the_review_log_marks_each_row_on_the_days_it_was_reviewed() {
     );
     assert_eq!((log[2].ref_key.as_str(), log[2].last.as_deref()), ("Gen 1:1", None));
 }
+
+/// The hub lists the least known first. Fails against reading order: the
+/// passage at verse 1 has been passed and the one at verse 10 never worked, and
+/// reading order puts verse 1 first.
+#[test]
+fn the_hub_lists_the_least_known_first() {
+    let home = Home::new();
+    home.passage(1, 2, &day(1));
+    home.passage(10, 11, &day(1));
+    home.passage(20, 21, &day(1));
+    home.grade(1, Grade::Good, &day(1));
+    home.grade(1, Grade::Good, &day(2));
+    home.grade(20, Grade::Good, &day(1));
+    let rows = card_list(&home.cards(), &day(3));
+    let heads: Vec<&str> = rows.iter().map(|r| r.ref_key.as_str()).collect();
+    assert_eq!(heads, ["Ps 119:10", "Ps 119:20", "Ps 119:1"]);
+    assert_eq!(rows[0].interval, 0, "nothing learned yet");
+    assert!(rows[1].interval < rows[2].interval, "passed once comes back sooner than passed twice");
+}

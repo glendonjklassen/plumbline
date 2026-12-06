@@ -1,13 +1,16 @@
 <script lang="ts">
-  // Tag picker sheet (Android TagPickerSheet parity): existing tags first, with
-  // freetext "New tag…" secondary. Every tag is a topic, so plain alphabetical
-  // is the whole ordering.
+  // Tag picker sheet. The box comes first: typing narrows the list, and Enter
+  // tags the verse with the tag of that name, or makes it. Under the box, with
+  // nothing typed, are the tags used most recently, a few at most; then every
+  // tag, alphabetical. Renaming and deleting a tag are on the Tags screen and
+  // the tag's own card, not here (maintainer, 2026-12-06): two more buttons on
+  // every row, one of them destructive, beside the thing being aimed at.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { nowStamp } from "../engine/StudyEngine";
   import { refDisplay } from "../reader/refname";
   import { t } from "../lib/i18n.svelte";
-  import { removeVerseFromTag, renameTag } from "./tagActions";
+  import { recentTags, removeVerseFromTag } from "./tagActions";
 
   const s = getSession();
 
@@ -23,15 +26,29 @@
     return [...all].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   });
 
+  let newName = $state("");
+  const typed = $derived(newName.trim().toLocaleLowerCase());
+  /** The tags the box has not ruled out. */
+  const matching = $derived(typed ? tags.filter((x) => String(x.name).toLocaleLowerCase().includes(typed)) : tags);
+  /** The tag whose name is exactly what is typed, whatever its case: what Enter
+   *  picks. Not the first of `matching` — "grace" typed with "God's grace" on
+   *  the list is a new tag, not that one. */
+  const exact = $derived(typed ? (tags.find((x) => String(x.name).toLocaleLowerCase() === typed) ?? null) : null);
+  /** The most recently used, offered only while nothing is typed and only when
+   *  the list is long enough for a shortcut to save anything. */
+  const RECENT = 5;
+  const RECENT_FROM = 9;
+  const recent = $derived(!typed && tags.length >= RECENT_FROM ? recentTags(tags).slice(0, RECENT) : []);
+
   /** Grouped under category headings the moment any tag has one — a long flat
    *  list is exactly what categories exist to fix — and dead flat until then,
    *  so a reader who never files anything sees no change. Categories sort
    *  alphabetically; the uncategorized bring up the rear. A null label means
    *  "no headings at all". */
   const groups = $derived.by((): { label: string | null; tags: any[] }[] => {
-    if (!tags.some((x) => x.category)) return [{ label: null, tags }];
+    if (!tags.some((x) => x.category)) return [{ label: null, tags: matching }];
     const by = new Map<string, any[]>();
-    for (const tg of tags) {
+    for (const tg of matching) {
       const k = String(tg.category ?? "");
       if (!by.has(k)) by.set(k, []);
       by.get(k)!.push(tg);
@@ -54,8 +71,6 @@
     }
     return out;
   });
-
-  let newName = $state("");
 
   function close(): void {
     s.tagPickFor = null;
@@ -80,18 +95,18 @@
     const ref = s.tagPickFor!;
     await removeVerseFromTag(s, name, ref);
   }
-
-  async function remove(name: string): Promise<void> {
-    // The shared confirmation (s.askConfirm), like ThreadPicker: every
-    // destructive action in the app asks the same way.
-    const ok = await s.askConfirm(
-      t("tag.deleteAsk", { tag: name }),
-      t("tag.deleteBody"),
-      t("tag.deleteVerb"),
-    );
-    if (!ok) return;
-    const err = await s.author("tagDelete", name);
-    s.showToast(err ?? t("tag.deleted", { tag: name }));
+  /** A tap on a tag: out of it if the verse is in it, else into it. */
+  const toggle = (name: string): void => (carried.has(name) ? void untag(name) : pick(name));
+  /** Enter, or the add button: the tag of that name, else a new one. A verse
+   *  already in that tag is left in it — Enter never removes. */
+  function submit(): void {
+    const name = newName.trim();
+    if (!name) return;
+    if (exact && carried.has(exact.name)) {
+      close();
+      return;
+    }
+    pick(exact ? exact.name : name);
   }
 </script>
 
@@ -107,6 +122,25 @@
     use:modal={{ close }}
   >
     <h2>{t("tag.heading", { passage: shown })}</h2>
+    <form
+      class="new"
+      onsubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <input placeholder={t("tag.find")} aria-label={t("tag.find")} bind:value={newName} />
+      <button type="submit" disabled={!newName.trim()} aria-label={t("tag.addVerb")} title={t("tag.addVerb")}>{t("tag.add")}</button>
+    </form>
+    {#if recent.length > 0}
+      <div class="recent" data-surface="tag recent" role="group" aria-label={t("tag.recent")}>
+        {#each recent as tg (tg.name)}
+          <button class="chip" class:on={carried.has(tg.name)} aria-pressed={carried.has(tg.name)} onclick={() => toggle(tg.name)}>
+            {tg.name}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="list">
       <!-- `tg`, not `t` — see ThreadPicker: an each-block `t` shadows the
            catalogue lookup and `t` is `any`, so it fails only at runtime. -->
@@ -116,35 +150,24 @@
         {/if}
         {#each g.tags as tg (tg.name)}
           <div class="row">
-            <button
-              class="tag"
-              class:on={carried.has(tg.name)}
-              aria-pressed={carried.has(tg.name)}
-              onclick={() => (carried.has(tg.name) ? void untag(tg.name) : pick(tg.name))}
-            >
+            <button class="tag" class:on={carried.has(tg.name)} aria-pressed={carried.has(tg.name)} onclick={() => toggle(tg.name)}>
               <span class="check" aria-hidden="true">{carried.has(tg.name) ? "✓" : ""}</span>
               {tg.name}
               <span class="count">{tg.members?.length ?? 0}</span>
             </button>
-            <button class="edit" title={t("tag.rename")} aria-label={t("tag.rename")} onclick={() => void renameTag(s, tg.name)}>✎</button>
-            <button class="del" title={t("tag.delete")} onclick={() => void remove(tg.name)}>✕</button>
           </div>
         {/each}
       {/each}
       {#if tags.length === 0}
         <p class="empty">{t("tag.empty")}</p>
+      {:else if typed && !exact}
+        <!-- Nothing by that name: say what Enter will do. -->
+        <button class="tag create" data-surface="tag create" onclick={submit}>
+          <span class="check" aria-hidden="true">＋</span>
+          {t("tag.create", { tag: newName.trim() })}
+        </button>
       {/if}
     </div>
-    <form
-      class="new"
-      onsubmit={(e) => {
-        e.preventDefault();
-        if (newName.trim()) pick(newName.trim());
-      }}
-    >
-      <input placeholder={t("tag.new")} bind:value={newName} />
-      <button type="submit" disabled={!newName.trim()}>{t("tag.add")}</button>
-    </form>
   </div>
 {/if}
 
@@ -224,18 +247,26 @@
     width: 1.1em;
     text-align: center;
   }
-  .del,
-  .edit {
-    padding: 6px 10px;
-    color: var(--faded, #8a8276);
-    border-radius: 6px;
-    font-size: calc(13px * var(--uiScale, 1));
-  }
-  .edit:hover {
+  .create {
+    flex: none;
     color: var(--gold, #9e7d38);
   }
-  .del:hover {
-    color: var(--tierResearch, #b04a3a);
+  .recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .chip {
+    padding: 4px 11px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 999px;
+    font-size: calc(13px * var(--uiScale, 1));
+  }
+  .chip.on {
+    border-color: var(--gold, #9e7d38);
+    color: var(--gold, #9e7d38);
+    font-weight: 600;
   }
   .count {
     margin-inline-start: auto;
@@ -250,7 +281,7 @@
   .new {
     display: flex;
     gap: 8px;
-    margin-top: 10px;
+    margin-bottom: 10px;
   }
   .new input {
     flex: 1;

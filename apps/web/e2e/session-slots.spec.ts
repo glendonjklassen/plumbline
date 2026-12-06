@@ -347,11 +347,10 @@ test("opening the app in the service shows the numbers and the mark, a tap expla
   await expect.poll(() => numbersPainted(page), { timeout: 30_000 }).toBeGreaterThan(0);
   await expect(mark(page)).toHaveAttribute("data-seating", "sunday-morning");
 
-  // A tap says why the mark is there and where to turn it off. It opens nothing.
+  // A tap says why the mark is there and how to remove it. It opens nothing.
   await mark(page).click();
-  await expect(page.locator(".toast.brief")).toHaveText(
-    "Service detected: Sunday morning. To turn this off, open Settings, then Advanced.",
-  );
+  await expect(page.locator(".toast.brief")).toHaveText("Service detected: Sunday morning. Double tap the icon to remove it.");
+  await expect(mark(page)).toHaveCount(1);
   await expect(page.locator('[data-surface="history"]')).toHaveCount(0);
 
   // Detection is an Advanced setting, on by default. Off, this is an ordinary hour: no named
@@ -379,4 +378,51 @@ test("opening the app in the service shows the numbers and the mark, a tap expla
   await expect.poll(async () => (await paintedFrame(page)).words, { timeout: 90_000 }).toBeGreaterThan(20);
   expect(await slotNow(page)).toBe("other");
   await expect(mark(page)).toHaveCount(0);
+});
+
+// The service window runs three and a half hours and the mark had no way out but turning detection
+// off for good. A double tap removes the service for this window only.
+//
+// Can fail three ways: a mark that only explains itself is still there after the double tap; a
+// removal held in memory alone comes back on the reload, which asks the engine again at the same
+// 10:20; and a removal that is really the Advanced switch leaves next Sunday without a mark.
+test("a double tap on the mark removes the service for this window, and next Sunday has it again", async ({ page }) => {
+  await page.clock.setFixedTime(SATURDAY_NIGHT);
+  await boot(page);
+  await sundayNumbersOnly(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    s.flushConfig();
+    await s.rpc.flush();
+  });
+
+  await page.clock.setFixedTime(SUNDAY_IN_THE_PEW);
+  await page.reload();
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await expect(mark(page)).toHaveAttribute("data-seating", "sunday-morning", { timeout: 30_000 });
+
+  await mark(page).dblclick();
+  await expect(page.locator(".toast.brief")).toHaveText("Service removed");
+  await expect(mark(page)).toHaveCount(0);
+  expect(await slotNow(page)).toBe("other");
+  expect(await page.evaluate(() => (window as any).__plumbline.config.serviceDetectionOff)).not.toBe(true);
+
+  // The same service, asked about again by a fresh boot: still removed.
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    s.flushConfig();
+    await s.rpc.flush();
+  });
+  await page.reload();
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  // A negative has no event to wait on: give boot's ask time to land.
+  await page.waitForTimeout(1000);
+  expect(await slotNow(page)).toBe("other");
+  await expect(mark(page)).toHaveCount(0);
+
+  // A week on, the service is detected as usual.
+  await page.clock.setFixedTime(new Date("2026-09-27T10:20:00"));
+  await page.reload();
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await expect(mark(page)).toHaveAttribute("data-seating", "sunday-morning", { timeout: 30_000 });
 });
