@@ -43,6 +43,12 @@
 // Random bytes [`plumbline_backup_phrase`] needs from the shell's CSPRNG.
 #define PLUMBLINE_BACKUP_PHRASE_ENTROPY_LEN 8
 
+// How many words of a verse a hub row shows.
+#define MEMORY_OPENING_WORDS 8
+
+// And how many characters at most.
+#define MEMORY_OPENING_CHARS 60
+
 // One laid-out chapter: the positioned display list a shell paints and
 // hit-tests. Opaque to C; produced by [`plumbline_engine_layout_chapter`], released
 // with [`plumbline_layout_free`].
@@ -1035,7 +1041,8 @@ char *plumbline_engine_memory_due_json(const struct PlumblineEngine *engine, con
 
 // The coverage-map data at `now`: per-verse standing (mastery + recency) plus
 // the 8-section rollup and the review log, as
-// `{verses:[...],cards:[...],sections:[...],log:[{ref,label,days,last?}]}`.
+// `{verses:[...],cards:[...],sections:[...],log:[{ref,label,days,last?}]}`. The cards are
+// the hub's rows, the least known first, each with the `opening` words of its first verse.
 //
 // # Safety
 // `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
