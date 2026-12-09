@@ -1444,6 +1444,30 @@ char *plumbline_engine_plan_set_appearance(struct PlumblineEngine *engine,
                                            const char *icon,
                                            const char *color);
 
+// Name a plan, or clear its name with null or a blank string: a built-in then
+// shows its catalogue name again and a custom plan the description of its
+// scope. A long name is cut at `plan::NAME_MAX` characters. An absent id is an
+// error, as for pause. Null on success, else an owned error string.
+//
+// # Safety
+// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
+char *plumbline_engine_plan_set_name(struct PlumblineEngine *engine,
+                                     const char *id,
+                                     const char *name);
+
+// Start a schedule again from day 1 (`plan::restart`): its name, look, scope
+// and class stay, its days done are cleared, and reading counts from the
+// reader's day of `now`, since every chapter of a finished plan has been read
+// already. A run that was finished adds one to `timesFinished`. A concept
+// study is refused; an absent id is an error, as for pause. Null on success,
+// else an owned error string.
+//
+// # Safety
+// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
+char *plumbline_engine_plan_restart(struct PlumblineEngine *engine,
+                                    const char *id,
+                                    const char *now);
+
 // The prayer list at `today` (`YYYY-MM-DD`) as
 // `{praying:[…],answered:[…],kinds:[…],confession:[{label,verses}]}`, each prayer
 // `{id,title,kind,created,prayedDays,prayedToday,lastPrayed?,answered?,

@@ -858,6 +858,15 @@ export class StudyEngine {
       [id, icon, color],
     );
   }
+  /** Name a plan; null or blank clears the name back to its default. */
+  planSetName(id: string, name: string | null): string | null {
+    return this.#author("plumbline_engine_plan_set_name", (f, i, n) => f(this.#engine, i, n), [id, name]);
+  }
+  /** Start a schedule again from day 1. Its name and look stay, and reading
+   *  counts from the reader's day of `now`. */
+  planRestart(id: string, now: string): string | null {
+    return this.#author("plumbline_engine_plan_restart", (f, i, n) => f(this.#engine, i, n), [id, now]);
+  }
   /** Start or resume a concept study for `tag`; returns the run's id — what the
    *  shell writes into `config.conceptStudy` to enter the mode. An error comes
    *  back prefixed with `!` (no plan id can start with one). Null only if the

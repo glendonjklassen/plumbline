@@ -127,8 +127,8 @@ pub unsafe extern "C" fn plumbline_engine_reading_record_json(
         match reading::record(&home, &e.corpus, words, book, chapter, reached, seconds, now) {
             Ok(recorded) => {
                 // As in the tick: a first full pass may close a plan-day (plan::done_today).
-                if recorded.first_pass {
-                    e.note_first_read(&recorded.book, recorded.chapter, &reading::day_of(now));
+                if recorded.completed {
+                    e.note_read(&recorded.book, recorded.chapter, &reading::day_of(now), recorded.first_pass);
                 }
                 out_json(&wire::WireReadingRecorded { recorded })
             }
@@ -168,9 +168,7 @@ pub unsafe extern "C" fn plumbline_engine_reading_mark_read(
             Ok(first_pass) => {
                 // A paper-Bible chapter closes a plan-day like any other first pass —
                 // dated the day the reader gave, which is the day it was read.
-                if first_pass {
-                    engine.note_first_read(book, chapter as u16, &reading::day_of(date));
-                }
+                engine.note_read(book, chapter as u16, &reading::day_of(date), first_pass);
                 ptr::null_mut()
             }
             Err(e) => out_string(e.to_string()),

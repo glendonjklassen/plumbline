@@ -157,6 +157,65 @@ pub struct Plan {
     /// theme's gold (v0.84.0, additive).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// The reader's own name for this plan (v0.97.0, additive). Absent means
+    /// the built-in's catalogue name, or a custom plan's description of its
+    /// scope ([`custom_name`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The reader's day (`YYYY-MM-DD`) this run counts reading from (v0.97.0,
+    /// additive). Absent, every chapter ever read through counts toward the
+    /// plan, which is what a first run wants: a reader a week into Genesis
+    /// starts the year's plan a week in. A run begun again ([`restart`]) has
+    /// read every chapter already, so it counts only what is read from the day
+    /// it began. A build before this field reads such a run as finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count_from: Option<String>,
+    /// How many times this plan has been read to its last day and begun again
+    /// ([`restart`]; v0.97.0, additive).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub finished: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// The longest name a plan may carry, in characters.
+pub const NAME_MAX: usize = 60;
+
+/// Set or clear the reader's name for a plan. Blank clears it; a long name is
+/// cut at [`NAME_MAX`] characters.
+pub fn set_name(plan: &mut Plan, name: Option<&str>) {
+    plan.name = name.map(str::trim).filter(|s| !s.is_empty()).map(|s| s.chars().take(NAME_MAX).collect());
+}
+
+/// Whether a chapter last read through on `last_read` counts toward `plan`:
+/// any read does, unless the run counts from a day ([`Plan::count_from`]) and
+/// the read is before it.
+pub fn counts(plan: &Plan, last_read: Option<&str>) -> bool {
+    match (last_read, plan.count_from.as_deref()) {
+        (None, _) => false,
+        (Some(_), None) => true,
+        (Some(read), Some(from)) => read >= from,
+    }
+}
+
+/// Begin a schedule again from day 1, keeping its file: the name, look, scope
+/// and class stay, the days done go, and reading counts from `today` (the
+/// reader's day, `YYYY-MM-DD`). `was_finished` is whether the run being left
+/// had every day done; only then does it add to [`Plan::finished`].
+///
+/// Reading is dated by the day, so chapters read earlier on `today` still
+/// count toward the new run.
+pub fn restart(plan: &mut Plan, now: &str, today: &str, was_finished: bool) {
+    plan.done.clear();
+    plan.done_on.clear();
+    plan.paused = false;
+    plan.started = now.to_string();
+    plan.count_from = Some(today.to_string());
+    if was_finished {
+        plan.finished += 1;
+    }
 }
 
 /// The icon a plan shows: its own, else its built-in's default, else
@@ -451,6 +510,9 @@ pub fn custom(
         paused: false,
         icon: None,
         color: None,
+        name: None,
+        count_from: None,
+        finished: 0,
     })
 }
 
@@ -734,6 +796,9 @@ mod tests {
             paused: false,
             icon: None,
             color: None,
+            name: None,
+            count_from: None,
+            finished: 0,
         }
     }
 
@@ -1075,5 +1140,37 @@ mod tests {
         assert!(load_table(&home, "chronological").is_none());
 
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// Fails if a restarted run still counted every read: the three chapters
+    /// were read in March, so the run begun in June would be finished at once.
+    #[test]
+    fn a_plan_started_again_counts_only_reading_from_that_day() {
+        let mut p =
+            custom(vec![("Gen".into(), 1, 3)], 3, &ChapterWords::build(&toy()), "2026-03-01T08:00:00Z", None).unwrap();
+        assert!(counts(&p, Some("2026-03-02")), "a first run counts any read");
+        assert!(!counts(&p, None));
+        mark_done(&mut p, 1, "2026-03-02");
+        p.paused = true;
+        set_name(&mut p, Some("  Genesis opening  "));
+        restart(&mut p, "2026-06-01T08:00:00Z", "2026-06-01", true);
+        assert_eq!((p.done.len(), p.done_on.len(), p.paused, p.finished), (0, 0, false, 1));
+        assert_eq!(p.name.as_deref(), Some("Genesis opening"), "the name stays, trimmed");
+        assert!(!counts(&p, Some("2026-03-02")), "read before the run began");
+        assert!(counts(&p, Some("2026-06-01")), "read the day it began");
+        restart(&mut p, "2026-06-02T08:00:00Z", "2026-06-02", false);
+        assert_eq!(p.finished, 1, "leaving an unfinished run is not a finish");
+        set_name(&mut p, Some("   "));
+        assert_eq!(p.name, None, "a blank name clears it");
+    }
+
+    #[test]
+    fn a_plan_file_without_the_new_fields_writes_none_of_them() {
+        let p =
+            custom(vec![("Gen".into(), 1, 3)], 3, &ChapterWords::build(&toy()), "2026-03-01T08:00:00Z", None).unwrap();
+        let json = serde_json::to_string(&p).unwrap();
+        for key in ["name", "countFrom", "finished"] {
+            assert!(!json.contains(key), "{key} in {json}");
+        }
     }
 }

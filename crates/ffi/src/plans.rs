@@ -60,10 +60,15 @@ struct WireRunning {
     class: Option<String>,
     /// When the plan was started; shown with the name for a set-aside plan.
     started: String,
-    /// A custom plan's display name in the reader's language — "Isaiah–Malachi ·
-    /// 60 days" (additive). Absent on a built-in, whose name is its `nameKey`.
+    /// The reader's own name for the plan, else a custom plan's description in
+    /// the reader's language — "Isaiah–Malachi · 60 days" (additive). Absent on
+    /// a built-in the reader has not named, whose name is its `nameKey`.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
+    /// Whether `name` is the reader's own (additive, v0.97.0).
+    named: bool,
+    /// Times this plan has been finished and started again (additive, v0.97.0).
+    times_finished: u32,
     /// Set aside: holds its place, asks nothing (no chip, no today card —
     /// shells filter on this).
     paused: bool,
@@ -127,11 +132,12 @@ struct WireBuiltin {
     icon: &'static str,
 }
 
-/// Whether a chapter reads as a completed pass: the reading record carries a
-/// `last_read` date. Independent of `now` (a completed read does not un-complete
-/// with time), which is why plan completion needs no clock.
-fn chapter_read(store: &reading::Store, book: &str, chapter: u16) -> bool {
-    last_read_day(store, book, chapter).is_some()
+/// Whether a chapter reads as a completed pass for `plan`: the reading record
+/// carries a `last_read` date, on or after the day the run counts from when it
+/// has one (`plan::counts`). Independent of `now` (a completed read does not
+/// un-complete with time), which is why plan completion needs no clock.
+fn chapter_read(plan: &Plan, store: &reading::Store, book: &str, chapter: u16) -> bool {
+    plan::counts(plan, last_read_day(store, book, chapter).as_deref())
 }
 
 /// The `YYYY-MM-DD` a chapter's last full pass landed on, `None` if it has
@@ -168,7 +174,12 @@ fn running_state(
         kind: plan.kind,
         class: plan.class.clone(),
         started: plan.started.clone(),
-        name: plan.generator.as_ref().and_then(|g| plan::custom_name(g, words, i18n::active())),
+        name: plan
+            .name
+            .clone()
+            .or_else(|| plan.generator.as_ref().and_then(|g| plan::custom_name(g, words, i18n::active()))),
+        named: plan.name.is_some(),
+        times_finished: plan.finished,
         paused: plan.paused,
         icon: plan::effective_icon(plan),
         color: plan.color.clone(),
@@ -182,7 +193,7 @@ fn running_state(
     match plan.kind {
         plan::Kind::Schedule => {
             let sched = schedule_of(plan, words, home);
-            let is_read = |b: &str, c: u16| chapter_read(store, b, c);
+            let is_read = |b: &str, c: u16| chapter_read(plan, store, b, c);
             let today = plan::next_day(plan, &sched, is_read);
             let days_total = sched.len() as u32;
             let days_done = today.as_ref().map_or(days_total, |t| t.days_done);
@@ -205,7 +216,7 @@ fn running_state(
                             "ref.chapter",
                             &[("book", &i18n::book_name(i18n::active(), b)), ("chapter", &c.to_string())],
                         ),
-                        read: chapter_read(store, b, *c),
+                        read: chapter_read(plan, store, b, *c),
                     })
                     .collect(),
             });
@@ -225,25 +236,30 @@ fn canon_chapter_total(words: &ChapterWords) -> usize {
 }
 
 impl PlumblineEngine {
-    /// A chapter's FIRST full pass landed on `date` (`YYYY-MM-DD`): close the
+    /// A full pass of a chapter landed on `date` (`YYYY-MM-DD`): close the
     /// plan-day it completes, if any, in every schedule plan — the stamp
     /// `plan::done_today` reads. Every reading write that can complete a chapter
-    /// calls this (the tick, `reading_record_json`, `reading_mark_read`), and
-    /// only for a first pass: a re-read closes nothing.
+    /// calls this (the tick, `reading_record_json`, `reading_mark_read`).
+    ///
+    /// A plan that counts every read is stamped only by a chapter's FIRST pass:
+    /// a re-read closes nothing there. A run begun again counts reads from its
+    /// own first day (`Plan::count_from`), and every chapter of it is a
+    /// re-read, so any pass may close one of its days.
     ///
     /// Best effort, after a reading write that already succeeded: a plan file
     /// that cannot be written leaves the chip asking — the older behaviour, not
     /// a lost read. Paused plans are stamped too; they hold their days.
-    pub(crate) fn note_first_read(&self, book: &str, chapter: u16, date: &str) {
+    pub(crate) fn note_read(&self, book: &str, chapter: u16, date: &str, first_pass: bool) {
         let Some(home) = self.home.as_ref() else { return };
         let words = self.reading_words();
         let store = reading::load(home).0;
         for mut p in plan::load_plans(home).0 {
-            if !matches!(p.kind, plan::Kind::Schedule) {
+            if !matches!(p.kind, plan::Kind::Schedule) || (!first_pass && p.count_from.is_none()) {
                 continue;
             }
             let sched = schedule_of(&p, words, Some(home));
-            let is_read = |b: &str, c: u16| chapter_read(&store, b, c);
+            let counted = p.clone();
+            let is_read = |b: &str, c: u16| chapter_read(&counted, &store, b, c);
             if plan::note_first_read(&mut p, &sched, book, chapter, is_read, date) {
                 let _ = plan::write_plan(home, &p);
             }
@@ -334,7 +350,7 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
                 }
             }
         }
-        let started = plan::Plan {
+        let mut started = plan::Plan {
             format: plan::FORMAT.to_string(),
             id: b.id.to_string(),
             kind: b.kind,
@@ -350,7 +366,11 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
             paused: false,
             icon: None,
             color: None,
+            name: None,
+            count_from: None,
+            finished: 0,
         };
+        count_from_today_if_read(engine, &home, &mut started, now);
         match plan::write_plan(&home, &started) {
             Ok(()) => ptr::null_mut(),
             Err(e) => out_string(e.to_string()),
@@ -385,10 +405,11 @@ pub unsafe extern "C" fn plumbline_engine_plan_start_custom(
             return out_string("!spans must be a JSON array of [book, first, last]".into());
         };
         let words = engine.reading_words();
-        let created = match plan::custom(spans, days, words, now, lang_stamp()) {
+        let mut created = match plan::custom(spans, days, words, now, lang_stamp()) {
             Ok(p) => p,
             Err(e) => return out_string(format!("!{e}")),
         };
+        count_from_today_if_read(engine, &home, &mut created, now);
         match plan::write_plan(&home, &created) {
             Ok(()) => out_string(created.id),
             Err(e) => out_string(format!("!{e}")),
@@ -445,6 +466,9 @@ pub unsafe extern "C" fn plumbline_engine_concept_study_start(
             paused: false,
             icon: None,
             color: None,
+            name: None,
+            count_from: None,
+            finished: 0,
         };
         match plan::write_plan(&home, &run) {
             Ok(()) => out_string(id),
@@ -585,6 +609,89 @@ pub unsafe extern "C" fn plumbline_engine_plan_set_appearance(
             Err(e) => out_string(e.to_string()),
         }
     })
+}
+
+/// Name a plan, or clear its name with null or a blank string: a built-in then
+/// shows its catalogue name again and a custom plan the description of its
+/// scope. A long name is cut at `plan::NAME_MAX` characters. An absent id is an
+/// error, as for pause. Null on success, else an owned error string.
+///
+/// # Safety
+/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_plan_set_name(
+    engine: *mut PlumblineEngine,
+    id: *const c_char,
+    name: *const c_char,
+) -> *mut c_char {
+    guard_err(|| {
+        let Some(engine) = engine.as_mut() else { return out_string("null engine".into()) };
+        let Some(home) = engine.home.clone() else {
+            return out_string("engine has no home directory (opened from bytes); cannot author".into());
+        };
+        let Some(id) = opt_str(id) else { return out_string("null or invalid argument".into()) };
+        let Some(mut found) = plan::load_plans(&home).0.into_iter().find(|p| p.id == id) else {
+            return out_string(format!("no running plan: {id}"));
+        };
+        plan::set_name(&mut found, opt_str(name));
+        match plan::write_plan(&home, &found) {
+            Ok(()) => ptr::null_mut(),
+            Err(e) => out_string(e.to_string()),
+        }
+    })
+}
+
+/// Start a schedule again from day 1 (`plan::restart`): its name, look, scope
+/// and class stay, its days done are cleared, and reading counts from the
+/// reader's day of `now`, since every chapter of a finished plan has been read
+/// already. A run that was finished adds one to `timesFinished`. A concept
+/// study is refused; an absent id is an error, as for pause. Null on success,
+/// else an owned error string.
+///
+/// # Safety
+/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_plan_restart(
+    engine: *mut PlumblineEngine,
+    id: *const c_char,
+    now: *const c_char,
+) -> *mut c_char {
+    guard_err(|| {
+        let Some(engine) = engine.as_mut() else { return out_string("null engine".into()) };
+        let Some(home) = engine.home.clone() else {
+            return out_string("engine has no home directory (opened from bytes); cannot author".into());
+        };
+        let (Some(id), Some(now)) = (opt_str(id), opt_str(now)) else {
+            return out_string("null or invalid argument".into());
+        };
+        let Some(mut found) = plan::load_plans(&home).0.into_iter().find(|p| p.id == id) else {
+            return out_string(format!("no running plan: {id}"));
+        };
+        if found.kind != plan::Kind::Schedule {
+            return out_string(format!("not a schedule: {id}"));
+        }
+        let was_finished = every_day_done(engine, &home, &found);
+        plan::restart(&mut found, now, &reading::day_of(now), was_finished);
+        match plan::write_plan(&home, &found) {
+            Ok(()) => ptr::null_mut(),
+            Err(e) => out_string(e.to_string()),
+        }
+    })
+}
+
+/// Whether a schedule has days and every one of them is done.
+fn every_day_done(engine: &PlumblineEngine, home: &std::path::Path, p: &Plan) -> bool {
+    let sched = schedule_of(p, engine.reading_words(), Some(home));
+    let store = reading::load(home).0;
+    !sched.is_empty() && plan::next_day(p, &sched, |b, c| chapter_read(p, &store, b, c)).is_none()
+}
+
+/// A plan started over chapters that have all been read already would start
+/// finished. It counts reading from today instead (`Plan::count_from`).
+fn count_from_today_if_read(engine: &PlumblineEngine, home: &std::path::Path, p: &mut Plan, now: &str) {
+    if every_day_done(engine, home, p) {
+        p.count_from = Some(reading::day_of(now));
+    }
 }
 
 /// The provenance stamp for a new plan file: the process's active language, the

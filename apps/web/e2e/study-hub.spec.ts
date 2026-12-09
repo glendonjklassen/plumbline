@@ -281,8 +281,8 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   expect(Number.parseFloat(width)).toBeLessThan(6);
 
   // The pace rides the same read: fifty chapters logged on one day in 2026-08 lie
-  // outside the week and the month, so those windows read zero and "All time"
-  // carries them. Chapters a day is a real average over the days since that date.
+  // outside the week and the month, so those windows read zero; the year holds
+  // them as a figure per day and "All time" as totals.
   const pace = page.locator('[data-surface="pace"]');
   await expect(pace).toBeVisible();
   await pace.locator(".chip", { hasText: "7 days" }).click();
@@ -309,15 +309,19 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   await expect(pace.locator('[data-trend]:not([data-trend="none"])')).toHaveCount(0);
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "No earlier period to compare");
-  const line = (await pace.locator(".pace-line").nth(1).textContent()) ?? "";
-  const perDay = Number.parseFloat(line.replace(",", "."));
-  expect(perDay).toBeGreaterThan(0);
-  expect(perDay).toBeLessThan(50);
-  // Words a day is the chapters' own words, not a constant: Genesis 1–50 is
-  // about 38,000 words, spread over the days since that date.
+  // All time is totals, not a figure per day (maintainer, 2026-12-08): the
+  // fifty chapters and their own words, Genesis being about 38,000. An average
+  // over the days since that date reads under 1 chapter and under 1,000 words,
+  // and says "a day".
+  await expect(pace.locator(".pace-line").nth(1)).toHaveText("50 chapters");
+  await expect(reading).not.toContainText("a day");
   const words = Number.parseInt(((await pace.locator(".pace-line").nth(0).textContent()) ?? "").replace(/[^\d]/g, ""), 10);
-  expect(words).toBeGreaterThan(10);
-  expect(words).toBeLessThan(38_000);
+  expect(words).toBeGreaterThan(30_000);
+  expect(words).toBeLessThan(45_000);
+  // The year is a figure per day, as the 7 and the 30 days are.
+  await pace.locator(".chip", { hasText: "Year" }).click();
+  await expect(pace.locator(".pace-line").nth(1)).toHaveText(/ chapters a day$/);
+  await pace.locator(".chip", { hasText: "All time" }).click();
   // The window picked survives a revisit (a per-viewer convenience).
   await page.reload();
   await openStudy(page);
@@ -567,7 +571,7 @@ test("all time carries the tick and its shine for a practice over its bar", asyn
 // columns changed places between "Today" and the longer windows).
 //
 // Can it fail? At a phone's width, with reading only: "Today" carries the star
-// (a chapter today against none in the 7 days before) and "All time" carries
+// (a chapter today against none in the 7 days before) and "Year" carries
 // the dotted ring and the three dots, and its lines are longer. The card must be the same
 // height on both and the chips in the same place. With the mark beside the
 // title and the chips sharing its row, the chips drop a line when the star is
@@ -591,8 +595,11 @@ test("the activity card holds its shape across chips at a phone's width", async 
   await pace.locator(".chip", { hasText: "Today" }).click();
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
   const withMark = await shape();
-  await pace.locator(".chip", { hasText: "All time" }).click();
+  await pace.locator(".chip", { hasText: "Year" }).click();
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   await expect(pace).toContainText("a day");
+  expect(await shape()).toEqual(withMark);
+  await pace.locator(".chip", { hasText: "All time" }).click();
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   expect(await shape()).toEqual(withMark);
 });

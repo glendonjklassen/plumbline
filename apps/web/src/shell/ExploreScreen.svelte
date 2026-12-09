@@ -116,9 +116,12 @@
   }
 
   // The reader's pace, from the core's day ledger (`reading::pace`): words and
-  // chapters a day over four windows ending today — today, 7 days, 30 days,
-  // and all time, which opens on the day the reader started with the app. Today's window is one day,
-  // so it is shown as totals — what was read today — rather than as a rate. Absent until something has
+  // chapters a day over five windows ending today — today, 7 days, 30 days,
+  // the last 365 days, and all time, which opens on the day the reader
+  // started with the app. Today's window is one day, so it is shown as totals
+  // — what was read today — rather than as a rate. All time is shown as
+  // totals too (maintainer, 2026-12-08): a figure per day over years says
+  // less than what the years add up to. Absent until something has
   // been read through. The window picked is a per-viewer convenience, so it
   // lives in this browser and a failure to store it is harmless.
   type PaceWindow = {
@@ -134,11 +137,12 @@
   };
   const paceWindows = $derived((booksQ?.pace?.windows ?? []) as PaceWindow[]);
   const PACE_KEY = "plumbline:paceWindow";
-  const PACE_IDS = ["day", "week", "month", "all"] as const;
+  const PACE_IDS = ["day", "week", "month", "year", "all"] as const;
   const PACE_LABEL: Record<string, string> = {
     day: "explore.paceToday",
     week: "explore.paceWeek",
     month: "explore.paceMonth",
+    year: "explore.paceYear",
     all: "explore.paceAll",
   };
   function readPaceWindow(): string {
@@ -680,10 +684,11 @@
                   </button>
                 {/each}
               </div>
+              <div class="pace-body">
               <div class="pace-cols">
                 <div class="pace-col" data-surface="pace-reading">
                   <p class="pace-sub">{t("explore.paceReading")}</p>
-                  {#if paceId === "day"}
+                  {#if paceId === "day" || paceId === "all"}
                     <p class="pace-line">
                       {plural("explore.paceTodayWords.one", "explore.paceTodayWords.other", pace?.words ?? 0, { n: nf.format(pace?.words ?? 0) })}{@render arrow(wordsTrend)}
                     </p>
@@ -775,6 +780,7 @@
                   </p>
                 </div>
               {/if}
+              </div>
             </div>
           {/if}
           {#if coverage}
@@ -1242,6 +1248,7 @@
   /* The activity block: a title and its window chips, then reading and
      memorization side by side. The band's one card: paper, rule, 12/14. */
   .pace {
+    container-type: inline-size;
     padding: 12px 14px;
     border: 1px solid var(--rule, #d8cba8);
     border-radius: 10px;
@@ -1268,8 +1275,31 @@
      so the practices never change places when the figures change length. */
   .pace-cols {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15em, 1fr));
-    gap: 10px 32px;
+    grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
+    gap: 10px 24px;
+    align-content: start;
+  }
+  /* The figures, then the last 7 days. Stacked on a phone, where the days
+     run the card's width; side by side from 44em, where stacked they left
+     the right half of the card empty (maintainer, 2026-12-08). The card's own
+     width decides, not the window's: the card is narrower beside a panel. */
+  .pace-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  @container (min-width: 44em) {
+    .pace-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(20em, 26em);
+      gap: 24px;
+    }
+    .pace-body .week {
+      padding-top: 0;
+      border-top: none;
+      padding-inline-start: 24px;
+      border-inline-start: 1px solid color-mix(in srgb, var(--rule, #d8cba8) 55%, transparent);
+    }
   }
   .pace-col {
     display: flex;
@@ -1457,10 +1487,10 @@
       color: var(--planMoss, #55733f);
     }
   }
-  /* Four equal chips across the card. */
+  /* Five equal chips across the card. */
   .pace-chips {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
   }
   .pace .chip {
@@ -1537,7 +1567,9 @@
   }
   .week-grid {
     display: grid;
-    grid-template-columns: max-content repeat(var(--days, 7), calc(20px * var(--uiScale, 1)));
+    /* A day's column grows with the card up to 4em, so the block spans a
+       phone's width and does not sprawl on a desktop's. */
+    grid-template-columns: max-content repeat(var(--days, 7), minmax(calc(20px * var(--uiScale, 1)), 4em));
     align-items: center;
     gap: 4px 0;
     font-size: calc(13.5px * var(--uiScale, 1));

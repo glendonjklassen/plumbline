@@ -140,6 +140,28 @@
   merge and delete are on each tag's own menu on the Tags screen
   (`study/tagActions`), never on the picker's rows. The Tags screen is searched
   and sorted by name, most verses or most recent.
+- **The Plans screen is three tabs** (2026-12-08): Current (plans and
+  devotionals under way, and today's memorization), Start a plan (the built-ins,
+  the custom builder, the devotionals on offer) and Finished. It opens on
+  Current with anything under way, else on Start, chosen once per visit.
+- **A plan has a name and can be started again** (2026-12-08, v0.97.0,
+  `plan::restart`). `name` is the reader's own (any plan can be renamed; a
+  blank name clears it). A finished plan stays on file under Finished; Start
+  again keeps its name, look and scope, clears its days, adds one to
+  `finished`, and sets `countFrom` to the reader's day: a run with `countFrom`
+  counts only chapters read on or after that day (`plan::counts`), since every
+  chapter of a finished plan has been read already, and any full pass may
+  close one of its days, not only a chapter's first. A plan started over
+  chapters that are all read gets `countFrom` too, so it does not start
+  finished. A first run still counts every read. On restore, of two copies
+  with different `countFrom` the later stands whole (`merge.rs`); `started`
+  cannot tell them apart, because two devices following one plan each started
+  it at their own moment.
+- **The Activity card has five windows** (2026-12-08): today, 7 days, 30
+  days, the last 365 days ("Year", `reading::YEAR_DAYS`, measured against the
+  365 before) and all time. All time shows totals for reading, as Today does,
+  never a figure per day. From 44em of its own width the card puts the last 7
+  days beside the figures; below that the days run the card's width.
 - **The Study page leads with four doors** (2026-12-06): Plans, Memorize, Tags
   and Notes, two by two on a phone and four across from 720px.
 - **Re-adding a tag is a no-op** (`tag::add_member`): nothing is written when

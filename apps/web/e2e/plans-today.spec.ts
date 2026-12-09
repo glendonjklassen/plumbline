@@ -96,11 +96,14 @@ test("a running plan takes its class off the picker", async ({ page }) => {
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
 
   await expect(page.locator(".plan-card", { hasText: "The whole Bible in a year" })).toBeVisible();
+  // The catalogue is its own tab; with a plan running the screen opens on
+  // Current, so the rivals are counted on the tab that would list them, and
+  // the New Testament row below proves that tab is the one on screen.
+  await page.locator('[data-surface="plans-tabs"] [data-tab="start"]').click();
+  await expect(page.locator(".plan-builtin", { hasText: "The New Testament in 90 days" })).toBeVisible();
   for (const rival of ["The whole Bible in 180 days", "The whole Bible in 90 days", "The Bible in chronological order"]) {
     await expect(page.locator(".plan-builtin", { hasText: rival })).toHaveCount(0);
   }
-  // Another class is still on offer: the filter is per class, not blanket.
-  await expect(page.locator(".plan-builtin", { hasText: "The New Testament in 90 days" })).toBeVisible();
 });
 
 test("finishing a chapter advances the chip and its label", async ({ page }) => {
@@ -277,6 +280,7 @@ test("a custom plan is built from parts and a range, named by the engine, and ri
   expect(run.class).toBeUndefined();
   expect(run.today.chapters[0]).toMatchObject({ book: "Gen", chapter: 1 });
   // Built-ins are still all on offer: a custom plan occupies no class.
+  await page.locator('[data-surface="plans-tabs"] [data-tab="start"]').click();
   await expect(page.getByRole("button", { name: /The whole Bible in a year/ })).toBeVisible();
 
   // The chip names it the same way.
@@ -284,6 +288,46 @@ test("a custom plan is built from parts and a range, named by the engine, and ri
   const chip = page.locator(".plan-chip-row .plan-chip").first();
   await expect(chip).toBeVisible({ timeout: 10_000 });
   await expect(chip).toHaveAttribute("aria-label", /Day 1 · /);
+});
+
+// A plan carries the reader's own name, and a finished one starts again from
+// day 1 (maintainer, 2026-12-08: "name them so I can reuse them after I
+// complete them").
+//
+// Can it fail? The plan is Genesis 1 in one day, and Genesis 1 is read. A run
+// that counts every chapter ever read is finished again the moment it starts
+// again, so the card never returns to Current with a day to read; a start
+// that drops the name shows the engine's "Genesis 1 · 1 day" instead.
+test("a named plan is finished, then started again from day 1 under its name", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
+  await page.getByRole("button", { name: "Custom plan" }).click();
+  const builder = page.locator('[data-surface="custom-plan"]');
+  await builder.getByLabel("Name").fill("Creation week");
+  await builder.getByLabel("To").first().selectOption("Gen");
+  await builder.getByLabel("To").nth(1).fill("1");
+  await builder.getByRole("button", { name: "Add range" }).click();
+  await builder.getByLabel("Days").fill("1");
+  await builder.getByRole("button", { name: "Start plan" }).click();
+
+  const card = page.locator(".plan-card", { hasText: "Creation week" });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await expect(card).toContainText("0 / 1 days");
+
+  // Read its one chapter: the plan leaves Current for Finished.
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    await s.author("readingMarkRead", "Gen", 1, new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString());
+  });
+  await page.locator('[data-surface="plans-tabs"] [data-tab="finished"]').click();
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await expect(card).toContainText("Finished 1 time");
+
+  await card.getByRole("button", { name: "Start again" }).click();
+  await expect(page.locator('[data-surface="plans-tabs"] [data-tab="current"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(card).toContainText("0 / 1 days");
+  await expect(card).toContainText("Today: Genesis 1");
+  await expect(card).toContainText("Finished 1 time");
 });
 
 // Each built-in wears its own glyph, and a reader may dress any plan in one of

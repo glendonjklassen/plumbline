@@ -260,6 +260,20 @@ fn a_plan_followed_on_two_devices_has_both_devices_days_done() {
     assert_eq!(after["plans/bible-year.json"]["done"], json!([1, 2, 3]));
 }
 
+/// Fails without the rule: the union gave the new run days 1 to 3 of the run
+/// it replaced, whichever side held the new run.
+#[test]
+fn a_plan_started_again_does_not_take_back_the_days_of_its_earlier_run() {
+    let first = json!({"format":"plumbline-plan-v1","id":"nt-90","kind":"schedule","started":"2026-01-01T08:00:00Z","done":[1, 2, 3]});
+    let again = json!({"format":"plumbline-plan-v1","id":"nt-90","kind":"schedule","started":"2026-06-01T08:00:00Z","countFrom":"2026-06-01","done":[1],"finished":1});
+    let old = files(&[("plans/nt-90.json", first)]);
+    let new = files(&[("plans/nt-90.json", again.clone())]);
+    for (device, backup) in [(&new, &old), (&old, &new)] {
+        let after = as_json(&apply(device, &merge(device, backup)));
+        assert_eq!(after["plans/nt-90.json"], again);
+    }
+}
+
 #[test]
 fn a_plan_keeps_the_devices_look_and_takes_the_backups_where_it_had_none() {
     let plan = |extra: Value| {
