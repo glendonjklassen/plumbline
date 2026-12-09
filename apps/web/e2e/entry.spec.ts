@@ -70,7 +70,7 @@ test.describe("with JavaScript switched off", () => {
     await expect(page.getByText(/Switch JavaScript on for this site and reload/i)).toBeVisible();
 
     // The block carries its own paper colour: the bundle's stylesheet did not run either.
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(252, 249, 244)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(236, 239, 244)");
   });
 });
 

@@ -181,8 +181,10 @@ export class Session {
    *  including the one legacy alias. */
   readonly resolvedTheme = $derived.by((): string => {
     const raw = String(this.config.theme ?? "system");
-    const t = raw === "darcula" ? "one-dark" : raw;
-    const system = this.systemDark ? "dark" : "light";
+    // Two retired tokens: "darcula", and "dark" — the warm brown dark, gone
+    // 2026-12-08. Nord is the dark theme, and what a dark device gets.
+    const t = raw === "darcula" ? "one-dark" : raw === "dark" ? "nord" : raw;
+    const system = this.systemDark ? "nord" : "nord-light";
     if (t === "system") return system;
     return Object.hasOwn(this.#palettes, t) ? t : system;
   });
@@ -2408,28 +2410,56 @@ export class Session {
   /** Start a built-in schedule. Its class holds one plan at a time, so a
    *  conflicting one is confirmed-then-replaced (the FFI replaces; the ask is
    *  the shell's, per the house rule about destroying a running plan). */
-  async startPlan(b: { id: string; class: string; name: string }): Promise<void> {
+  async startPlan(b: { id: string; class: string; name: string }): Promise<boolean> {
     const running = (this.q("plans", "")?.running ?? []) as any[];
     const conflict = running.find((p) => p.class === b.class && p.id !== b.id);
     if (conflict) {
       const ok = await this.askConfirm(t("plans.replaceAsk", { name: b.name }), t("plans.replaceBody"), t("plans.replaceVerb"));
-      if (!ok) return;
+      if (!ok) return false;
     }
     const err = await this.author("planStart", b.id, nowStamp());
     this.showToast(err ?? t("plans.started", { name: b.name }));
+    return !err;
   }
 
   /** Start a custom schedule built on the Plans screen. No class and no
    *  confirm: it runs beside anything, and nothing is replaced. The engine
    *  answers the new id, or an error prefixed with `!`. */
-  async startCustomPlan(spans: [string, number, number][], days: number, name: string): Promise<boolean> {
+  async startCustomPlan(spans: [string, number, number][], days: number, name: string, own = ""): Promise<boolean> {
     const id = await this.rpc.call("planStartCustom", spans, days, nowStamp());
     if (typeof id !== "string" || id.startsWith("!")) {
       this.showToast(typeof id === "string" ? id.slice(1) : t("conceptStudy.startFailed"));
       return false;
     }
-    this.showToast(t("plans.started", { name }));
+    // The reader's own name is a second write: the start endpoint predates it.
+    if (own.trim()) await this.author("planSetName", id, own.trim());
+    this.showToast(t("plans.started", { name: own.trim() || name }));
     return true;
+  }
+
+  /** Name a plan. Asked in a prompt; a blank answer clears the name back to
+   *  the plan's default. */
+  async renamePlan(id: string, name: string, own: boolean): Promise<void> {
+    const next = await this.askText(t("plans.renameTo", { name }), own ? name : "");
+    if (next === null) return;
+    const err = await this.author("planSetName", id, next.trim() || null);
+    if (err) this.showToast(err);
+  }
+
+  /** Start a finished plan again from day 1. No confirm: a finished plan has
+   *  no place to lose. */
+  async restartPlan(id: string, name: string): Promise<boolean> {
+    const err = await this.author("planRestart", id, nowStamp());
+    this.showToast(err ?? t("plans.started", { name }));
+    return !err;
+  }
+
+  /** Remove a finished plan, confirmed: it takes the plan off the list. */
+  async removePlan(id: string, name: string): Promise<void> {
+    const ok = await this.askConfirm(t("plans.removeAsk", { name }), "", t("plans.removeVerb"));
+    if (!ok) return;
+    const err = await this.author("planStop", id);
+    this.showToast(err ?? t("plans.removed", { name }));
   }
 
   /** Star or unstar a hymn. The favourites live in the home, so the write is an

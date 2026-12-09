@@ -763,6 +763,48 @@ fn plans_and_concept_study_via_abi() {
             .unwrap()
             .contains("no running plan"));
 
+        // A name of the reader's own rides the wire; blank clears it.
+        assert_eq!(v["running"][0]["named"], false);
+        assert!(plumbline_engine_plan_set_name(e, c("nt-90").as_ptr(), c("Gospel of John").as_ptr()).is_null());
+        let v: Value = serde_json::from_str(&take(plumbline_engine_plans_json(e, now.as_ptr())).unwrap()).unwrap();
+        assert_eq!(
+            (&v["running"][0]["name"], &v["running"][0]["named"]),
+            (&serde_json::json!("Gospel of John"), &serde_json::json!(true))
+        );
+        assert!(take(plumbline_engine_plan_set_name(e, c("no-such").as_ptr(), c("x").as_ptr()))
+            .unwrap()
+            .contains("no running plan"));
+
+        // Start it again. Every chapter was read in the run before, so a run
+        // that counted every read would be finished at once: this one is on
+        // day 1 with nothing done, keeps its name, and has one finish behind it.
+        let later = c("2026-08-20T12:00:00Z");
+        assert!(plumbline_engine_plan_restart(e, c("nt-90").as_ptr(), later.as_ptr()).is_null());
+        let v: Value = serde_json::from_str(&take(plumbline_engine_plans_json(e, later.as_ptr())).unwrap()).unwrap();
+        let again = &v["running"][0];
+        assert_eq!(again["today"]["day"], 1);
+        assert_eq!(again["scheduleProgress"], serde_json::json!([0, 3]));
+        assert_eq!(
+            (&again["name"], &again["timesFinished"]),
+            (&serde_json::json!("Gospel of John"), &serde_json::json!(1))
+        );
+        assert_eq!(again["today"]["chapters"][0]["read"], false, "read in the run before, not in this one");
+        // A re-read closes a day of this run and is the day's reading, which a
+        // run that counts every read never allows (asserted above).
+        assert!(plumbline_engine_reading_mark_read(e, c("John").as_ptr(), 1, later.as_ptr()).is_null());
+        let v: Value = serde_json::from_str(&take(plumbline_engine_plans_json(e, later.as_ptr())).unwrap()).unwrap();
+        assert_eq!(v["running"][0]["scheduleProgress"], serde_json::json!([1, 3]));
+        assert_eq!(v["running"][0]["doneToday"], true);
+        assert!(plumbline_engine_plan_set_name(e, c("nt-90").as_ptr(), c(" ").as_ptr()).is_null());
+
+        // A plan over chapters all read already does not start finished.
+        let spans = c(r#"[["John",2,2]]"#);
+        let id = take(plumbline_engine_plan_start_custom(e, spans.as_ptr(), 1, later.as_ptr())).unwrap();
+        let v: Value = serde_json::from_str(&take(plumbline_engine_plans_json(e, later.as_ptr())).unwrap()).unwrap();
+        let fresh = v["running"].as_array().unwrap().iter().find(|p| p["id"] == id.as_str()).unwrap();
+        assert_eq!(fresh["scheduleProgress"], serde_json::json!([0, 1]), "John 2 was read before this plan began");
+        assert!(plumbline_engine_plan_stop(e, c(&id).as_ptr()).is_null());
+
         // An unknown plan id is an error, not a silent no-op.
         assert!(take(plumbline_engine_plan_start(e, c("no-such-plan").as_ptr(), now.as_ptr()))
             .unwrap()
@@ -2772,7 +2814,7 @@ fn the_prayer_list_round_trips_via_abi() {
                 serde_json::from_str(&take(plumbline_engine_prayer_pace_json(e, today.as_ptr())).unwrap()).unwrap();
             v["windows"].as_array().unwrap().iter().map(|w| w["prayedDays"].as_u64().unwrap()).collect()
         };
-        assert_eq!(pace(today), [0, 0, 0, 0]);
+        assert_eq!(pace(today), [0, 0, 0, 0, 0]);
 
         // Prayed for today: counted once however often it is tapped.
         assert!(plumbline_engine_prayer_prayed(e, anna.as_ptr(), today.as_ptr()).is_null());
@@ -2783,15 +2825,15 @@ fn the_prayer_list_round_trips_via_abi() {
             (&serde_json::json!(1), &serde_json::json!(true))
         );
         assert_eq!(list(c"2026-11-22")["praying"][0]["prayedToday"], false, "yesterday's prayer is not today's");
-        assert_eq!(pace(today), [1, 1, 1, 1]);
-        assert_eq!(pace(c"2026-11-22"), [0, 1, 1, 1], "yesterday's prayer is not today's");
+        assert_eq!(pace(today), [1, 1, 1, 1, 1]);
+        assert_eq!(pace(c"2026-11-22"), [0, 1, 1, 1, 1], "yesterday's prayer is not today's");
         // All time is counted from the day the reader started, which the
         // reading map files on its first ask — 14 August, 100 days through
         // today — not from the first prayer, which was today.
         let all_days = || -> i64 {
             let v: Value =
                 serde_json::from_str(&take(plumbline_engine_prayer_pace_json(e, today.as_ptr())).unwrap()).unwrap();
-            v["windows"][3]["days"].as_i64().unwrap()
+            v["windows"][4]["days"].as_i64().unwrap()
         };
         assert_eq!(all_days(), 1, "no start on file: the first prayer opens the window");
         // Under a cap of one, today's prayer is the older of the two, neither

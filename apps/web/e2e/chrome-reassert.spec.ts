@@ -146,7 +146,7 @@ test("a theme token the palette table does not carry cannot reach the config or 
   // Persisted for real, so the reload has a home config to disagree with.
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
-    s.config.theme = "dark";
+    s.config.theme = "nord";
     s.flushConfig();
     await s.rpc.flush();
   });
@@ -159,7 +159,7 @@ test("a theme token the palette table does not carry cannot reach the config or 
   expect(
     await page.evaluate(() => (window as any).__plumbline.config.theme),
     "an unrecognised token was adopted into the config, which makes it permanent",
-  ).toBe("dark");
+  ).toBe("nord");
   expect(
     await page.evaluate(() => !!(window as any).__plumbline.palette.paneNavBg),
     "the palette resolved to nothing, so every --* var on <html> is a leftover",
@@ -167,7 +167,7 @@ test("a theme token the palette table does not carry cannot reach the config or 
   await chromeFollows(page, "header", "dark");
   // ...and the poison is gone, because applyTheme writes the resolved choice
   // back. A reader does not have to clear their own storage to recover.
-  expect(await page.evaluate(() => localStorage.getItem("plumbline:themeChoice"))).toBe("dark");
+  expect(await page.evaluate(() => localStorage.getItem("plumbline:themeChoice"))).toBe("nord");
 });
 
 // D — the pipeline, end to end, with the theme changed while a fixed-light

@@ -810,12 +810,12 @@ self.onmessage = async (ev: MessageEvent) => {
         // SettingsDialog's `themes` list.
         const THEME_TOKENS = [
           "light",
-          "dark",
           "night",
           "solarized-light",
           "solarized-dark",
           "gruvbox",
           "nord",
+          "nord-light",
           "one-dark",
           "sepia",
           "catppuccin-mocha",

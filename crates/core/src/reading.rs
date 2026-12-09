@@ -925,7 +925,7 @@ fn ledger_adjust(
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaceWindow {
-    /// `day`, `week`, `month` or `all`.
+    /// `day`, `week`, `month`, `year` or `all`.
     pub id: &'static str,
     /// Calendar days in the window, today included (never below 1).
     pub days: i64,
@@ -949,6 +949,10 @@ pub struct Pace {
     pub recent: Vec<u8>,
 }
 
+/// The year window of the Activity card, in days. A window, not a calendar
+/// year: the last 365 days through today.
+pub const YEAR_DAYS: i64 = 365;
+
 /// How many days the Activity card's strip shows.
 pub const RECENT_DAYS: i64 = 7;
 
@@ -970,7 +974,7 @@ pub fn all_time_from(first: i64, since: Option<&str>) -> i64 {
 
 /// The period a window is measured against, as its first and last day: the
 /// same number of days immediately before the window — the 7 days before the
-/// last 7, the 30 before the last 30 — and for today, the 7 days before today,
+/// last 7, the 30 before the last 30, the 365 before the last 365 — and for today, the 7 days before today,
 /// since one day against yesterday alone says little. Disjoint from the window
 /// on purpose: measured against a broader window that CONTAINS it (the 30 days
 /// against all time), a window could rise on the period before it and still be
@@ -981,7 +985,7 @@ pub fn all_time_from(first: i64, since: Option<&str>) -> i64 {
 pub fn baseline(id: &str, days: i64, today: i64, first: i64) -> Option<(i64, i64)> {
     let len = match id {
         "day" => 7,
-        "week" | "month" => days,
+        "week" | "month" | "year" => days,
         _ => return None,
     };
     let to = today - days;
@@ -989,8 +993,8 @@ pub fn baseline(id: &str, days: i64, today: i64, first: i64) -> Option<(i64, i64
     (first <= from).then_some((from, to))
 }
 
-/// Words and chapters a day today, over the last 7 days, the last 30, and all
-/// time — each window ending today. All time opens on the day the reader
+/// Words and chapters a day today, over the last 7 days, the last 30, the last
+/// 365, and all time — each window ending today. All time opens on the day the reader
 /// started (`since`, see [`all_time_from`]). Today's window is one day long, so
 /// its totals are what was read today. Each window also carries the totals of
 /// the period before it ([`baseline`]). `None` for an empty ledger. Entries
@@ -1030,7 +1034,13 @@ pub fn pace(ledger: &Ledger, now: &str, since: Option<&str>) -> Option<Pace> {
     let read: std::collections::BTreeSet<i64> =
         ledger.iter().filter(|(_, c)| c.chapters > 0).filter_map(|(d, _)| date_to_days(d)).collect();
     Some(Pace {
-        windows: vec![window("day", 1), window("week", 7), window("month", 30), window("all", all)],
+        windows: vec![
+            window("day", 1),
+            window("week", 7),
+            window("month", 30),
+            window("year", YEAR_DAYS),
+            window("all", all),
+        ],
         recent: recent(today, |d| u8::from(read.contains(&d))),
     })
 }
@@ -2267,7 +2277,7 @@ mod tests {
         assert!((all.words_per_day - 40.0 / 7.0).abs() < 1e-9);
         // With a start on file, all time opens there: the 1st, sixteen days.
         // A start later than the first read does not hide what came before.
-        let since = |day: &str| pace(&l, "2026-01-16T12:00:00Z", Some(day)).unwrap().windows[3].clone();
+        let since = |day: &str| pace(&l, "2026-01-16T12:00:00Z", Some(day)).unwrap().windows[4].clone();
         assert_eq!((since("2026-01-01").days, since("2026-01-01").words), (16, 40));
         assert!((since("2026-01-01").words_per_day - 40.0 / 16.0).abs() < 1e-9);
         assert_eq!(since("2026-01-14").days, 7);

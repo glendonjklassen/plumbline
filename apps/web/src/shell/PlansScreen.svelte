@@ -9,6 +9,12 @@
   // sweep for a theme is not a schedule, and a reader should not have to know
   // the filing to find it.
   //
+  // Three tabs (maintainer, 2026-12-08: one scroll of running devotionals,
+  // running plans, the memorize tile, the catalogue and the builder was
+  // "spaghetti"): what is under way, what can be started, and what has been
+  // finished. A finished plan stays on file under its name and can be started
+  // again from day 1.
+  //
   // Bespoke, not blocks — it is interactive (start/stop/enter), which a block
   // list is not.
   import { getSession } from "../state/session.svelte";
@@ -43,6 +49,40 @@
     return s.q("devotionals", lang(), localDay());
   });
   const runningDevotionals = $derived(((devotionals?.running ?? []) as any[]) ?? []);
+  // Under way or finished: `today` is null once the last day is done.
+  const currentSchedules = $derived(schedules.filter((p) => p.today));
+  const finishedSchedules = $derived(schedules.filter((p) => !p.today));
+  const currentDevotionals = $derived(runningDevotionals.filter((d) => d.today));
+  const finishedDevotionals = $derived(runningDevotionals.filter((d) => !d.today));
+
+  // The tab is chosen once, when the reads have answered: Current with
+  // anything under way (a plan, a devotional, or memorization today), else
+  // Start. Not derived on every read, or the screen would change tabs under
+  // the reader when the last plan is stopped.
+  const TABS = ["current", "start", "finished"] as const;
+  type Tab = (typeof TABS)[number];
+  const TAB_LABEL: Record<Tab, string> = {
+    current: "plans.tabCurrent",
+    start: "plans.available",
+    finished: "plans.tabFinished",
+  };
+  let tab = $state<Tab | null>(null);
+  $effect(() => {
+    if (tab === null && plans != null && devotionals != null && today != null) {
+      const memorizing = todayRefs.length > 0 || reviewedToday > 0 || dueTotal > 0;
+      tab = currentSchedules.length > 0 || currentDevotionals.length > 0 || memorizing ? "current" : "start";
+    }
+  });
+  async function startBuiltin(b: any): Promise<void> {
+    if (await s.startPlan({ id: b.id, class: b.class, name: t(b.nameKey) })) tab = "current";
+  }
+  async function startBooklet(b: any): Promise<void> {
+    await s.startDevotional({ id: b.id, name: b.name });
+    tab = "current";
+  }
+  async function startAgain(p: any): Promise<void> {
+    if (await s.restartPlan(p.id, planName(p))) tab = "current";
+  }
   const offerableDevotionals = $derived.by(() => {
     const running = new Set(runningDevotionals.map((r) => r.id));
     return (((devotionals?.catalogue ?? []) as any[]) ?? []).filter((b) => !running.has(b.id));
@@ -118,6 +158,8 @@
   let toBook = $state("Gen");
   let toCh = $state(1);
   let days = $state(30);
+  /** The reader's name for the plan; blank leaves the engine's description. */
+  let ownName = $state("");
 
   type Book = { id: string; name: string; chapters: number };
   const books = $derived(((s.q("toc")?.books ?? []) as Book[]) ?? []);
@@ -187,6 +229,7 @@
     chosenParts = new Set();
     ranges = [];
     days = 30;
+    ownName = "";
   }
   async function startCustom(): Promise<void> {
     if (!canStart) return;
@@ -194,8 +237,11 @@
     // Plain arrays, not the $state proxies `ranges` holds: the call crosses to
     // the engine worker by structured clone, which cannot copy a Proxy.
     const plain = spans.map(([b, f, l]): [string, number, number] => [b, Number(f), Number(l)]);
-    const ok = await s.startCustomPlan(plain, Math.floor(Number(days)), label);
-    if (ok) resetBuilder();
+    const ok = await s.startCustomPlan(plain, Math.floor(Number(days)), label, ownName);
+    if (ok) {
+      resetBuilder();
+      tab = "current";
+    }
   }
 
   /** "3 Aug 2026" in the reader's language — how a run is told apart from any
@@ -224,16 +270,21 @@
   <ScreenBar title={t("plans.title")} onBack={close} onMenu={() => (s.menuOpen = true)} />
   <div class="content">
     <div class="inner">
-      <h3 class="sub">{t("devotional.heading")}</h3>
-      <!-- "Start one below" is only true when there IS one below. An
-           untranslated booklet is no longer offered at all (crates/ffi's
-           devotionals.rs), so a language nobody has written one in reaches this
-           section with an empty shelf, and the old line sent the reader looking
-           for a button that was not there. -->
-      {#if runningDevotionals.length === 0}
-        <p class="hint">{t(offerableDevotionals.length === 0 ? "devotional.noneYet" : "devotional.empty")}</p>
+      <div class="tabs" role="group" aria-label={t("plans.title")} data-surface="plans-tabs">
+        {#each TABS as id (id)}
+          <button class="chip" class:on={tab === id} aria-pressed={tab === id} data-tab={id} onclick={() => (tab = id)}>
+            {t(TAB_LABEL[id])}
+          </button>
+        {/each}
+      </div>
+      {#if tab === "current"}
+      {#if currentDevotionals.length === 0 && currentSchedules.length === 0}
+        <p class="hint first">{t("plans.empty")}</p>
       {/if}
-      {#each runningDevotionals as d (d.id)}
+      {#if currentDevotionals.length > 0}
+        <h3 class="sub">{t("devotional.heading")}</h3>
+      {/if}
+      {#each currentDevotionals as d (d.id)}
         <div class="plan-card" class:paused={d.paused}>
           <div class="plan-head">
             <span class="plan-name">{d.name}</span>
@@ -264,21 +315,10 @@
           </div>
         </div>
       {/each}
-      {#each offerableDevotionals as b (b.id)}
-        <button class="plan-builtin" onclick={() => s.startDevotional({ id: b.id, name: b.name })}>
-          <span class="plan-name">
-            {b.name}
-            {#if !b.translated}<span class="plan-note">{t("devotional.untranslated")}</span>{/if}
-          </span>
-          <span class="plan-add">{t("devotional.start")}</span>
-        </button>
-      {/each}
-
-      <h3 class="sub">{t("plans.running")}</h3>
-      {#if schedules.length === 0}
-        <p class="hint">{t("plans.empty")}</p>
+      {#if currentSchedules.length > 0}
+        <h3 class="sub">{t("plans.running")}</h3>
       {/if}
-      {#each schedules as p (p.id)}
+      {#each currentSchedules as p (p.id)}
         <div class="plan-card" class:paused={p.paused} data-plan={p.id}>
           <div class="plan-head">
             <span class="plan-name">
@@ -291,7 +331,8 @@
                I paused in March" from "the one I started fresh". -->
           <p class="plan-started">
             {t("plans.startedOn", { date: startedOn(p.started) })}{#if p.paused}
-              · {t("plans.pausedBadge")}{/if}
+              · {t("plans.pausedBadge")}{/if}{#if p.timesFinished > 0}
+              · {plural("plans.timesFinished.one", "plans.timesFinished.other", p.timesFinished, { n: nf.format(p.timesFinished) })}{/if}
           </p>
           {#if p.paused}
             <!-- No today line: a paused plan asks nothing. Where it will pick
@@ -312,6 +353,7 @@
                 <button onclick={() => s.setPlanPaused(p.id, true, planName(p))}>{t("plans.pause")}</button>
               {/if}
             {/if}
+            <button onclick={() => s.renamePlan(p.id, planName(p), p.named === true)}>{t("plans.rename")}</button>
             <button
               aria-expanded={lookOpen === p.id}
               aria-controls="plan-look-{p.id}"
@@ -392,10 +434,10 @@
           <p class="plan-done">{t("memorize.nothingDue")}</p>
         {/if}
       </div>
-
-      <h3 class="sub">{t("plans.available")}</h3>
+      {:else if tab === "start"}
+      <div class="first"></div>
       {#each offerable(plans) as b (b.id)}
-        <button class="plan-builtin" onclick={() => s.startPlan({ id: b.id, class: b.class, name: t(b.nameKey) })}>
+        <button class="plan-builtin" onclick={() => startBuiltin(b)}>
           <span class="plan-name">
             <svg class="plan-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={planIconPath(builtinIcon(b.id))} /></svg>
             {t(b.nameKey)}
@@ -415,6 +457,10 @@
         <div class="plan-card builder" data-surface="custom-plan">
           <div class="plan-head"><span class="plan-name">{t("plans.custom")}</span></div>
           <p class="hint">{t("plans.customHint")}</p>
+
+          <label class="rlabel name">{t("plans.name")}
+            <input type="text" maxlength="60" bind:value={ownName} aria-label={t("plans.name")} />
+          </label>
 
           <h4 class="bsub">{t("plans.customParts")}</h4>
           <div class="chips" role="group" aria-label={t("plans.customParts")}>
@@ -468,6 +514,79 @@
           </div>
         </div>
       {/if}
+
+      <h3 class="sub">{t("devotional.heading")}</h3>
+      {#if offerableDevotionals.length === 0 && runningDevotionals.length === 0}
+        <p class="hint">{t("devotional.noneYet")}</p>
+      {/if}
+      {#each offerableDevotionals as b (b.id)}
+        <button class="plan-builtin" onclick={() => startBooklet(b)}>
+          <span class="plan-name">
+            {b.name}
+            {#if !b.translated}<span class="plan-note">{t("devotional.untranslated")}</span>{/if}
+          </span>
+          <span class="plan-add">{t("devotional.start")}</span>
+        </button>
+      {/each}
+      {:else if tab === "finished"}
+      {#if finishedSchedules.length === 0 && finishedDevotionals.length === 0}
+        <p class="hint first">{t("plans.noneFinished")}</p>
+      {:else}
+        <div class="first"></div>
+      {/if}
+      <!-- A finished plan keeps its name, look and scope, and starts again
+           from day 1 counting only what is read from then on. -->
+      {#each finishedSchedules as p (p.id)}
+        <div class="plan-card" data-plan={p.id}>
+          <div class="plan-head">
+            <span class="plan-name">
+              <svg class="plan-icon" viewBox="0 0 24 24" aria-hidden="true" style={planColorStyle(p.color)}><path d={planIconPath(p.icon)} /></svg>
+              {planName(p)}
+            </span>
+            <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress[0], total: p.scheduleProgress[1] })}</span>
+          </div>
+          <p class="plan-done">
+            {plural("plans.timesFinished.one", "plans.timesFinished.other", p.timesFinished + 1, { n: nf.format(p.timesFinished + 1) })}
+          </p>
+          <div class="plan-actions">
+            <button class="primary" onclick={() => startAgain(p)}>{t("plans.again")}</button>
+            <button onclick={() => s.renamePlan(p.id, planName(p), p.named === true)}>{t("plans.rename")}</button>
+            <button class="danger" onclick={() => s.removePlan(p.id, planName(p))}>{t("plans.remove")}</button>
+          </div>
+        </div>
+      {/each}
+      {#each finishedDevotionals as d (d.id)}
+        <div class="plan-card" class:paused={d.paused}>
+          <div class="plan-head">
+            <span class="plan-name">{d.name}</span>
+            <span class="plan-prog">{t("devotional.progress", { done: d.daysDone, total: d.daysTotal })}</span>
+          </div>
+          <p class="plan-started">
+            {t("plans.startedOn", { date: startedOn(d.started) })}{#if d.paused}
+              · {t("plans.pausedBadge")}{/if}
+          </p>
+          {#if d.paused}
+            <!-- No day line: a paused booklet asks nothing, the plan stance. -->
+          {:else if d.today}
+            <button class="plan-today" onclick={() => s.openDevotional(d.id, d.today.day)}>
+              {t("devotional.dayOf", { day: d.today.day, total: d.daysTotal })} · {d.today.title}
+            </button>
+          {:else}
+            <p class="plan-done">{t("devotional.finished")}</p>
+          {/if}
+          <div class="plan-actions">
+            {#if d.today}
+              {#if d.paused}
+                <button onclick={() => s.setDevotionalPaused(d.id, false, d.name)}>{t("plans.resume")}</button>
+              {:else}
+                <button onclick={() => s.setDevotionalPaused(d.id, true, d.name)}>{t("plans.pause")}</button>
+              {/if}
+            {/if}
+            <button class="danger" onclick={() => s.stopDevotional(d.id, d.name)}>{t("plans.stop")}</button>
+          </div>
+        </div>
+      {/each}
+      {/if}
     </div>
   </div>
 </section>
@@ -502,6 +621,34 @@
   }
   .sub:first-child {
     margin-top: 10px;
+  }
+  /* The three tabs: equal chips across the column, above everything. */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 6px 0 0;
+  }
+  .tabs .chip {
+    padding: 9px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  /* Whatever leads a tab sits the same distance under the chips. */
+  .first {
+    margin-top: 18px;
+  }
+  .tabs + .sub {
+    margin-top: 18px;
+  }
+  .plan-actions {
+    flex-wrap: wrap;
+  }
+  .rlabel.name input {
+    width: 100%;
+    box-sizing: border-box;
   }
   .hint {
     color: var(--faded, #8a8276);

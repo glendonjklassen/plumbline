@@ -362,7 +362,7 @@ pub fn today<'a>(prayers: &'a [LoadedPrayer], today: &str, cap: u32) -> Vec<&'a 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrayerWindow {
-    /// `day`, `week`, `month` or `all`.
+    /// `day`, `week`, `month`, `year` or `all`.
     pub id: &'static str,
     /// Calendar days in the window, today included (never below 1).
     pub days: i64,
@@ -399,7 +399,13 @@ pub fn pace(prayers: &[LoadedPrayer], today: &str, since: Option<&str>) -> Optio
             prev_prayed_days: prev.map_or(0, |(a, b)| prayed.range(a..=b).count() as u32),
         }
     };
-    Some(vec![window("day", 1), window("week", 7), window("month", 30), window("all", (today - first).max(0) + 1)])
+    Some(vec![
+        window("day", 1),
+        window("week", 7),
+        window("month", 30),
+        window("year", crate::reading::YEAR_DAYS),
+        window("all", (today - first).max(0) + 1),
+    ])
 }
 
 /// Every day on which any prayer was marked prayed.
@@ -609,7 +615,7 @@ mod tests {
     }
 
     #[test]
-    fn pace_counts_each_day_prayed_once_over_four_windows() {
+    fn pace_counts_each_day_prayed_once_over_five_windows() {
         let home = scratch("pace");
         assert!(pace(&load(&home).0, "2026-11-25", None).is_none(), "no prayers, no windows");
         add(&home, "a", REQUEST, ID_A, "2026-11-01T00:00:00Z").unwrap();
@@ -618,18 +624,18 @@ mod tests {
             pace(&load(&home).0, today, None).unwrap().iter().map(|w| (w.days, w.prayed_days)).collect()
         };
         // Nothing prayed yet: the windows are there, and empty.
-        assert_eq!(days("2026-11-25"), [(1, 0), (7, 0), (30, 0), (25, 0)]);
+        assert_eq!(days("2026-11-25"), [(1, 0), (7, 0), (30, 0), (365, 0), (25, 0)]);
         // Two prayers on one day are one day prayed.
         for (id, on) in [(ID_A, "2026-11-25"), (ID_B, "2026-11-25"), (ID_A, "2026-11-20"), (ID_B, "2026-11-02")] {
             mark_prayed(&home, id, on).unwrap();
         }
-        assert_eq!(days("2026-11-25"), [(1, 1), (7, 2), (30, 3), (25, 3)]);
+        assert_eq!(days("2026-11-25"), [(1, 1), (7, 2), (30, 3), (365, 3), (25, 3)]);
         // The next day, today has not been prayed on.
-        assert_eq!(days("2026-11-26"), [(1, 0), (7, 2), (30, 3), (26, 3)]);
+        assert_eq!(days("2026-11-26"), [(1, 0), (7, 2), (30, 3), (365, 3), (26, 3)]);
         // All time is the reader's time with the app, not the prayer list's
         // age: started 18 August, 100 days through 25 November. A start on
         // file that is later than the first prayer does not shorten it.
-        let all = |since: &str| pace(&load(&home).0, "2026-11-25", Some(since)).unwrap()[3].clone();
+        let all = |since: &str| pace(&load(&home).0, "2026-11-25", Some(since)).unwrap()[4].clone();
         assert_eq!((all("2026-08-18").days, all("2026-08-18").prayed_days), (100, 3));
         assert_eq!(all("2026-11-20").days, 25);
         assert_eq!(all("not a date").days, 25);
@@ -646,8 +652,8 @@ mod tests {
                 .map(|w| (w.prev_days, w.prev_prayed_days))
                 .collect()
         };
-        assert_eq!(prev(Some("2026-08-18")), [(7, 1), (7, 0), (30, 0), (0, 0)]);
-        assert_eq!(prev(None), [(7, 1), (7, 0), (0, 0), (0, 0)]);
+        assert_eq!(prev(Some("2026-08-18")), [(7, 1), (7, 0), (30, 0), (0, 0), (0, 0)]);
+        assert_eq!(prev(None), [(7, 1), (7, 0), (0, 0), (0, 0), (0, 0)]);
         // The strip, 19th to 25th: prayed on the 20th and the 25th.
         assert_eq!(recent(&load(&home).0, "2026-11-25").unwrap(), [0, 1, 0, 0, 0, 0, 1]);
         let _ = std::fs::remove_dir_all(&home);

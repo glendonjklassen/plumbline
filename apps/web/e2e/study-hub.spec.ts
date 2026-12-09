@@ -25,68 +25,34 @@ async function countOn(page: Page, cardName: string): Promise<string | null> {
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-test("the band carries the running plan and today's chapters", async ({ page }) => {
-  await boot(page);
-  await page.evaluate(async () => {
-    await (window as any).__plumbline.engine.planStart("bible-365", "2026-08-13T12:00:00Z");
-  });
-  await openStudy(page);
-
-  const band = page.locator('section.band[aria-label="In progress"]');
-  // Day one of the whole-Bible plan is Genesis 1–4, and the hub says so rather than making
-  // the reader open Plans to find out.
-  await expect(band).toContainText("The whole Bible in a year", { timeout: 15_000 });
-  // `chapterSpan` collapses a run into one span, so a Gen 1–4 day reads "Genesis 1–4"
-  // rather than four names — day-numbered like the chip, so a reader working ahead can see
-  // the day advance.
-  await expect(band).toContainText("Day 1 · Genesis 1–4");
-});
-
-test("a paused plan asks for nothing, so it is not in the band at all", async ({ page }) => {
+// Plans are on the Plans screen, not rows of the Study page (maintainer,
+// 2026-12-08: three running plans were three rows under the Plans door). The
+// door counts the plans with something to read today.
+//
+// Can it fail? Three plans run and one is paused, so the count must be exactly
+// 2: a door that counts every running plan says 3, one that counts none shows
+// no count, and a row per plan puts a plan's name in the band.
+test("running plans are counted on the Plans door and have no rows on the Study page", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
-    await s.engine.planStart("bible-365", "2026-08-13T12:00:00Z");
-    await s.engine.planSetPaused("bible-365", true);
-  });
-  await openStudy(page);
-
-  // The band answers "what needs reading" and a paused plan needs nothing, so its row is
-  // absent rather than present-and-greyed: naming chapters it is not asking for would read
-  // as asking for them.
-  const band = page.locator('section.band[aria-label="In progress"]');
-  await expect(band).not.toContainText("The whole Bible in a year", { timeout: 15_000 });
-  await expect(band).not.toContainText("Genesis 1");
-});
-
-// The band read `running[0]`, so a reader with three schedules saw one of them and no sign
-// the others existed. Every plan gets a row, in order, each naming what it still wants.
-test("every running plan gets its own row, in order", async ({ page }) => {
-  await boot(page);
-  await page.evaluate(async () => {
-    const s = (window as any).__plumbline;
-    // Three different classes, which is what lets them run at once: starting a plan only
-    // replaces its own class occupant (core::plan CLASS_*).
+    // Three different classes, which is what lets them run at once.
     await s.engine.planStart("bible-365", "2026-08-13T12:00:00Z");
     await s.engine.planStart("nt-90", "2026-08-13T12:00:00Z");
     await s.engine.planStart("psalms-proverbs-30", "2026-08-13T12:00:00Z");
+    await s.engine.planSetPaused("psalms-proverbs-30", true);
   });
   await openStudy(page);
 
-  const rows = page.locator(".band .row");
-  await expect.poll(async () => rows.count(), { timeout: 15_000 }).toBe(3);
-
-  // Each row names its own plan and its own chapters: three plans, three different books —
-  // the assertion `running[0]` failed.
-  const text = await page.locator('section.band[aria-label="In progress"]').innerText();
-  expect(text).toContain("The whole Bible in a year\nDay 1 · Genesis 1\u20134");
-  expect(text).toContain("The New Testament in 90 days\nDay 1 · Matthew 1\u20134");
-  expect(text).toContain("Psalms & Proverbs in a month\nDay 1 · Psalms 1\u20139");
+  await expect(page.locator('[data-lead="plans"] .ex-count')).toHaveText("2", { timeout: 15_000 });
+  const band = page.locator('section.band[aria-label="In progress"]');
+  await expect(band).not.toContainText("The whole Bible in a year");
+  await expect(band).not.toContainText("Genesis 1");
 });
 
 // A concept study is a plan in the same list but not a schedule: no day, no chapters, no
 // builtin — so the old `running[0]` read could put its raw id on screen as a plan name.
-test("a concept study is not a schedule, and never appears in the band", async ({ page }) => {
+test("a concept study is not a schedule, and is not counted on the Plans door", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
@@ -95,9 +61,10 @@ test("a concept study is not a schedule, and never appears in the band", async (
   });
   await openStudy(page);
 
-  const rows = page.locator(".band .row");
-  await expect.poll(async () => rows.count(), { timeout: 15_000 }).toBe(1);
-  await expect(page.locator('section.band[aria-label="In progress"]')).toContainText("The whole Bible in a year");
+  // The door counts the schedule and not the study: 1, where a count of
+  // every running plan says 2. A study merely on file has no band row either.
+  await expect(page.locator('[data-lead="plans"] .ex-count')).toHaveText("1", { timeout: 15_000 });
+  await expect(page.locator('section.band[aria-label="In progress"]')).not.toContainText("grace");
 });
 
 // The Concept Study is a hub card of its own, and the sweep the reader is IN is a band
@@ -281,8 +248,8 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   expect(Number.parseFloat(width)).toBeLessThan(6);
 
   // The pace rides the same read: fifty chapters logged on one day in 2026-08 lie
-  // outside the week and the month, so those windows read zero and "All time"
-  // carries them. Chapters a day is a real average over the days since that date.
+  // outside the week and the month, so those windows read zero; the year holds
+  // them as a figure per day and "All time" as totals.
   const pace = page.locator('[data-surface="pace"]');
   await expect(pace).toBeVisible();
   await pace.locator(".chip", { hasText: "7 days" }).click();
@@ -309,15 +276,19 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   await expect(pace.locator('[data-trend]:not([data-trend="none"])')).toHaveCount(0);
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "No earlier period to compare");
-  const line = (await pace.locator(".pace-line").nth(1).textContent()) ?? "";
-  const perDay = Number.parseFloat(line.replace(",", "."));
-  expect(perDay).toBeGreaterThan(0);
-  expect(perDay).toBeLessThan(50);
-  // Words a day is the chapters' own words, not a constant: Genesis 1–50 is
-  // about 38,000 words, spread over the days since that date.
+  // All time is totals, not a figure per day (maintainer, 2026-12-08): the
+  // fifty chapters and their own words, Genesis being about 38,000. An average
+  // over the days since that date reads under 1 chapter and under 1,000 words,
+  // and says "a day".
+  await expect(pace.locator(".pace-line").nth(1)).toHaveText("50 chapters");
+  await expect(reading).not.toContainText("a day");
   const words = Number.parseInt(((await pace.locator(".pace-line").nth(0).textContent()) ?? "").replace(/[^\d]/g, ""), 10);
-  expect(words).toBeGreaterThan(10);
-  expect(words).toBeLessThan(38_000);
+  expect(words).toBeGreaterThan(30_000);
+  expect(words).toBeLessThan(45_000);
+  // The year is a figure per day, as the 7 and the 30 days are.
+  await pace.locator(".chip", { hasText: "Year" }).click();
+  await expect(pace.locator(".pace-line").nth(1)).toHaveText(/ chapters a day$/);
+  await pace.locator(".chip", { hasText: "All time" }).click();
   // The window picked survives a revisit (a per-viewer convenience).
   await page.reload();
   await openStudy(page);
@@ -567,7 +538,7 @@ test("all time carries the tick and its shine for a practice over its bar", asyn
 // columns changed places between "Today" and the longer windows).
 //
 // Can it fail? At a phone's width, with reading only: "Today" carries the star
-// (a chapter today against none in the 7 days before) and "All time" carries
+// (a chapter today against none in the 7 days before) and "Year" carries
 // the dotted ring and the three dots, and its lines are longer. The card must be the same
 // height on both and the chips in the same place. With the mark beside the
 // title and the chips sharing its row, the chips drop a line when the star is
@@ -591,8 +562,11 @@ test("the activity card holds its shape across chips at a phone's width", async 
   await pace.locator(".chip", { hasText: "Today" }).click();
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
   const withMark = await shape();
-  await pace.locator(".chip", { hasText: "All time" }).click();
+  await pace.locator(".chip", { hasText: "Year" }).click();
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   await expect(pace).toContainText("a day");
+  expect(await shape()).toEqual(withMark);
+  await pace.locator(".chip", { hasText: "All time" }).click();
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   expect(await shape()).toEqual(withMark);
 });

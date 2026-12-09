@@ -10,7 +10,7 @@
 //! | tags | matched by id (else name); members are a union; the newer tag names it |
 //! | weaves | matched by id (else name); links are a union |
 //! | threads, memory cards | the newer one wins, whole |
-//! | plans, devotional runs | done days are a union |
+//! | plans, devotional runs | done days are a union; a plan started again stands over its earlier run |
 //! | reading | per chapter: furthest reached, longest dwell, latest dates; the day ledger takes each day's larger count |
 //! | hymn favourites | a union, each star at its earlier stamp |
 //! | prayers | matched by id; the newer edit wins; days prayed are a union |
@@ -630,6 +630,18 @@ fn runs(
                     }
                     continue;
                 };
+                // Two runs of one plan (v0.97.0): a plan started again keeps
+                // its file and counts reading from the day it began again
+                // (`countFrom`). The run counting from the later day stands
+                // whole; a union would hand it the days of the run it
+                // replaced. `started` cannot tell them apart: two devices
+                // following one plan each started it at their own moment.
+                if str_of(&lv, "countFrom") != str_of(&iv, "countFrom") {
+                    if str_of(&iv, "countFrom") > str_of(&lv, "countFrom") {
+                        out.put(p.to_string(), im[p].to_vec());
+                    }
+                    continue;
+                }
                 let mut v = lv.clone();
                 let mut days: Vec<u64> = [&lv, &iv]
                     .iter()

@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Light,
-    Dark,
     Night,
     /// Named presets, inspired by well-known editor themes and tuned to clear
     /// the same WCAG-AA bar the built-ins do. Dark unless noted. (`parse` still
@@ -26,6 +25,7 @@ pub enum Theme {
     SolarizedDark,
     Gruvbox,
     Nord,
+    NordLight,
     OneDark,
     Sepia,
     CatppuccinMocha,
@@ -46,12 +46,12 @@ impl Theme {
     pub fn token(self) -> &'static str {
         match self {
             Theme::Light => "light",
-            Theme::Dark => "dark",
             Theme::Night => "night",
             Theme::SolarizedLight => "solarized-light",
             Theme::SolarizedDark => "solarized-dark",
             Theme::Gruvbox => "gruvbox",
             Theme::Nord => "nord",
+            Theme::NordLight => "nord-light",
             Theme::OneDark => "one-dark",
             Theme::Sepia => "sepia",
             Theme::CatppuccinMocha => "catppuccin-mocha",
@@ -68,7 +68,8 @@ impl Theme {
     pub fn parse(t: &str) -> Option<Theme> {
         match t {
             "light" => Some(Theme::Light),
-            "dark" => Some(Theme::Dark),
+            // Retired 2026-12-08: the warm brown dark. Nord is the dark theme.
+            "dark" => Some(Theme::Nord),
             "night" => Some(Theme::Night),
             // Retired; a config that stored it lands on its nearest neighbour.
             "darcula" => Some(Theme::OneDark),
@@ -76,6 +77,7 @@ impl Theme {
             "solarized-dark" => Some(Theme::SolarizedDark),
             "gruvbox" => Some(Theme::Gruvbox),
             "nord" => Some(Theme::Nord),
+            "nord-light" => Some(Theme::NordLight),
             "one-dark" => Some(Theme::OneDark),
             "sepia" => Some(Theme::Sepia),
             "catppuccin-mocha" => Some(Theme::CatppuccinMocha),
@@ -95,6 +97,7 @@ impl Theme {
         !matches!(
             self,
             Theme::Light
+                | Theme::NordLight
                 | Theme::SolarizedLight
                 | Theme::Sepia
                 | Theme::CatppuccinLatte
@@ -105,19 +108,19 @@ impl Theme {
 }
 
 /// What the *user* chose. `System` follows the OS light/dark preference; the
-/// shell resolves it to a concrete [`Theme`] (choosing `Dark`, not `Night`, for
+/// shell resolves it to a concrete [`Theme`] (choosing `Nord`, not `Night`, for
 /// a dark system — night is an explicit opt-in).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThemeChoice {
     #[default]
     System,
     Light,
-    Dark,
     Night,
     SolarizedLight,
     SolarizedDark,
     Gruvbox,
     Nord,
+    NordLight,
     OneDark,
     Sepia,
     CatppuccinMocha,
@@ -136,12 +139,12 @@ impl ThemeChoice {
         match self {
             ThemeChoice::System => "system",
             ThemeChoice::Light => "light",
-            ThemeChoice::Dark => "dark",
             ThemeChoice::Night => "night",
             ThemeChoice::SolarizedLight => "solarized-light",
             ThemeChoice::SolarizedDark => "solarized-dark",
             ThemeChoice::Gruvbox => "gruvbox",
             ThemeChoice::Nord => "nord",
+            ThemeChoice::NordLight => "nord-light",
             ThemeChoice::OneDark => "one-dark",
             ThemeChoice::Sepia => "sepia",
             ThemeChoice::CatppuccinMocha => "catppuccin-mocha",
@@ -159,7 +162,8 @@ impl ThemeChoice {
         match t {
             "system" => Some(ThemeChoice::System),
             "light" => Some(ThemeChoice::Light),
-            "dark" => Some(ThemeChoice::Dark),
+            // Retired; see `Theme::parse`.
+            "dark" => Some(ThemeChoice::Nord),
             "night" => Some(ThemeChoice::Night),
             // Retired; see `Theme::parse`.
             "darcula" => Some(ThemeChoice::OneDark),
@@ -167,6 +171,7 @@ impl ThemeChoice {
             "solarized-dark" => Some(ThemeChoice::SolarizedDark),
             "gruvbox" => Some(ThemeChoice::Gruvbox),
             "nord" => Some(ThemeChoice::Nord),
+            "nord-light" => Some(ThemeChoice::NordLight),
             "one-dark" => Some(ThemeChoice::OneDark),
             "sepia" => Some(ThemeChoice::Sepia),
             "catppuccin-mocha" => Some(ThemeChoice::CatppuccinMocha),
@@ -186,12 +191,12 @@ impl ThemeChoice {
     pub fn resolve(self, system_dark: bool) -> Theme {
         match self {
             ThemeChoice::Light => Theme::Light,
-            ThemeChoice::Dark => Theme::Dark,
             ThemeChoice::Night => Theme::Night,
             ThemeChoice::SolarizedLight => Theme::SolarizedLight,
             ThemeChoice::SolarizedDark => Theme::SolarizedDark,
             ThemeChoice::Gruvbox => Theme::Gruvbox,
             ThemeChoice::Nord => Theme::Nord,
+            ThemeChoice::NordLight => Theme::NordLight,
             ThemeChoice::OneDark => Theme::OneDark,
             ThemeChoice::Sepia => Theme::Sepia,
             ThemeChoice::CatppuccinMocha => Theme::CatppuccinMocha,
@@ -205,22 +210,22 @@ impl ThemeChoice {
             ThemeChoice::HighContrast => Theme::HighContrast,
             ThemeChoice::System => {
                 if system_dark {
-                    Theme::Dark
+                    Theme::Nord
                 } else {
-                    Theme::Light
+                    Theme::NordLight
                 }
             }
         }
     }
-    /// The next choice when cycling the header toggle (light → dark → night →
+    /// The next choice when cycling the header toggle (Nord Light → Nord → night →
     /// system → light). The named presets are Settings-only and sit outside the
     /// cycle — cycling out of one returns to `System`.
     pub fn next(self) -> ThemeChoice {
         match self {
-            ThemeChoice::Light => ThemeChoice::Dark,
-            ThemeChoice::Dark => ThemeChoice::Night,
+            ThemeChoice::NordLight => ThemeChoice::Nord,
+            ThemeChoice::Nord => ThemeChoice::Night,
             ThemeChoice::Night => ThemeChoice::System,
-            ThemeChoice::System => ThemeChoice::Light,
+            ThemeChoice::System => ThemeChoice::NordLight,
             _ => ThemeChoice::System,
         }
     }
@@ -229,12 +234,12 @@ impl ThemeChoice {
         match self {
             ThemeChoice::System => "Theme: system",
             ThemeChoice::Light => "Theme: light",
-            ThemeChoice::Dark => "Theme: dark",
             ThemeChoice::Night => "Theme: night",
             ThemeChoice::SolarizedLight => "Theme: Solarized Light",
             ThemeChoice::SolarizedDark => "Theme: Solarized Dark",
             ThemeChoice::Gruvbox => "Theme: Gruvbox",
             ThemeChoice::Nord => "Theme: Nord",
+            ThemeChoice::NordLight => "Theme: Nord Light",
             ThemeChoice::OneDark => "Theme: One Dark",
             ThemeChoice::Sepia => "Theme: Sepia",
             ThemeChoice::CatppuccinMocha => "Theme: Catppuccin Mocha",
@@ -370,43 +375,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_teal: "#136c65".into(),
             plan_sky: "#1f61ad".into(),
             plan_violet: "#8c26d5".into(),
-        },
-        // Candlelight-warm dark: brown-charcoal paper, near-white ink, a
-        // brighter gold that holds contrast on the dark ground.
-        Theme::Dark => Palette {
-            dark: true,
-            paper: "#1f1b16".into(),
-            ink: "#f5f1e8".into(),
-            faded: "#9a9385".into(),
-            // Barely below the ink: on dark paper a dimmed added-word grey reads
-            // as damage. The italic slant carries the distinction.
-            added: "#e7e0d0".into(),
-            divine: "#d8b48c".into(),
-            title_ink: "#b8aa90".into(),
-            gold: "#c8a24e".into(),
-            section: "#b8975a".into(),
-            tier_god: "#c8a24e".into(),
-            tier_human: "#8fb389".into(),
-            tier_machine: "#9a9a9a".into(),
-            // A hair brighter than #d0705e, which was 4.46:1 on the popup paper.
-            tier_research: "#d17261".into(),
-            mono: "#9a9a9a".into(),
-            morph: "#b0a06a".into(),
-            lemma: "#c0a878".into(),
-            rule: "#4a4234".into(),
-            popup_paper: "#2a251e".into(),
-            pane_nav_bg: "#262019".into(),
-            strip_bg: "#262019".into(),
-            pin: "#6a9bd8".into(),
-            read_unread: "#e0bb45".into(),
-            read_partial: "#c07a3c".into(),
-            read_done: "#8fb389".into(),
-            plan_rose: "#dd7587".into(),
-            plan_amber: "#e37738".into(),
-            plan_moss: "#4aa82a".into(),
-            plan_teal: "#29a59b".into(),
-            plan_sky: "#6098d7".into(),
-            plan_violet: "#b67cde".into(),
         },
         // True-black night (OLED): pure-black paper, everything else tuned for it.
         Theme::Night => Palette {
@@ -715,6 +683,41 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#79a8de".into(),
             plan_violet: "#c191e3".into(),
         },
+        // Nord on its own Snow Storm ground (2026-12-08): what a light device
+        // gets, as Nord is what a dark one gets. Polar Night for ink, the
+        // Aurora hues darkened to clear AA on every surface.
+        Theme::NordLight => Palette {
+            dark: false,
+            paper: "#eceff4".into(),
+            ink: "#2e3440".into(),
+            faded: "#4c566a".into(),
+            added: "#505a6e".into(),
+            divine: "#8f3d22".into(),
+            title_ink: "#48526a".into(),
+            gold: "#6b5210".into(),
+            section: "#655216".into(),
+            tier_god: "#6b5210".into(),
+            tier_human: "#3b6327".into(),
+            tier_machine: "#515b6e".into(),
+            tier_research: "#a3303f".into(),
+            mono: "#515b6e".into(),
+            morph: "#665618".into(),
+            lemma: "#5c5430".into(),
+            rule: "#c8ced9".into(),
+            popup_paper: "#e5e9f0".into(),
+            pane_nav_bg: "#e1e6ee".into(),
+            strip_bg: "#dde2eb".into(),
+            pin: "#2f5f9e".into(),
+            read_unread: "#6b5210".into(),
+            read_partial: "#8f3d22".into(),
+            read_done: "#3b6327".into(),
+            plan_rose: "#a81d35".into(),
+            plan_amber: "#8f3f10".into(),
+            plan_moss: "#276412".into(),
+            plan_teal: "#11615a".into(),
+            plan_sky: "#1b579c".into(),
+            plan_violet: "#7f22c2".into(),
+        },
         // Atom / VS Code "One Dark": blue-grey ground, soft red/green/yellow/blue.
         Theme::OneDark => Palette {
             dark: true,
@@ -966,7 +969,7 @@ mod tests {
     /// tests, so a theme added to `palette()` cannot skip either check.
     pub(super) const ALL_THEMES: [Theme; 18] = [
         Theme::Light,
-        Theme::Dark,
+        Theme::NordLight,
         Theme::Night,
         Theme::SolarizedLight,
         Theme::SolarizedDark,
@@ -993,7 +996,6 @@ mod tests {
         for c in [
             ThemeChoice::System,
             ThemeChoice::Light,
-            ThemeChoice::Dark,
             ThemeChoice::Night,
             ThemeChoice::SolarizedLight,
             ThemeChoice::SolarizedDark,
@@ -1022,18 +1024,21 @@ mod tests {
 
     #[test]
     fn system_resolves_and_cycle_visits_all() {
-        assert_eq!(ThemeChoice::System.resolve(false), Theme::Light);
-        assert_eq!(ThemeChoice::System.resolve(true), Theme::Dark);
+        assert_eq!(ThemeChoice::System.resolve(false), Theme::NordLight);
+        assert_eq!(ThemeChoice::System.resolve(true), Theme::Nord);
+        // The retired brown dark reads as Nord wherever it was stored.
+        assert_eq!(ThemeChoice::parse("dark"), Some(ThemeChoice::Nord));
+        assert_eq!(Theme::parse("dark"), Some(Theme::Nord));
         assert_eq!(ThemeChoice::Night.resolve(false), Theme::Night);
         // Cycling touches every choice.
         let mut seen = std::collections::HashSet::new();
-        let mut c = ThemeChoice::Light;
+        let mut c = ThemeChoice::NordLight;
         for _ in 0..4 {
             seen.insert(c.token());
             c = c.next();
         }
         assert_eq!(seen.len(), 4);
-        assert_eq!(c, ThemeChoice::Light); // back to start
+        assert_eq!(c, ThemeChoice::NordLight); // back to start
     }
 
     /// The light anchors that must not drift: paper and ink, the tier-God/gold

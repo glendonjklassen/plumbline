@@ -805,7 +805,7 @@ pub fn activity_by_day(cards: &HashMap<VRef, Card>) -> Vec<DayActivity> {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryWindow {
-    /// `day`, `week`, `month` or `all`.
+    /// `day`, `week`, `month`, `year` or `all`.
     pub id: &'static str,
     /// Calendar days in the window, today included (never below 1).
     pub days: i64,
@@ -948,7 +948,13 @@ pub fn pace(cards: &HashMap<VRef, Card>, now: &str, since: Option<&str>) -> Opti
             prev_kept: prev.map_or(0, |(a, b)| upkeep.kept(a, b)),
         }
     };
-    Some(vec![window("day", 1), window("week", 7), window("month", 30), window("all", (today - first).max(0) + 1)])
+    Some(vec![
+        window("day", 1),
+        window("week", 7),
+        window("month", 30),
+        window("year", crate::reading::YEAR_DAYS),
+        window("all", (today - first).max(0) + 1),
+    ])
 }
 
 /// Coverage rolled up to the 8 canon sections (Law … Revelation) — a compact
