@@ -181,8 +181,10 @@ export class Session {
    *  including the one legacy alias. */
   readonly resolvedTheme = $derived.by((): string => {
     const raw = String(this.config.theme ?? "system");
-    const t = raw === "darcula" ? "one-dark" : raw;
-    const system = this.systemDark ? "dark" : "light";
+    // Two retired tokens: "darcula", and "dark" — the warm brown dark, gone
+    // 2026-12-08. Nord is the dark theme, and what a dark device gets.
+    const t = raw === "darcula" ? "one-dark" : raw === "dark" ? "nord" : raw;
+    const system = this.systemDark ? "nord" : "nord-light";
     if (t === "system") return system;
     return Object.hasOwn(this.#palettes, t) ? t : system;
   });

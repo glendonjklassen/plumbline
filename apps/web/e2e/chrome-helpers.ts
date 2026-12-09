@@ -14,7 +14,7 @@ import { expect, type Page } from "@playwright/test";
 
 /** An established profile on the read screen, dark device, dark reader theme —
  *  the case where the theme's own surfaces and the two fixed-light screens
- *  disagree. Theme::Dark's paneNavBg is #262019. */
+ *  disagree. Theme::Nord's paneNavBg is #292e39. */
 export async function bootDark(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -22,7 +22,7 @@ export async function bootDark(page: Page): Promise<void> {
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
   // The CHOICE, and nothing else: the writers are $effects, and a test that
   // called one by hand would be testing a path the app no longer takes.
-  await page.evaluate(() => ((window as any).__plumbline.config.theme = "dark"));
+  await page.evaluate(() => ((window as any).__plumbline.config.theme = "nord"));
   await settled(page);
 }
 

@@ -9,11 +9,12 @@ import { settleBackground } from "./settle";
 
 async function boot(page: Page): Promise<void> {
   // The tints below are the LIGHT theme's hues. A device that has never chosen
-  // a theme opens in Nord (`config::DEFAULT_THEME`), so this reader is one who
-  // follows the device — set the way the app itself remembers the choice.
+  // a theme opens in Nord (`config::DEFAULT_THEME`), and one that follows the
+  // device in Nord or Nord Light, so this reader is one who chose Light — set
+  // the way the app itself remembers the choice.
   await page.addInitScript(() => {
     try {
-      if (!localStorage.getItem("plumbline:themeChoice")) localStorage.setItem("plumbline:themeChoice", "system");
+      if (!localStorage.getItem("plumbline:themeChoice")) localStorage.setItem("plumbline:themeChoice", "light");
     } catch {
       /* storage blocked: the assertions below will say so */
     }

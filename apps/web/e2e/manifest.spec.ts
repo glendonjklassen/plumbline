@@ -82,7 +82,7 @@ const KNOWN_CATEGORIES = [
  *  Read rather than hardcoded on purpose: the browser chrome and the page it
  *  frames must be the SAME colour, and the light palette already moved once
  *  (2026-07-29, the WCAG pass). A copied hex would have survived that silently. */
-function corePaper(theme: "Light" | "Dark" | "Night"): string {
+function corePaper(theme: "Light" | "NordLight" | "Nord" | "Night"): string {
   const src = readFileSync(new URL("../../../crates/core/src/theme.rs", import.meta.url), "utf8");
   const arm = src.split(`Theme::${theme} => Palette {`)[1];
   if (!arm) throw new Error(`theme.rs has no Theme::${theme} palette arm — this test needs updating`);
@@ -92,7 +92,11 @@ function corePaper(theme: "Light" | "Dark" | "Night"): string {
 }
 
 const LIGHT_PAPER = corePaper("Light");
-const DARK_PAPER = corePaper("Dark");
+// What a device that follows its scheme opens in: Nord Light and Nord
+// (`ThemeChoice::System`, 2026-12-08). The icons and the manifest keep the
+// cream of `Theme::Light`, which is the mark's own ground.
+const SYSTEM_LIGHT_PAPER = corePaper("NordLight");
+const DARK_PAPER = corePaper("Nord");
 
 type Manifest = {
   id?: string;
@@ -408,14 +412,14 @@ test("the browser chrome follows the reader's colour scheme", async ({ page }) =
   );
   expect(
     tags[0],
-    `the light theme-color is not theme.rs's Theme::Light paper (${LIGHT_PAPER}) — the browser chrome would sit a shade off the page it frames`,
-  ).toContain(`content="${LIGHT_PAPER}"`);
+    `the light theme-color is not theme.rs's Theme::NordLight paper (${SYSTEM_LIGHT_PAPER}) — the browser chrome would sit a shade off the page it frames`,
+  ).toContain(`content="${SYSTEM_LIGHT_PAPER}"`);
   expect(tags[1], "the second theme-color must be scoped to the dark scheme").toContain(
     'media="(prefers-color-scheme: dark)"',
   );
   expect(
     tags[1],
-    `the dark theme-color is not theme.rs's Theme::Dark paper (${DARK_PAPER}) — that is what ThemeChoice::System resolves a dark device to`,
+    `the dark theme-color is not theme.rs's Theme::Nord paper (${DARK_PAPER}) — that is what ThemeChoice::System resolves a dark device to`,
   ).toContain(`content="${DARK_PAPER}"`);
 
   // And they resolve the way the spec says: the first tag whose media matches

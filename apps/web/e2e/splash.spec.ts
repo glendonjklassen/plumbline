@@ -33,7 +33,7 @@ import { serveStubWorkers, STUB_WORKER_URL_JS } from "./stub-worker";
  *  palette has already moved once under this app (the WCAG pass, 2026-07-29). A
  *  copied hex would have survived that silently, which is exactly the class of
  *  drift this file exists to catch. */
-function coreHex(theme: "Light" | "Dark", role: string): string {
+function coreHex(theme: "NordLight" | "Nord", role: string): string {
   const src = readFileSync(new URL("../../../crates/core/src/theme.rs", import.meta.url), "utf8");
   const arm = src.split(`Theme::${theme} => Palette {`)[1];
   if (!arm) throw new Error(`theme.rs has no Theme::${theme} palette arm — this test needs updating`);
@@ -116,7 +116,7 @@ test("the splash paints last session's palette, before any engine exists", async
   });
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("plumbline:palette")), { timeout: 15_000 })
-    .toContain(coreHex("Dark", "paper"));
+    .toContain(coreHex("Nord", "paper"));
 
   // Now come back with no engine at all.
   await noEngine(page);
@@ -134,7 +134,7 @@ test("the splash paints last session's palette, before any engine exists", async
     "a session was created, so this measured applyTheme() and not the pre-paint read",
   ).toBe(true);
 
-  await expect(page.locator(".splash")).toHaveCSS("background-color", rgb(coreHex("Dark", "paper")));
+  await expect(page.locator(".splash")).toHaveCSS("background-color", rgb(coreHex("Nord", "paper")));
 });
 });
 
@@ -153,7 +153,7 @@ test.describe("a first-ever visit on a dark device", () => {
       await page.evaluate(() => localStorage.getItem("plumbline:palette")),
       "this device already had a stored palette, so it is not testing a first visit",
     ).toBeNull();
-    await expect(page.locator(".splash")).toHaveCSS("background-color", rgb(coreHex("Dark", "paper")));
+    await expect(page.locator(".splash")).toHaveCSS("background-color", rgb(coreHex("Nord", "paper")));
   });
 });
 
@@ -172,8 +172,8 @@ test("the pre-paint defaults in index.html are the core's own palette", () => {
   expect(dark, "index.html's pre-paint defaults no longer honour a dark device").toBeTruthy();
 
   for (const [theme, block] of [
-    ["Light", light],
-    ["Dark", dark],
+    ["NordLight", light],
+    ["Nord", dark],
   ] as const) {
     for (const role of ROLES) {
       const want = coreHex(theme, role);

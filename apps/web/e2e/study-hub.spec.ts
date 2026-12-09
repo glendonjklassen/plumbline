@@ -25,68 +25,34 @@ async function countOn(page: Page, cardName: string): Promise<string | null> {
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-test("the band carries the running plan and today's chapters", async ({ page }) => {
-  await boot(page);
-  await page.evaluate(async () => {
-    await (window as any).__plumbline.engine.planStart("bible-365", "2026-08-13T12:00:00Z");
-  });
-  await openStudy(page);
-
-  const band = page.locator('section.band[aria-label="In progress"]');
-  // Day one of the whole-Bible plan is Genesis 1–4, and the hub says so rather than making
-  // the reader open Plans to find out.
-  await expect(band).toContainText("The whole Bible in a year", { timeout: 15_000 });
-  // `chapterSpan` collapses a run into one span, so a Gen 1–4 day reads "Genesis 1–4"
-  // rather than four names — day-numbered like the chip, so a reader working ahead can see
-  // the day advance.
-  await expect(band).toContainText("Day 1 · Genesis 1–4");
-});
-
-test("a paused plan asks for nothing, so it is not in the band at all", async ({ page }) => {
+// Plans are on the Plans screen, not rows of the Study page (maintainer,
+// 2026-12-08: three running plans were three rows under the Plans door). The
+// door counts the plans with something to read today.
+//
+// Can it fail? Three plans run and one is paused, so the count must be exactly
+// 2: a door that counts every running plan says 3, one that counts none shows
+// no count, and a row per plan puts a plan's name in the band.
+test("running plans are counted on the Plans door and have no rows on the Study page", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
-    await s.engine.planStart("bible-365", "2026-08-13T12:00:00Z");
-    await s.engine.planSetPaused("bible-365", true);
-  });
-  await openStudy(page);
-
-  // The band answers "what needs reading" and a paused plan needs nothing, so its row is
-  // absent rather than present-and-greyed: naming chapters it is not asking for would read
-  // as asking for them.
-  const band = page.locator('section.band[aria-label="In progress"]');
-  await expect(band).not.toContainText("The whole Bible in a year", { timeout: 15_000 });
-  await expect(band).not.toContainText("Genesis 1");
-});
-
-// The band read `running[0]`, so a reader with three schedules saw one of them and no sign
-// the others existed. Every plan gets a row, in order, each naming what it still wants.
-test("every running plan gets its own row, in order", async ({ page }) => {
-  await boot(page);
-  await page.evaluate(async () => {
-    const s = (window as any).__plumbline;
-    // Three different classes, which is what lets them run at once: starting a plan only
-    // replaces its own class occupant (core::plan CLASS_*).
+    // Three different classes, which is what lets them run at once.
     await s.engine.planStart("bible-365", "2026-08-13T12:00:00Z");
     await s.engine.planStart("nt-90", "2026-08-13T12:00:00Z");
     await s.engine.planStart("psalms-proverbs-30", "2026-08-13T12:00:00Z");
+    await s.engine.planSetPaused("psalms-proverbs-30", true);
   });
   await openStudy(page);
 
-  const rows = page.locator(".band .row");
-  await expect.poll(async () => rows.count(), { timeout: 15_000 }).toBe(3);
-
-  // Each row names its own plan and its own chapters: three plans, three different books —
-  // the assertion `running[0]` failed.
-  const text = await page.locator('section.band[aria-label="In progress"]').innerText();
-  expect(text).toContain("The whole Bible in a year\nDay 1 · Genesis 1\u20134");
-  expect(text).toContain("The New Testament in 90 days\nDay 1 · Matthew 1\u20134");
-  expect(text).toContain("Psalms & Proverbs in a month\nDay 1 · Psalms 1\u20139");
+  await expect(page.locator('[data-lead="plans"] .ex-count')).toHaveText("2", { timeout: 15_000 });
+  const band = page.locator('section.band[aria-label="In progress"]');
+  await expect(band).not.toContainText("The whole Bible in a year");
+  await expect(band).not.toContainText("Genesis 1");
 });
 
 // A concept study is a plan in the same list but not a schedule: no day, no chapters, no
 // builtin — so the old `running[0]` read could put its raw id on screen as a plan name.
-test("a concept study is not a schedule, and never appears in the band", async ({ page }) => {
+test("a concept study is not a schedule, and is not counted on the Plans door", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
@@ -95,9 +61,10 @@ test("a concept study is not a schedule, and never appears in the band", async (
   });
   await openStudy(page);
 
-  const rows = page.locator(".band .row");
-  await expect.poll(async () => rows.count(), { timeout: 15_000 }).toBe(1);
-  await expect(page.locator('section.band[aria-label="In progress"]')).toContainText("The whole Bible in a year");
+  // The door counts the schedule and not the study: 1, where a count of
+  // every running plan says 2. A study merely on file has no band row either.
+  await expect(page.locator('[data-lead="plans"] .ex-count')).toHaveText("1", { timeout: 15_000 });
+  await expect(page.locator('section.band[aria-label="In progress"]')).not.toContainText("grace");
 });
 
 // The Concept Study is a hub card of its own, and the sweep the reader is IN is a band

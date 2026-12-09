@@ -12,8 +12,8 @@
          Theme::Dark — Dark, not Night, because that is what ThemeChoice::System
          resolves a dark device to). `e2e/manifest.spec.ts` re-derives them from
          that file, so the chrome cannot drift a shade off the page it frames. -->
-    <meta name="theme-color" content="#fcf9f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1f1b16" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eceff4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2e3440" media="(prefers-color-scheme: dark)" />
     <title>Plumbline Bible</title>
     <meta
       name="description"
@@ -91,22 +91,22 @@
            near-black on a dark theme's surfaces. `session.applyTheme()`
            overwrites this; the media pair holds until it runs. */
         color-scheme: light;
-        --paper: #fcf9f4;
-        --ink: #211f1a;
-        --faded: #6c665d;
-        --gold: #7d632c;
-        --rule: #d8cba8;
-        --tierResearch: #aa4838;
+        --paper: #eceff4;
+        --ink: #2e3440;
+        --faded: #4c566a;
+        --gold: #6b5210;
+        --rule: #c8ced9;
+        --tierResearch: #a3303f;
       }
       @media (prefers-color-scheme: dark) {
         :root {
           color-scheme: dark;
-          --paper: #1f1b16;
-          --ink: #f5f1e8;
-          --faded: #9a9385;
-          --gold: #c8a24e;
-          --rule: #4a4234;
-          --tierResearch: #d17261;
+          --paper: #2e3440;
+          --ink: #eceff4;
+          --faded: #9aa5b8;
+          --gold: #ebcb8b;
+          --rule: #434c5e;
+          --tierResearch: #e08a94;
         }
       }
     </style>
@@ -180,17 +180,17 @@
         }
         :root {
           color-scheme: light dark;
-          --ns-paper: #fcf9f4;
-          --ns-ink: #211f1a;
-          --ns-faded: #6c665d;
-          --ns-gold: #7d632c;
+          --ns-paper: #eceff4;
+          --ns-ink: #2e3440;
+          --ns-faded: #4c566a;
+          --ns-gold: #6b5210;
         }
         @media (prefers-color-scheme: dark) {
           :root {
-            --ns-paper: #1f1b16;
-            --ns-ink: #f5f1e8;
-            --ns-faded: #9a9385;
-            --ns-gold: #c8a24e;
+            --ns-paper: #2e3440;
+            --ns-ink: #eceff4;
+            --ns-faded: #9aa5b8;
+            --ns-gold: #ebcb8b;
           }
         }
         body {

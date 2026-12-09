@@ -9,10 +9,8 @@
   // a query some other screen already makes, arriving through the same cache.
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
-  import { dispatchLink } from "../study/links";
   import { dayStamp, localDay } from "../engine/StudyEngine";
-  import { chapterSpan, firstUnread, remaining, todayPlans } from "./planToday";
-  import { planColorStyle, planIconPath } from "./planLook";
+  import { todayPlans } from "./planToday";
   import { dateLocale, lang, plural, t } from "../lib/i18n.svelte";
 
   const s = getSession();
@@ -58,10 +56,6 @@
       (r) => !r.paused && r.today?.available,
     ),
   );
-  /** A full plan-day was banked today. The row still shows the NEXT portion —
-   *  working ahead is invited — and this line above it is the acknowledgment. */
-  const anyDoneToday = $derived(todays.some((p) => p.doneToday));
-
   const dueCount = $derived(((dueQ?.refs ?? []) as string[]).length);
   const suggestedCount = $derived(((suggestedQ?.suggested ?? []) as any[]).length);
 
@@ -177,8 +171,12 @@
   const prayQ = $derived(s.qStale("prayerPace", localDay()));
   const prayWindows = $derived((prayQ?.windows ?? []) as PrayerWindow[]);
   const pray = $derived(prayWindows.find((w) => w.id === paceId) ?? null);
-  /** The block shows once any part has anything to report. */
-  const hasPace = $derived(paceWindows.length > 0 || memWindows.length > 0 || prayWindows.length > 0);
+  // The card is there from the first open, with zeros (maintainer,
+  // 2026-12-08: it appeared only once something had been done). A window the
+  // core has not reported yet is its length in days with nothing in it; all
+  // time is then one day long, today.
+  const WINDOW_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365, all: 1 };
+  const windowDays = $derived(WINDOW_DAYS[paceId] ?? 1);
 
   // Each figure against the period before it, which the core works out
   // (`reading::baseline`): the last 7 days against the 7 before them, the 30
@@ -487,16 +485,6 @@
     if (!s.inConceptStudy) return null;
     return (((plansQ?.running ?? []) as any[]).find((p) => p.id === s.conceptStudyId) as any) ?? null;
   });
-  /** refKey → the core's `go:` verb, split on the LAST space, as core `go_uri`
-   *  does. Same helper PlansScreen and MemorizeHost carry. */
-  const goUri = (refKey: string): string => `go:${refKey.replace(/ (?=\S*$)/, ":")}`;
-  /** Straight to the first chapter of this plan's day that is still unread —
-   *  the same target the nav-strip chip takes. */
-  function goPlan(plan: (typeof todays)[number], ev: MouseEvent): void {
-    const c = firstUnread(plan);
-    if (c) void dispatchLink(s, goUri(`${c.book} ${c.chapter}:1`), ev);
-  }
-
   // The daily activities lead the page, side by side above everything
   // else (maintainer, 2026-11-27: Memorize was a card below the activity and
   // reading bands, off the first screen). Memorize carries what is due today.
@@ -513,7 +501,8 @@
       name: "explore.plansShort",
       full: "explore.plans",
       icon: "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4",
-      count: 0,
+      // Plans and devotionals with something to read today.
+      count: todays.length + devotionals.length,
       go: openPlans,
     },
     {
@@ -629,7 +618,6 @@
         </div>
       {:else}
         <div class="settled">
-          {#if hasPace}
             <!-- Reading and memorization over one set of windows. Its own
                  block, not inside the coverage button: a chip row cannot sit
                  inside a button. Chapters read through only, as the map counts. -->
@@ -721,9 +709,9 @@
                          kept up, and verses added. Reviews a day is gone: it
                          drove nothing and fell as verses matured. -->
                     <p class="pace-fact" data-fact="kept">
-                      {t(mem?.days === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
-                        n: nf.format(mem?.kept ?? 0),
-                        days: nf.format(mem?.days ?? 1),
+                      {t((mem?.days ?? windowDays) === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
+                        n: nf.format(mem?.kept ?? windowDays),
+                        days: nf.format(mem?.days ?? windowDays),
                       })}{@render arrow(keptTrend)}
                     </p>
                     <!-- Verses added is a count for the window, with no arrow
@@ -782,7 +770,6 @@
               {/if}
               </div>
             </div>
-          {/if}
           {#if coverage}
             <button class="coverage" onclick={() => (s.bookNavFor = s.activePane)}>
               <span class="cov-text">
@@ -874,24 +861,10 @@
         </div>
       {:else}
         <div class="settled">
-          {#if anyDoneToday}
-            <div class="row done"><span class="row-note">{t("explore.planDone")}</span></div>
-          {/if}
-          <!-- Every running plan, always with its next portion: after a finished
-               day this is the next day's chapters, day-numbered. -->
-          {#each todays as p (p.id)}
-            <button class="row" onclick={(ev) => goPlan(p, ev)}>
-              <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true" style={planColorStyle(p.color)}><path d={planIconPath(p.icon)} /></svg>
-              <span class="row-name">{p.name}</span>
-              <span class="row-note">{t("plans.chip", { day: p.day, chapters: chapterSpan(remaining(p)) })}</span>
-            </button>
-          {/each}
-          {#each devotionals as d (d.id)}
-            <button class="row" onclick={() => s.openDevotional(d.id, d.today.day)}>
-              <span class="row-name">{d.name}</span>
-              <span class="row-note">{t("devotional.dayOf", { day: d.today.day, total: d.daysTotal })}</span>
-            </button>
-          {/each}
+          <!-- No row per plan or devotional (maintainer, 2026-12-08: three
+               running plans were three rows here, on top of the Plans door).
+               They are on the Plans screen; the door above counts the ones
+               with something to read today. -->
           <!-- The sweep under way: a tap returns to the text, where the sweep
                happens. Its tag and chapter count are what the banner says. -->
           {#if activeStudy}
@@ -1045,9 +1018,6 @@
   .row-note {
     font-size: calc(14.5px * var(--uiScale, 1));
     color: var(--gold, #9e7d38);
-  }
-  .row.done .row-note {
-    color: var(--faded, #8a8276);
   }
   .invite .row-note {
     color: var(--faded, #8a8276);
