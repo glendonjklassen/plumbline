@@ -32,6 +32,9 @@ test("a running plan rides the reader: the chip goes to today, the navigator lea
   });
 
   await chip.click();
+  // The toast names the plan: with two plans running, "Reading plan
+  // bookmark" said neither. Fails against that text.
+  await expect(page.locator(".toast", { hasText: "New Testament in 90 days bookmark" })).toHaveText("New Testament in 90 days bookmark");
   expect(await page.evaluate(() => {
     const p = (window as any).__plumbline.panes[0];
     return { book: p.book, chapter: p.chapter };
@@ -41,7 +44,7 @@ test("a running plan rides the reader: the chip goes to today, the navigator lea
   const card = page.locator('[data-surface="plan-today"]');
   await expect(card).toBeVisible();
   await expect(card).toContainText("Day 1");
-  await expect(card).toContainText("The New Testament in 90 days");
+  await expect(card).toContainText("New Testament in 90 days");
   await card.getByRole("button", { name: first.display, exact: false }).first().click();
   await expect(card).toHaveCount(0); // the dialog closed with the navigation
   expect(await page.evaluate(() => (window as any).__plumbline.panes[0].chapter)).toBe(first.chapter);
@@ -65,7 +68,7 @@ test("the chronological plan is offered, starts, and day 1 begins at Genesis 1",
   // The row is only offered when the shipped pack's table loads: the engine filters
   // unbuildable table plans out.
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
-  const row = page.getByRole("button", { name: /The Bible in chronological order/ });
+  const row = page.getByRole("button", { name: /Chronological/ });
   await expect(row).toBeVisible();
   await row.click();
 
@@ -95,13 +98,13 @@ test("a running plan takes its class off the picker", async ({ page }) => {
   });
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
 
-  await expect(page.locator(".plan-card", { hasText: "The whole Bible in a year" })).toBeVisible();
+  await expect(page.locator(".plan-card", { hasText: "Bible in a year" })).toBeVisible();
   // The catalogue is its own tab; with a plan running the screen opens on
   // Current, so the rivals are counted on the tab that would list them, and
   // the New Testament row below proves that tab is the one on screen.
   await page.locator('[data-surface="plans-tabs"] [data-tab="start"]').click();
-  await expect(page.locator(".plan-builtin", { hasText: "The New Testament in 90 days" })).toBeVisible();
-  for (const rival of ["The whole Bible in 180 days", "The whole Bible in 90 days", "The Bible in chronological order"]) {
+  await expect(page.locator(".plan-builtin", { hasText: "New Testament in 90 days" })).toBeVisible();
+  for (const rival of ["Bible in 180 days", "Bible in 90 days", "Chronological"]) {
     await expect(page.locator(".plan-builtin", { hasText: rival })).toHaveCount(0);
   }
 });
@@ -198,7 +201,7 @@ test("a paused plan asks nothing until it is resumed", async ({ page }) => {
   await expect(chip).toBeVisible({ timeout: 10_000 });
 
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
-  const card = page.locator(".plan-card", { hasText: "The whole Bible in a year" });
+  const card = page.locator(".plan-card", { hasText: "Bible in a year" });
   await card.getByRole("button", { name: "Pause" }).click();
   await expect(card).toContainText("paused");
   await expect(card).toContainText(/Started /); // the run's identity: name + start day
@@ -281,7 +284,7 @@ test("a custom plan is built from parts and a range, named by the engine, and ri
   expect(run.today.chapters[0]).toMatchObject({ book: "Gen", chapter: 1 });
   // Built-ins are still all on offer: a custom plan occupies no class.
   await page.locator('[data-surface="plans-tabs"] [data-tab="start"]').click();
-  await expect(page.getByRole("button", { name: /The whole Bible in a year/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Bible in a year/ })).toBeVisible();
 
   // The chip names it the same way.
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "read"));

@@ -209,12 +209,21 @@
   }
   // No down arrow on Today: a day not over yet is not a day fallen short, so
   // it draws the dash ("open") and says the day is not finished.
+  //
+  // A figure counted in days — reviews kept up, prayer — has a most it can
+  // be: every day of the window. Level there is up, not a dash (maintainer,
+  // 2026-12-09): the reader who prays every day, and has prayed today, was
+  // shown a dash on Today for it, the one reader who could never get the
+  // arrow. `byDay` marks those figures; words and chapters have no most.
   type Trend = { id: "up" | "down" | "level" | "open" | "none"; label: string };
-  function trendOf(p: Pair): Trend {
+  function trendOf(p: Pair, byDay = false): Trend {
     if (!p) return { id: "none", label: t("explore.paceNoBefore") };
     const n = nf.format(p.days);
-    if (p.now === p.before) return { id: "level", label: t("explore.paceLevel", { n }) };
     if (p.now > p.before) return { id: "up", label: t("explore.paceAbove", { n }) };
+    if (p.now === p.before) {
+      if (byDay && p.now >= 1) return { id: "up", label: t("explore.paceEveryDay", { n }) };
+      return { id: "level", label: t("explore.paceLevel", { n }) };
+    }
     if (paceId === "day") return { id: "open", label: t("explore.paceOpen") };
     return { id: "down", label: t("explore.paceBelow", { n }) };
   }
@@ -228,8 +237,8 @@
   const prayPair = $derived(pairOf(prayWindows, (w) => w.prayedDays, (w) => w.prevPrayedDays));
   const wordsTrend = $derived(trendOf(wordsPair));
   const chaptersTrend = $derived(trendOf(pairOf(paceWindows, (w) => w.chapters, (w) => w.prevChapters)));
-  const keptTrend = $derived(trendOf(keptPair));
-  const prayTrend = $derived(trendOf(prayPair));
+  const keptTrend = $derived(trendOf(keptPair, true));
+  const prayTrend = $derived(trendOf(prayPair, true));
 
   // The card's one mark, from the lead figure of each practice — words read,
   // days the reviews were kept up, days prayed — against the same earlier
@@ -279,6 +288,27 @@
   const memTier = $derived(memKept ? MEM_TIERS.filter((n) => memKnown >= n).length : 0);
   const memHigh = $derived(memKept && (memTier > 0 || mem!.added * 7 >= mem!.days));
   const prayHigh = $derived(!!pray && pray.prayedDays >= pray.days * HOLD);
+  // Prayer's glints, under the ring (maintainer, 2026-12-09): prayer had no
+  // part of the mark its own. There is no more past every day, so its tiers
+  // are how long it has been held: prayed on 90% of the last 7 days, of the
+  // last 30 as well, of the last 365 as well. Read off those three windows
+  // whichever one is picked, and never a fourth: prayer does not run the
+  // ring through the colours, as it does not earn the star by itself.
+  const PRAY_SPANS = ["week", "month", "year"];
+  const prayTier = $derived.by(() => {
+    let n = 0;
+    for (const id of PRAY_SPANS) {
+      const w = prayWindows.find((x) => x.id === id);
+      if (!w || w.prayedDays < w.days * HOLD) break;
+      n++;
+    }
+    return n;
+  });
+  const PRAY_GLINTS = [
+    "M14.2 23Q14.2 25 16.2 25Q14.2 25 14.2 27Q14.2 25 12.2 25Q14.2 25 14.2 23z",
+    "M18 22.4Q18 23.6 19.2 23.6Q18 23.6 18 24.8Q18 23.6 16.8 23.6Q18 23.6 18 22.4z",
+    "M10.6 24.6Q10.6 25.6 11.6 25.6Q10.6 25.6 10.6 26.6Q10.6 25.6 9.6 25.6Q10.6 25.6 10.6 24.6z",
+  ];
   const READ_GLINTS = [
     "M21.8 0.6Q21.8 3.6 24.8 3.6Q21.8 3.6 21.8 6.6Q21.8 3.6 18.8 3.6Q21.8 3.6 21.8 0.6z",
     "M23.7 8.9Q23.7 10.4 25.2 10.4Q23.7 10.4 23.7 11.9Q23.7 10.4 22.2 10.4Q23.7 10.4 23.7 8.9z",
@@ -293,14 +323,15 @@
   ];
   // What the next level takes, said with the mark's own message on a tap
   // (maintainer, 2026-12-05): one sentence, in the practice's own terms —
-  // chapters a day, days of reviews, days prayed, verses. Reading is said in
-  // chapters, at the Bible's average of 664 words to one, to the nearest half.
-  const CHAPTER_WORDS = 664;
+  // words a day, days of reviews, days prayed, verses. Reading is said in
+  // words, the figure the levels are worked out in (maintainer, 2026-12-09).
+  // It was chapters at the Bible's average of 664 words to one, to the nearest
+  // half: a guess, since the chapter the reader is in may be Psalm 117 or 119.
   const today = $derived(paceId === "day");
   /** Read `words` more a day. */
   function nextRead(words: number): string {
-    const n = Math.max(0.5, Math.round((words / CHAPTER_WORDS) * 2) / 2);
-    const arg = { n: nf1.format(n) };
+    const n = Math.max(1, Math.ceil(words));
+    const arg = { n: nf.format(n) };
     return today
       ? plural("explore.paceNextReadToday.one", "explore.paceNextReadToday.other", n, arg)
       : plural("explore.paceNextRead.one", "explore.paceNextRead.other", n, arg);
@@ -341,7 +372,7 @@
   /** Gold takes two of the three: what to take up beside the one kept. */
   const nextBesides = (kind: Practice["kind"]): string =>
     t(kind === "read" ? "explore.paceNextBesidesRead" : kind === "mem" ? "explore.paceNextBesidesMem" : "explore.paceNextBesidesPray");
-  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; next: string; read: number; mem: number };
+  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; next: string; read: number; mem: number; pray: number };
   const standing = $derived.by((): Standing => {
     const known = (
       [
@@ -356,14 +387,18 @@
     const why: string[] = [];
     if (perYear >= 1) why.push(plural("explore.pacePerYear.one", "explore.pacePerYear.other", perYear, { n: nf.format(perYear) }));
     if (memHigh) why.push(memTier > 0 ? t("explore.paceMemDeck", { n: nf.format(memKnown) }) : t("explore.paceMemAdding"));
-    const quiet = { read: 0, mem: 0 };
-    const lit = { read: readTier, mem: memTier };
+    const quiet = { read: 0, mem: 0, pray: 0 };
+    const lit = { read: readTier, mem: memTier, pray: prayTier };
+    // What the mark says when it shines: the bars above, and prayer's glints.
+    // Prayer's sentence is not in `why`, which also decides the tick where
+    // there is no earlier period: prayer does not earn that alone.
+    const shine = prayTier > 0 ? [...why, t("explore.pacePrayHeld", { n: nf.format(prayWindows.find((x) => x.id === PRAY_SPANS[prayTier - 1])!.days) })] : why;
     // No earlier period — all time, or a window the reader's time with the
     // app does not cover. A practice over its bar is still worth the tick and
     // its shine there: all time is the window a faithful reader looks at, and
     // it showed them a dotted ring.
     if (known.length === 0) {
-      if (why.length > 0) return { id: "steady", label: why.join(". ") + ".", next: nextShine(), ...lit };
+      if (why.length > 0) return { id: "steady", label: shine.join(". ") + ".", next: nextShine(), ...lit };
       return { id: "none", label: t("explore.paceNoBefore"), next: readUpTo(YEAR_WORDS_A_DAY), ...quiet };
     }
     const n = nf.format(known[0].p.days);
@@ -383,7 +418,7 @@
     else if (ahead.length > 0) id = "ahead";
     if (all.length > 1 && all.every(grew)) label = t("explore.paceAheadAll", { n });
     else if (all.some(grew)) label = t("explore.paceAhead", { n });
-    if (why.length > 0) label = [label, ...why].join(". ") + ".";
+    if (shine.length > 0) label = [label, ...shine].join(". ") + ".";
     // Past the tick: the star takes one practice ahead, reading first; gold
     // takes a second practice and none short; after gold, the next glint.
     let next = "";
@@ -637,6 +672,7 @@
                   data-standing={standing.id}
                   data-read={standing.read}
                   data-mem={standing.mem}
+                  data-pray={standing.pray}
                   data-super={standing.read > 3 || standing.mem > 3 ? 1 : 0}
                   aria-label={standing.label}
                   title={standing.label}
@@ -653,7 +689,8 @@
                       <path class="star" d="M12 6.5l1.35 3.64 3.88.16-3.04 2.41 1.04 3.74L12 14.3l-3.23 2.15 1.04-3.74-3.04-2.41 3.88-.16z" />
                     {/if}
                     <!-- Glints around the ring, clear of it: reading's on the
-                         right, memorization's on the left. Not on the
+                         right, memorization's on the left, prayer's
+                         underneath. Not on the
                          diagonals, not mirrored and not one size: they read
                          as rote that way. -->
                     {#each READ_GLINTS.slice(0, standing.read) as d, i (d)}
@@ -661,6 +698,9 @@
                     {/each}
                     {#each MEM_GLINTS.slice(0, standing.mem) as d, i (d)}
                       <path class="glint m g{i + 2}" {d} />
+                    {/each}
+                    {#each PRAY_GLINTS.slice(0, standing.pray) as d, i (d)}
+                      <path class="glint p g{i + 3}" {d} />
                     {/each}
                   </svg>
                 </button>
@@ -695,11 +735,12 @@
                 <div class="pace-col" data-surface="pace-memory">
                   <p class="pace-sub">{t("explore.paceMemory")}</p>
                   <!-- As reading: today is what was done today, a longer window
-                       is a figure per day. The reviews carry no arrow: the
-                       days they were kept up do, on their own line. -->
+                       is a figure per day. The arrow is never for the number
+                       of reviews: it is for the days they were kept up, which
+                       on Today is whether today's are done. -->
                   {#if paceId === "day"}
-                    <p class="pace-fact">
-                      {plural("explore.paceReviews.one", "explore.paceReviews.other", mem?.reviews ?? 0, { n: nf.format(mem?.reviews ?? 0) })}
+                    <p class="pace-fact" data-fact="reviews">
+                      {plural("explore.paceReviews.one", "explore.paceReviews.other", mem?.reviews ?? 0, { n: nf.format(mem?.reviews ?? 0) })}{@render arrow(keptTrend)}
                     </p>
                     <p class="pace-fact" data-fact="added">
                       {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}
@@ -1342,8 +1383,8 @@
     fill: var(--mark);
     stroke: none;
   }
-  /* The shine: glints clear of the ring, reading's in the palette's sky and
-     memorization's in its violet — neither the tick's green nor the star's
+  /* The shine: glints clear of the ring, reading's in the palette's sky,
+     memorization's in its violet and prayer's in its rose — neither the tick's green nor the star's
      gold. */
   .standing svg {
     overflow: visible;
@@ -1356,6 +1397,9 @@
   }
   .standing .m {
     fill: var(--planViolet, #8c26d5);
+  }
+  .standing .p {
+    fill: var(--planRose, #a8453f);
   }
   /* The glints shimmer, and more the higher the tier: slow and faint at the
      first, quicker and deeper at each one after, swelling from the third.
@@ -1380,19 +1424,22 @@
       animation-delay: calc(var(--shimmer, 6s) / -1.2), -0.5s;
     }
     .standing[data-read="1"] .r,
-    .standing[data-mem="1"] .m {
+    .standing[data-mem="1"] .m,
+    .standing[data-pray="1"] .p {
       --shimmer: 6s;
       --dim: 0.6;
       --swell: 1;
     }
     .standing[data-read="2"] .r,
-    .standing[data-mem="2"] .m {
+    .standing[data-mem="2"] .m,
+    .standing[data-pray="2"] .p {
       --shimmer: 4s;
       --dim: 0.4;
       --swell: 1;
     }
     .standing[data-read="3"] .r,
-    .standing[data-mem="3"] .m {
+    .standing[data-mem="3"] .m,
+    .standing[data-pray="3"] .p {
       --shimmer: 2.4s;
       --dim: 0.25;
       --swell: 1.25;

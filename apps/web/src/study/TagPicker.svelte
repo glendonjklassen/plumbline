@@ -7,6 +7,7 @@
   // every row, one of them destructive, beside the thing being aimed at.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
+  import { keyboardInset } from "../lib/keyboardInset";
   import { nowStamp } from "../engine/StudyEngine";
   import { refDisplay } from "../reader/refname";
   import { t } from "../lib/i18n.svelte";
@@ -120,6 +121,7 @@
     aria-label={t("tag.title")}
     data-surface="tag picker"
     use:modal={{ close }}
+    use:keyboardInset
   >
     <h2>{t("tag.heading", { passage: shown })}</h2>
     <form
@@ -202,8 +204,12 @@
          bar), so this never restates a height that would drift. Getting it wrong
          hides the bottom of the sheet — which for a picker is the "New …" field
          and its Add button, i.e. the whole point of opening it. */
-      bottom: var(--bottomNavH, 0px);
+      /* And above the keyboard, within what is still visible
+         (`lib/keyboardInset`): the keyboard covers the bar and, without
+         this, the sheet's own box. */
+      bottom: max(var(--bottomNavH, 0px), var(--kbInset, 0px));
       left: 0;
+      max-height: min(60vh, calc(var(--vvH, 100vh) - 12px));
       transform: none;
       width: 100%;
       border-radius: 14px 14px 0 0;
