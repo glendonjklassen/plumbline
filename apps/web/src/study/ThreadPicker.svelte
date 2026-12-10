@@ -129,20 +129,24 @@
   }
   @media (max-width: 900px) {
     .sheet {
-      top: auto;
-      /* Stop ABOVE the destination bar, never under it. `--bottomNavH` is
-         measured and published by Shell (0 at desktop widths, where there is no
-         bar), so this never restates a height that would drift. Getting it wrong
-         hides the bottom of the sheet — which for a picker is the "New …" field
-         and its Add button, i.e. the whole point of opening it. */
-      /* And above the keyboard, within what is still visible
-         (`lib/keyboardInset`). */
-      bottom: max(var(--bottomNavH, 0px), var(--kbInset, 0px));
+      /* Placed by the visible area itself (`lib/keyboardInset`): its top at
+         the area's top, then moved down until its bottom edge is the area's
+         bottom, less the destination bar while no keyboard covers that
+         (`--bottomNavH`, measured by Shell; 0 where there is no bar). It can
+         be no taller than the area, so no part of it leaves the screen. */
+      --gap: var(--bottomNavH, 0px);
+      top: var(--vvTop, 0px);
+      bottom: auto;
+      max-height: min(72vh, calc(var(--vvH, 100dvh) - var(--gap) - 8px));
       left: 0;
-      transform: none;
+      transform: translateY(calc(var(--vvH, 100dvh) - var(--gap) - 100%));
       width: 100%;
-      max-height: min(72vh, calc(var(--vvH, 100vh) - 12px));
       border-radius: 12px 12px 0 0;
+    }
+  }
+  @media (max-width: 900px) {
+    .sheet:global([data-kb]) {
+      --gap: 0px;
     }
   }
   h2 {

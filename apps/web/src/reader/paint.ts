@@ -315,6 +315,15 @@ export function paintChapter(
   const italicFont =
     readerFontHasItalic() && o.addedItalics !== false ? `italic ${fontPx}px ${family}` : bodyFont;
   const boldFont = `bold ${fontPx}px ${family}`;
+  // A theme that glows (`palette.glow`): a halo of its own colour round the
+  // verse numbers, the divine name and a psalm's title. Not round every word:
+  // a canvas shadow is drawn per fill, and a page is a few hundred of them.
+  const glow = p.glow === true ? fontPx * 0.5 : 0;
+  const halo = (on: boolean): void => {
+    if (!glow) return;
+    ctx.shadowBlur = on ? glow : 0;
+    ctx.shadowColor = on ? String(ctx.fillStyle) : "transparent";
+  };
   for (const it of items) {
     if (!visible(it.y, it.y + it.h)) continue;
     const x = marginX + it.x;
@@ -322,7 +331,9 @@ export function paintChapter(
     if (it.kind === "verseNumber") {
       ctx.font = boldFont;
       ctx.fillStyle = gold;
+      halo(true);
       ctx.fillText(it.text, x, y);
+      halo(false);
       continue;
     }
     if (it.flags & FLAG_ADDED) {
@@ -338,7 +349,10 @@ export function paintChapter(
       ctx.font = bodyFont;
       ctx.fillStyle = p.ink ?? "#211f1a";
     }
+    const lit = glow > 0 && (it.flags & (FLAG_DIVINE | FLAG_TITLE)) !== 0;
+    if (lit) halo(true);
     ctx.fillText(it.text, x, y);
+    if (lit) halo(false);
     // NO mark for a Strong's-tagged word. A faint gold rule under every one of
     // them — and most words carry a Strong's number — amounts to underlining the
     // Bible: visual noise that tells the reader nothing they act on. Whether a

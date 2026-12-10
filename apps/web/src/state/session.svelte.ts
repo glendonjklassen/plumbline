@@ -157,6 +157,20 @@ const MARKS_CAP = 16;
  */
 const SUNLIT_CHROME = "#fcf9f4";
 
+/** Theme tokens no longer offered, and what each reads as. "dark" was the
+ *  warm brown dark (2026-12-08); the rest were retired 2026-12-09 as
+ *  effective duplicates of a neighbour. Keep in step with core's
+ *  `ThemeChoice::parse`. */
+const RETIRED_THEMES: Record<string, string> = {
+  dark: "nord",
+  darcula: "nord",
+  "one-dark": "nord",
+  "catppuccin-mocha": "tokyo-night",
+  "catppuccin-latte": "nord-light",
+  "everforest-light": "sage",
+  "high-contrast": "newsprint",
+};
+
 export class Session {
   /** The RPC to the engine worker — the only line to the engine. */
   rpc: EngineRpc;
@@ -171,6 +185,14 @@ export class Session {
    *  this field's only writer. */
   systemDark = $state(false);
 
+  /** The reader's theme choice, with a retired token read as the theme that
+   *  took its place (`RETIRED_THEMES`, the same table as core's
+   *  `ThemeChoice::parse`). What the Settings picker marks as chosen. */
+  get themeChoice(): string {
+    const raw = String(this.config.theme ?? "system");
+    return RETIRED_THEMES[raw] ?? raw;
+  }
+
   /** A theme token the palette table actually carries — never one it does not.
    *
    *  A miss is reachable (the boot reconcile copies `plumbline:themeChoice` out
@@ -180,14 +202,18 @@ export class Session {
    *  token resolves to the device's scheme, as core's `ThemeChoice::parse` does,
    *  including the one legacy alias. */
   readonly resolvedTheme = $derived.by((): string => {
-    const raw = String(this.config.theme ?? "system");
-    // Two retired tokens: "darcula", and "dark" — the warm brown dark, gone
-    // 2026-12-08. Nord is the dark theme, and what a dark device gets.
-    const t = raw === "darcula" ? "one-dark" : raw === "dark" ? "nord" : raw;
+    const t = this.themeChoice;
     const system = this.systemDark ? "nord" : "nord-light";
     if (t === "system") return system;
     return Object.hasOwn(this.#palettes, t) ? t : system;
   });
+
+  /** One theme's palette by token, for a surface that shows a theme other
+   *  than the one painted (the Settings theme cards). `{}` for an unknown
+   *  token. */
+  paletteOf(token: string): any {
+    return this.#palettes[token] ?? {};
+  }
 
   /** The resolved palette. Derived, so [[applyTheme]] paints it rather than
    *  deciding it. */
@@ -1895,6 +1921,8 @@ export class Session {
         next.add(k);
       }
     for (const k of this.#paletteKeysApplied) if (!next.has(k)) root.style.removeProperty(`--${k}`);
+    // A theme that glows (`palette.glow`): app.css draws the halo off this.
+    root.toggleAttribute("data-glow", pal.glow === true);
     this.#paletteKeysApplied = next;
     // The boot snapshot paints before the engine exists — it needs last
     // session's palette without asking the worker.
