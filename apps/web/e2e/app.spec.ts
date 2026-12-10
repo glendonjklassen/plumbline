@@ -294,9 +294,10 @@ test("word study opens from a single click", async ({ page }) => {
     if (await page.locator("aside.panel").isVisible().catch(() => false)) break;
   }
   await expect(page.locator("aside.panel")).toBeVisible();
-  // The reader's own-note slot on the usage card: a "Notes" header with a ＋.
-  await expect(page.locator("aside.panel").getByText("Notes", { exact: true }).first()).toBeVisible();
-  await expect(page.locator("aside.panel").getByText("＋", { exact: true }).first()).toBeVisible();
+  // The reader's own actions on the usage card are one row of three.
+  const panel = page.locator("aside.panel");
+  await expect(panel.getByText("＋ add note", { exact: true }).first()).toBeVisible();
+  await expect(panel.getByText("＋ tag verse", { exact: true }).first()).toBeVisible();
 });
 
 test("live search shows results, and Escape steps back out", async ({ page }) => {
@@ -317,7 +318,16 @@ test("settings switch the theme", async ({ page }) => {
   await boot(page);
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByLabel("Theme").selectOption("night");
+  // The themes are folded under the current one's name.
+  await page.locator('[data-surface="theme-open"]').click();
+  // The themes are cards, each a small reader in its own colours: Night's
+  // card has Night's ink and its accent on the verse numbers before it is
+  // picked, where a card painted in the app's colours has Nord Light's.
+  const night = page.getByRole("radio", { name: "Night (true black)" });
+  await expect(night).toHaveCSS("color", "rgb(216, 210, 198)");
+  await expect(night.locator(".num").first()).toHaveCSS("color", "rgb(201, 162, 78)");
+  await night.click();
+  await expect(night).toHaveAttribute("aria-checked", "true");
   const paper = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--paper").trim(),
   );

@@ -879,24 +879,38 @@ fn code_study(src: &dyn PanelSource, code: &str, out: &mut Vec<Block>) {
 /// fetch of the weave partners serves both halves.
 fn verse_extras(src: &dyn PanelSource, verse: &str, out: &mut Vec<Block>) {
     let xrefs = src.verse_xrefs(verse);
-    verse_own(src, verse, &xrefs, out);
+    verse_own(src, verse, &xrefs, false, out);
     verse_refs(src, verse, &xrefs, out);
 }
 
 /// The verse's OWN rows: tag / add-to-thread, the weaves it is in, its tags.
 /// What the reader reaches for first, so the usage card places it before the
 /// evidence; `verse_refs` is the tail.
-fn verse_own(src: &dyn PanelSource, verse: &str, xrefs: &[XrefView], out: &mut Vec<Block>) {
-    out.push(Block::Para {
-        runs: vec![
-            Run::new(s("panel.tagVerse"), sz::LIST, Color::Gold).link(format!("addtag:{verse}")),
-            Run::new("     ", sz::LIST, Color::Ink),
-            Run::new(s("panel.addToThread"), sz::LIST, Color::Gold).link(format!("addthread:{verse}")),
-        ],
-        indent: false,
-        top_gap: true,
-        drag: None,
-    });
+///
+/// With `notes`, the row leads with "add note" and the reader's notes follow
+/// it under their heading, which is there only when there is a note. The
+/// three verbs are then one row in one form (maintainer, 2026-12-09): the
+/// note's was a bare plus at the far end of a "Notes" heading, apart from the
+/// other two and unlike them.
+fn verse_own(src: &dyn PanelSource, verse: &str, xrefs: &[XrefView], notes: bool, out: &mut Vec<Block>) {
+    let mut runs = Vec::new();
+    if notes {
+        runs.push(Run::new(s("panel.addNoteVerse"), sz::LIST, Color::Gold).link(format!("addnote:{verse}")));
+        runs.push(Run::new("     ", sz::LIST, Color::Ink));
+    }
+    runs.push(Run::new(s("panel.tagVerse"), sz::LIST, Color::Gold).link(format!("addtag:{verse}")));
+    runs.push(Run::new("     ", sz::LIST, Color::Ink));
+    runs.push(Run::new(s("panel.addToThread"), sz::LIST, Color::Gold).link(format!("addthread:{verse}")));
+    out.push(Block::Para { runs, indent: false, top_gap: true, drag: None });
+    if notes && src.user_notes(verse).iter().any(|(_, text)| !text.is_empty()) {
+        out.push(Block::Para {
+            runs: vec![Run::new(s("panel.notesHeader"), sz::LABEL, Color::Ink).bold()],
+            indent: false,
+            top_gap: true,
+            drag: None,
+        });
+        note_rows(src, verse, out);
+    }
 
     // Which weaves this verse is IN, before the partner list and separate from it —
     // "what is this part of" is a different question from "what does it connect to".
@@ -1194,25 +1208,12 @@ pub fn word_usage_card(src: &dyn PanelSource, q: &UsageQuery) -> Vec<Block> {
         }
     }
 
-    // Notes: a section with a plus, then anything the reader has written —
-    // their words before the evidence (the old row read "✎  add"; maintainer,
-    // 2026-08-30).
+    // The reader's own rows — add note, tag, thread, their notes, what the
+    // verse is already in — before the evidence, which for a common word runs
+    // to pages. They used to trail the whole card (maintainer, 2026-10-24: "I
+    // have to scroll way down to get to threads").
     if let Some((verse, _)) = q.origin {
-        out.push(Block::Para {
-            runs: vec![
-                Run::new(s("panel.notesHeader"), sz::LABEL, Color::Ink).bold(),
-                Run::new("＋", sz::LABEL, Color::Gold).link(format!("addnote:{verse}")).end(),
-            ],
-            indent: false,
-            top_gap: true,
-            drag: None,
-        });
-        note_rows(src, verse, &mut out);
-        // The reader's own rows next — tag, thread, what the verse is already
-        // in — before the evidence, which for a common word runs to pages. They
-        // used to trail the whole card (maintainer, 2026-10-24: "I have to
-        // scroll way down to get to threads").
-        verse_own(src, verse, &xrefs, &mut out);
+        verse_own(src, verse, &xrefs, true, &mut out);
     }
 
     let view = match q.lens {

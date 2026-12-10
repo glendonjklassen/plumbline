@@ -216,7 +216,8 @@ test("the theme survives a fast close, with no explicit flush", async ({ page })
   await boot(page);
 
   await page.evaluate(() => ((window as any).__plumbline.showSettings = true));
-  await page.getByLabel("Theme").selectOption("night");
+  await page.locator('[data-surface="theme-open"]').click();
+  await page.getByRole("radio", { name: "Night (true black)" }).click();
   await page.evaluate(() => ((window as any).__plumbline.showSettings = false));
 
   // Straight to reload: the config save has not been awaited, like a reader who picks a

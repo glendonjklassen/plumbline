@@ -1,6 +1,7 @@
 <script lang="ts">
   // One Settings dialog: theme, text size / margin /
   // line-spacing sliders, copy format, bundled stock set.
+  import ThemePicker from "./ThemePicker.svelte";
   import { getSession } from "../state/session.svelte";
   import { shippedBase } from "../lib/locale";
   import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_SCRIPT } from "../engine/fonts.generated";
@@ -351,22 +352,35 @@
     "solarized-light",
     "solarized-dark",
     "gruvbox",
-    "one-dark",
     "sepia",
-    "catppuccin-mocha",
-    "catppuccin-latte",
     "tokyo-night",
     "rose-pine",
     "synthwave",
-    "everforest",
-    "everforest-light",
     "gruvbox-light",
     "rose-pine-dawn",
+    "plain-light",
+    "plain-dark",
+          "sage",
+          "blush",
+          "lilac",
+          "mulberry",
+    "amber",
+    "ember",
+    "lagoon",
+    "signal",
+    "legal-pad",
+    "riso",
+    "newsprint",
+    "mint",
+    "revelation",
+    "everforest",
     "kanagawa",
+    "matte-black",
+    "osaka-jade",
+    "ristretto",
     "scriptorium",
     "blueprint",
     "phosphor",
-    "high-contrast",
   ] as const;
   const themeLabel: Record<(typeof themes)[number], string> = {
     system: "themeSystem",
@@ -377,22 +391,35 @@
     gruvbox: "themeGruvbox",
     nord: "themeNord",
     "nord-light": "themeNordLight",
-    "one-dark": "themeOneDark",
     sepia: "themeSepia",
-    "catppuccin-mocha": "themeCatppuccinMocha",
-    "catppuccin-latte": "themeCatppuccinLatte",
     "tokyo-night": "themeTokyoNight",
     "rose-pine": "themeRosePine",
     synthwave: "themeSynthwave",
-    everforest: "themeEverforest",
-    "everforest-light": "themeEverforestLight",
     "gruvbox-light": "themeGruvboxLight",
     "rose-pine-dawn": "themeRosePineDawn",
+    "plain-light": "themePlainLight",
+    "plain-dark": "themePlainDark",
+    sage: "themeSage",
+    blush: "themeBlush",
+    lilac: "themeLilac",
+    mulberry: "themeMulberry",
+    amber: "themeAmber",
+    ember: "themeEmber",
+    lagoon: "themeLagoon",
+    signal: "themeSignal",
+    "legal-pad": "themeLegalPad",
+    riso: "themeRiso",
+    newsprint: "themeNewsprint",
+    mint: "themeMint",
+    revelation: "themeRevelation",
+    everforest: "themeEverforest",
     kanagawa: "themeKanagawa",
+    "matte-black": "themeMatteBlack",
+    "osaka-jade": "themeOsakaJade",
+    ristretto: "themeRistretto",
     scriptorium: "themeScriptorium",
     blueprint: "themeBlueprint",
     phosphor: "themePhosphor",
-    "high-contrast": "themeHighContrast",
   };
   // The faces this language can be read in, straight off the generated registry
   // so a family added to scripts/subset-fonts.mjs appears here with no edit. The
@@ -506,16 +533,13 @@
       {/if}
       <hr />
       <p class="label">{t("settings.theme")}</p>
-      <select
-        class="dropdown"
-        aria-label={t("settings.theme")}
-        value={s.config.theme ?? "system"}
-        onchange={(e) => setTheme((e.currentTarget as HTMLSelectElement).value)}
-      >
-        {#each themes as token (token)}
-          <option value={token}>{t(`settings.${themeLabel[token]}`)}</option>
-        {/each}
-      </select>
+      <ThemePicker
+        {themes}
+        label={(token) => t(`settings.${themeLabel[token as (typeof themes)[number]]}`)}
+        value={s.themeChoice}
+        name={t("settings.theme")}
+        onpick={setTheme}
+      />
       {#if fonts.length > 1}
         <hr />
         <p class="label">{t("settings.textFont")}</p>

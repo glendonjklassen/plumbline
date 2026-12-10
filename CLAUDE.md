@@ -179,12 +179,35 @@
 - **Nord is the dark theme and Nord Light the light one** (2026-12-08). The
   warm brown `Dark` is retired: a stored `dark` reads as Nord
   (`Theme::parse`), and `ThemeChoice::System` resolves to Nord or Nord Light.
-  The warm `Light` and the other presets stay as choices. Everforest,
-  Everforest Light, Gruvbox Light, Rosé Pine Dawn and Kanagawa were added
-  2026-12-09; Night is the true black, so there is no separate black theme. The pre-paint
+  The warm `Light` (labelled "Cream") and the other presets stay as choices;
+  the list is the next rule's. The pre-paint
   colours in `index.html` and `404.html` are Nord Light and Nord; they are in
   a `<style>`, which the CSP does not pin by hash, so only the script there
   is frozen.
+- **Themes are picked from cards, and the list is curated** (2026-12-09,
+  `shell/ThemePicker.svelte`). The picker is folded under the current theme's
+  name; each card is a small picture of the app in that theme (nav strip, a
+  few verses with the real roles, a study panel), one to a row, with no
+  border. Cards run light then dark, each next to the paper nearest its own.
+  One quiet theme per paper, plus at most one loud partner (Phosphor,
+  Synthwave): a new theme whose paper sits beside an existing quiet one is a
+  duplicate. Retired tokens read as their nearest survivor (`Theme::parse`
+  and `RETIRED_THEMES` in the shell). "Light" and "Dark" are the neutral
+  white and near-black (tokens `plain-light`, `plain-dark`); Night is the
+  true black. **Body ink is near neutral in every theme**
+  (`body_ink_is_near_neutral_in_every_theme`): a theme must work with the
+  verse numbers off, so its colour lives in accents and chrome. `Palette.glow`
+  is Revelation's alone: a halo on chrome text and on verse numbers, the
+  divine name and psalm titles, never on body text. No theme is named for
+  something a Bible reader would wince at (Abyss, Hazard and Wine became
+  Lagoon, Signal and Mulberry).
+- **A verse's own actions are one row** (2026-12-09, `panel::verse_own`):
+  "＋ add note", "＋ tag verse", "＋ add to thread". The "Notes" heading
+  appears only over a note that exists.
+- **A phone sheet with a text field sits in the visible viewport**
+  (2026-12-09, `lib/keyboardInset.ts`): placed from `visualViewport`'s top
+  and height, never taller than it, so the keyboard neither covers it nor
+  pushes its top off the screen. Not confirmed on a foldable.
 - **The Study page leads with four doors** (2026-12-06): Plans, Memorize, Tags
   and Notes, two by two on a phone and four across from 720px.
 - **Re-adding a tag is a no-op** (`tag::add_member`): nothing is written when

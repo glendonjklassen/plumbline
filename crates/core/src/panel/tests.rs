@@ -1448,20 +1448,55 @@ fn word_usage_card_notes_are_a_section_with_a_plus() {
     let blocks = word_usage_card(&f, &q);
     let runs = flat_runs(&blocks);
     assert!(runs.iter().any(|(t, u, bold)| t == "Notes" && u.is_none() && *bold));
-    assert!(runs.iter().any(|(t, u, _)| t == "＋" && u.as_deref() == Some("addnote:Gen 1:1")));
     assert!(runs.iter().any(|(_, u, _)| u.as_deref() == Some("editnote:n1")), "each note carries its own edit link");
     assert!(runs.iter().any(|(t, _, _)| t == "steadfast love"));
     // And no stray pencil: the glyph row this replaced is gone.
     assert!(!runs.iter().any(|(t, _, _)| t.contains('✎')));
-    // The ＋ is pinned to the row's end, across from the header.
-    let plus = blocks
+    // Add note, tag and thread are one row in one form (2026-12-09). The
+    // note's verb was a bare ＋ at the far end of the heading: that fails the
+    // order below, and a card that still carries it fails the last line.
+    let verbs: Vec<Option<String>> = blocks
         .iter()
         .find_map(|b| match b {
-            Block::Para { runs, .. } => runs.iter().find(|r| r.text == "＋"),
+            Block::Para { runs, .. } if runs.iter().any(|r| r.text == "＋ add note") => {
+                Some(runs.iter().filter(|r| r.uri.is_some()).map(|r| r.uri.clone()).collect())
+            }
             _ => None,
         })
-        .expect("the notes ＋");
-    assert!(plus.end);
+        .expect("the row of verbs");
+    assert_eq!(
+        verbs,
+        vec![
+            Some("addnote:Gen 1:1".to_string()),
+            Some("addtag:Gen 1:1".to_string()),
+            Some("addthread:Gen 1:1".to_string())
+        ]
+    );
+    assert!(!runs.iter().any(|(t, _, _)| t == "＋"));
+}
+
+/// The Notes heading is there only with a note under it.
+#[test]
+fn a_verse_with_no_note_has_no_notes_heading() {
+    let f = Fake {
+        word_usage: Some(usage_view()),
+        displays: HashMap::from([("Gen 1:1".to_string(), "Genesis 1:1".to_string())]),
+        ..Default::default()
+    };
+    let q = UsageQuery {
+        word: "mercy",
+        lens: None,
+        family: false,
+        books: false,
+        all_codes: false,
+        scope: "all",
+        page: 0,
+        origin: Some(("Gen 1:1", 2)),
+        codes: &[],
+    };
+    let runs = flat_runs(&word_usage_card(&f, &q));
+    assert!(runs.iter().any(|(_, u, _)| u.as_deref() == Some("addnote:Gen 1:1")));
+    assert!(!runs.iter().any(|(t, _, _)| t == "Notes"));
 }
 
 #[test]
