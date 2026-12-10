@@ -207,7 +207,10 @@
 - **A phone sheet with a text field sits in the visible viewport**
   (2026-12-09, `lib/keyboardInset.ts`): placed from `visualViewport`'s top
   and height, never taller than it, so the keyboard neither covers it nor
-  pushes its top off the screen. Not confirmed on a foldable.
+  pushes its top off the screen. With the keyboard up it takes three fifths
+  of that area at most, and it moves once after the area has held still for
+  a moment, with a glide (2026-12-10: following every report of a keyboard
+  coming up made it jump about on a Pixel 9 Pro Fold).
 - **The Study page leads with four doors** (2026-12-06): Plans, Memorize, Tags
   and Notes, two by two on a phone and four across from 720px.
 - **Re-adding a tag is a no-op** (`tag::add_member`): nothing is written when

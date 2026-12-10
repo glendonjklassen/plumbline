@@ -24,24 +24,46 @@ import type { Action } from "svelte/action";
 
 /** Less than this covered is a URL bar moving, not a keyboard. */
 const KEYBOARD_MIN = 120;
+/** A change smaller than this, in px, does not move the sheet. */
+const JITTER = 4;
+/** How long the visible area must hold still before the sheet follows it. */
+const SETTLE_MS = 90;
 
 export const keyboardInset: Action<HTMLElement> = (node) => {
   const vv = window.visualViewport;
   if (!vv) return;
-  const update = (): void => {
-    node.style.setProperty("--vvTop", `${Math.round(vv.offsetTop)}px`);
-    node.style.setProperty("--vvH", `${Math.round(vv.height)}px`);
-    const covered = window.innerHeight - vv.offsetTop - vv.height;
+  let top = -1;
+  let height = -1;
+  const place = (): void => {
+    const t = Math.round(vv.offsetTop);
+    const h = Math.round(vv.height);
+    // A few pixels is the URL bar or a rounding wobble, not a reason to move.
+    if (Math.abs(t - top) < JITTER && Math.abs(h - height) < JITTER) return;
+    top = t;
+    height = h;
+    node.style.setProperty("--vvTop", `${t}px`);
+    node.style.setProperty("--vvH", `${h}px`);
+    const covered = window.innerHeight - t - h;
     const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
-    node.toggleAttribute("data-kb", covered > KEYBOARD_MIN || (typing && vv.height < window.screen.height * 0.6));
+    node.toggleAttribute("data-kb", covered > KEYBOARD_MIN || (typing && h < window.screen.height * 0.6));
   };
-  update();
+  // A keyboard coming up reports a run of sizes and scroll positions, and the
+  // browser pans to the focused box while it does. Following each one made
+  // the sheet jump about on a Pixel 9 Pro Fold (maintainer, 2026-12-10), so
+  // the sheet waits for the run to end and then moves once.
+  let timer = 0;
+  const update = (): void => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(place, SETTLE_MS);
+  };
+  place();
   vv.addEventListener("resize", update);
   vv.addEventListener("scroll", update);
   node.addEventListener("focusin", update);
   node.addEventListener("focusout", update);
   return {
     destroy() {
+      window.clearTimeout(timer);
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
       node.removeEventListener("focusin", update);

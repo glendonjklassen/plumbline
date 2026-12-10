@@ -140,6 +140,8 @@
       max-height: min(72vh, calc(var(--vvH, 100dvh) - var(--gap) - 8px));
       left: 0;
       transform: translateY(calc(var(--vvH, 100dvh) - var(--gap) - 100%));
+      /* One glide to the new place when the keyboard comes or goes. */
+      transition: transform 0.18s ease-out;
       width: 100%;
       border-radius: 12px 12px 0 0;
     }
@@ -147,6 +149,15 @@
   @media (max-width: 900px) {
     .sheet:global([data-kb]) {
       --gap: 0px;
+      /* With the keyboard up the visible area is small, and a sheet that
+         fills it hides the verse being tagged: three fifths of it, and never
+         under 220px, which is the box and a few rows. */
+      max-height: min(calc(var(--vvH, 100dvh) - 8px), max(220px, calc(var(--vvH, 100dvh) * 0.6)));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet {
+      transition: none;
     }
   }
   h2 {
