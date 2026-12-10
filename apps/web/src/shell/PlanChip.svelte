@@ -140,6 +140,9 @@
           label: t("plans.chip", { day: p.day, chapters: passage }),
           passage,
           target,
+          // What the toast calls it: two plans running are two bookmarks, and
+          // "Reading plan bookmark" named neither (maintainer, 2026-12-09).
+          name: p.name as string,
           // Its own glyph and hue (planLook.ts): two plans running are told
           // apart on the row without reading either passage.
           icon: p.icon as string,
@@ -270,7 +273,7 @@
   const spotTile = $derived(!needsPick && spot && !spot.done && FEATURE_BY_ID[spot.id] ? spot.id : null);
 
   function goPlan(tile: (typeof planTiles)[number]): void {
-    s.showToast(t("bookmarks.going", { name: t("bookmarks.plan") }));
+    s.showToast(t("bookmarks.going", { name: tile.name }));
     s.navigate(s.activePane, tile.target.book, tile.target.chapter);
   }
 

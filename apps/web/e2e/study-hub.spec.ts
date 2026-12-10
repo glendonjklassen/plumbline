@@ -46,7 +46,7 @@ test("running plans are counted on the Plans door and have no rows on the Study 
 
   await expect(page.locator('[data-lead="plans"] .ex-count')).toHaveText("2", { timeout: 15_000 });
   const band = page.locator('section.band[aria-label="In progress"]');
-  await expect(band).not.toContainText("The whole Bible in a year");
+  await expect(band).not.toContainText("Bible in a year");
   await expect(band).not.toContainText("Genesis 1");
 });
 
@@ -276,6 +276,9 @@ test("coverage counts the chapters actually read", async ({ page }) => {
   await expect(pace.locator('[data-trend]:not([data-trend="none"])')).toHaveCount(0);
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   await expect(pace.locator("[data-standing]")).toHaveAttribute("aria-label", "No earlier period to compare");
+  // What the next badge takes is said in words, the figure the levels are
+  // worked out in. Fails against chapters ("2.5 more chapters a day").
+  await expect(pace.locator("[data-standing]")).toHaveAttribute("data-next", /^[\d,]+ more words a day for the next badge$/);
   // All time is totals, not a figure per day (maintainer, 2026-12-08): the
   // fifty chapters and their own words, Genesis being about 38,000. An average
   // over the days since that date reads under 1 chapter and under 1,000 words,
@@ -386,6 +389,12 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
   await expect(memory.locator(".pace-fact")).toHaveText(["1 review", "0 verses added"], { timeout: 15_000 });
   await expect(memDots.last()).toHaveAttribute("data-day", "1");
   await expect(prayer.locator('[data-trend="up"]')).toHaveCount(1);
+  // Today's reviews are done, and none was missed in the 7 days before: level
+  // by the arithmetic, at the most a day can hold, so the line points up and
+  // says so. Fails two ways against the card before: Today's memorization
+  // lines had no mark at all, and level drew the dash.
+  await expect(memory.locator('[data-fact="reviews"] [data-trend]')).toHaveAttribute("data-trend", "up");
+  await expect(memory.locator('[data-fact="reviews"] [data-trend]')).toHaveAttribute("aria-label", "No days missed, same as the previous 7 days");
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "ahead");
 });
 
@@ -569,4 +578,35 @@ test("the activity card holds its shape across chips at a phone's width", async 
   await pace.locator(".chip", { hasText: "All time" }).click();
   await expect(pace.locator("[data-standing]")).toHaveAttribute("data-standing", "none");
   expect(await shape()).toEqual(withMark);
+});
+
+// Prayer has glints of its own, under the ring (maintainer, 2026-12-09).
+//
+// Can it fail? The prayer is 20 days old and prayed on each of the last 7
+// days: 7 of 7 against none in the 7 before, so the card is lit (the star),
+// and 7 of the last 7 is prayer's first tier: one glint, and the tap says
+// why. The last 30 days hold 7, far under 90%, so not two. A mark that does
+// not know prayer has no data-pray and no glint at all, since this reader
+// neither reads nor memorizes.
+test("prayer kept up puts a glint under the mark", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const ago = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
+    const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const run = async (...args: unknown[]) => {
+      const err = await s.author(...args);
+      if (err) throw new Error(err);
+    };
+    await run("prayerAdd", "Daily bread", "request", ago(20).toISOString().replace(/\.\d{3}Z$/, "Z"));
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    for (let d = 6; d >= 0; d--) await run("prayerPrayed", id, local(ago(d)));
+  });
+  await openStudy(page);
+  const pace = page.locator('[data-surface="pace"]');
+  await pace.locator(".chip", { hasText: "7 days" }).click();
+  const mark = pace.locator("[data-standing]");
+  await expect(mark).toHaveAttribute("data-pray", "1", { timeout: 15_000 });
+  await expect(mark.locator(".glint")).toHaveCount(1);
+  await expect(mark).toHaveAttribute("aria-label", /You prayed on 90% or more of the last 7 days\.$/);
 });

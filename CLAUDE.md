@@ -89,7 +89,10 @@
   tick when every practice is at 90% or better, a silver star when one is
   also ahead, and a gold star when two or more practices are all ahead. A line: a
   green triangle for above, a red one for below, a dash for level (and for
-  Today when behind), three dots with no earlier period. No level of the card's
+  Today when behind), three dots with no earlier period. A figure counted
+  in days (reviews kept up, prayer) that is level at every day of its window
+  draws the green triangle, not the dash (2026-12-09), and Today's reviews
+  line carries the kept-up arrow. No level of the card's
   mark is a warning. "Ahead" is growth OR a high level held
   (2026-12-04): growth is a ratio with a ceiling, so each practice has a bar —
   reading the Bible once a year in words a day, memorization kept up on 90% of
@@ -100,14 +103,17 @@
   tick and on either star (2026-12-04): glints on its right for reading, one
   for each time a year the pace goes through the Bible up to three, and on
   its left for memorization, at 50, 100 and 250 verses known with the reviews
-  kept up. Known is on a schedule of a day or more (`memory::known`), never
+  kept up, and under it for prayer (2026-12-09), on 90% of the last 7 days, of
+  the last 30 as well, of the last 365 as well, whichever window is picked;
+  prayer has no fourth glint and does not run the ring through the colours. Known is on a schedule of a day or more (`memory::known`), never
   merely added. The top of either, 5 times a year or 500 verses, adds a
   fourth glint and runs the ring through the palette's colours. A tap says
   why in whole sentences ("At this pace you read the whole Bible 3 times a
   year"); the pace is never a line of text on the card, and the guide has a
   section on the levels. The tap ends with what the next level takes
-  (2026-12-05), as a number and not a sentence: "2 more chapters a day for the
-  next badge", days of reviews or prayer, verses, or "Memorize a verse or pray as well" for gold. No
+  (2026-12-05), as a number and not a sentence: "1,200 more words a day for
+  the next badge" (words, never chapters: a chapter count was a guess at 664
+  words to one, 2026-12-09), days of reviews or prayer, verses, or "Memorize a verse or pray as well" for gold. No
   message says "practice": name reading, memorization and prayer. The glints shimmer, faster and deeper with each
   tier, and are still under `prefers-reduced-motion`. With no earlier period
   a practice over its bar still draws the tick and its shine, so all time is
@@ -140,6 +146,10 @@
   merge and delete are on each tag's own menu on the Tags screen
   (`study/tagActions`), never on the picker's rows. The Tags screen is searched
   and sorted by name, most verses or most recent.
+- **Stock plan names are short** (2026-12-09): "Bible in a year", "Bible in
+  180 days", "Chronological", "New Testament in 90 days". The length stays in
+  the name, since the Start list shows nothing else. A plan bookmark's toast
+  names its plan ("Bible in a year bookmark"), never "Reading plan".
 - **The Plans screen is three tabs** (2026-12-08): Current (plans and
   devotionals under way, and today's memorization), Start a plan (the built-ins,
   the custom builder, the devotionals on offer) and Finished. It opens on
@@ -169,7 +179,9 @@
 - **Nord is the dark theme and Nord Light the light one** (2026-12-08). The
   warm brown `Dark` is retired: a stored `dark` reads as Nord
   (`Theme::parse`), and `ThemeChoice::System` resolves to Nord or Nord Light.
-  The warm `Light` and the other presets stay as choices. The pre-paint
+  The warm `Light` and the other presets stay as choices. Everforest,
+  Everforest Light, Gruvbox Light, Rosé Pine Dawn and Kanagawa were added
+  2026-12-09; Night is the true black, so there is no separate black theme. The pre-paint
   colours in `index.html` and `404.html` are Nord Light and Nord; they are in
   a `<style>`, which the CSP does not pin by hash, so only the script there
   is frozen.

@@ -10,6 +10,7 @@
   // way out.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
+  import { keyboardInset } from "../lib/keyboardInset";
   import { nowStamp } from "../engine/StudyEngine";
   import { refDisplay } from "../reader/refname";
   import { t } from "../lib/i18n.svelte";
@@ -70,6 +71,7 @@
     aria-label={t("thread.title")}
     data-surface="thread picker"
     use:modal={{ close }}
+    use:keyboardInset
   >
     <h2>{t("thread.heading", { passage: shown })}</h2>
     <div class="list">
@@ -133,11 +135,13 @@
          bar), so this never restates a height that would drift. Getting it wrong
          hides the bottom of the sheet — which for a picker is the "New …" field
          and its Add button, i.e. the whole point of opening it. */
-      bottom: var(--bottomNavH, 0px);
+      /* And above the keyboard, within what is still visible
+         (`lib/keyboardInset`). */
+      bottom: max(var(--bottomNavH, 0px), var(--kbInset, 0px));
       left: 0;
       transform: none;
       width: 100%;
-      max-height: 72vh;
+      max-height: min(72vh, calc(var(--vvH, 100vh) - 12px));
       border-radius: 12px 12px 0 0;
     }
   }
