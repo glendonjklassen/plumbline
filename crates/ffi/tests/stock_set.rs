@@ -53,8 +53,8 @@ fn check_ref(key: &str, at: &Path) {
 fn every_stock_tag_loads() {
     let dir = stock().join("tags");
     let files = json_files(&dir);
-    // Not merely "whatever is there parses": a stock tag has to ship, since it is the
-    // only example a reader ever sees of what a tag is for.
+    // Not merely "whatever is there parses": a stock tag has to ship. They ship
+    // empty: "Favorite Verses" is the reader's to fill.
     assert!(!files.is_empty(), "no stock tag ships in {}", dir.display());
     for f in &files {
         let bytes = std::fs::read(f).unwrap();
@@ -67,7 +67,6 @@ fn every_stock_tag_loads() {
             f.display(),
         );
         assert!(!tag.name.trim().is_empty(), "{}: a tag with no name", f.display());
-        assert!(!tag.members.is_empty(), "{}: a tag with no members", f.display());
         for m in &tag.members {
             if let plumbline_core::tag::TagTarget::Verse(v) = &m.target {
                 check_ref(&v.ref_key(), f);

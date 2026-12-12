@@ -21,7 +21,7 @@ import { expect, test, type Page } from "@playwright/test";
 test.setTimeout(240_000); // two engine boots share this test
 
 const STOCK_THREAD = "threads/romans-road.json";
-const STOCK_TAG = "tags/false-teaching.json";
+const STOCK_TAG = "tags/favorite-verses.json";
 /** What the reader types into the stock thread's notes. Any bytes will do — the
  *  rule under test is byte equality, not meaning. */
 const MINE = "kept by the reader";

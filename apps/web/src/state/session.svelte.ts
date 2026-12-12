@@ -159,7 +159,7 @@ const SUNLIT_CHROME = "#fcf9f4";
 
 /** Theme tokens no longer offered, and what each reads as. "dark" was the
  *  warm brown dark (2026-12-08); the rest were retired 2026-12-09 as
- *  effective duplicates of a neighbour. Keep in step with core's
+ *  effective duplicates of a neighbour, and Signal on 2026-12-12. Keep in step with core's
  *  `ThemeChoice::parse`. */
 const RETIRED_THEMES: Record<string, string> = {
   dark: "nord",
@@ -169,6 +169,7 @@ const RETIRED_THEMES: Record<string, string> = {
   "catppuccin-latte": "nord-light",
   "everforest-light": "sage",
   "high-contrast": "newsprint",
+  signal: "revelation",
 };
 
 export class Session {
@@ -217,7 +218,32 @@ export class Session {
 
   /** The resolved palette. Derived, so [[applyTheme]] paints it rather than
    *  deciding it. */
-  readonly palette = $derived.by((): any => this.#palettes[this.resolvedTheme] ?? {});
+  readonly palette = $derived.by((): any => {
+    const pal = this.#palettes[this.resolvedTheme] ?? {};
+    const glow = this.glowOf(this.resolvedTheme);
+    return glow === (pal.glow === true) ? pal : { ...pal, glow };
+  });
+
+  /** Whether the theme `token` glows: the reader's own choice for it
+   *  (`config.glowThemes`), else its palette's. Only a dark theme can be lit:
+   *  the halo is each text's own colour, and dark ink haloed on light paper
+   *  is a smudge. */
+  glowOf(token: string): boolean {
+    const pal = this.#palettes[token] ?? {};
+    const own = (this.config.glowThemes ?? {})[token];
+    return pal.dark === true && typeof own === "boolean" ? own : pal.glow === true;
+  }
+
+  /** Switch the glow for the theme on screen. A choice that is the theme's
+   *  own default is not kept. */
+  setGlow(on: boolean): void {
+    const token = this.resolvedTheme;
+    const next: Record<string, boolean> = { ...(this.config.glowThemes ?? {}) };
+    if (on === ((this.#palettes[token] ?? {}).glow === true)) delete next[token];
+    else next[token] = on;
+    this.config.glowThemes = Object.keys(next).length > 0 ? next : undefined;
+    this.saveConfig();
+  }
 
   /** The colour under the system bar and the icon polarity that goes with it, as
    *  one value so the two can never be written from different answers.

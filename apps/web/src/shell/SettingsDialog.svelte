@@ -367,7 +367,6 @@
     "amber",
     "ember",
     "lagoon",
-    "signal",
     "legal-pad",
     "riso",
     "newsprint",
@@ -406,7 +405,6 @@
     amber: "themeAmber",
     ember: "themeEmber",
     lagoon: "themeLagoon",
-    signal: "themeSignal",
     "legal-pad": "themeLegalPad",
     riso: "themeRiso",
     newsprint: "themeNewsprint",
@@ -739,6 +737,20 @@
           }}
         />
       </label>
+        <!-- The glow, for the theme on screen: Revelation has it until it is
+             turned off, any other dark theme once it is turned on. Not offered
+             on a light theme, where a halo of dark ink is a smudge. In Advanced,
+             under the italics switch (maintainer, 2026-12-12): beside the
+             theme cards it was too prominent for what it is. -->
+        {#if s.palette.dark === true}
+          <label class="toggle">
+            <span class="body">
+              <span class="name">{t("settings.glow")}</span>
+              <span class="desc">{t("settings.glowDesc")}</span>
+            </span>
+            <input type="checkbox" data-setting="glow" checked={s.palette.glow === true} onchange={() => s.setGlow(s.palette.glow !== true)} />
+          </label>
+        {/if}
         <hr />
       <p class="label">{t("settings.copyFormat")}</p>
       {#each copyOpts as token (token)}

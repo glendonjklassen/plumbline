@@ -1154,6 +1154,10 @@ pub struct WireConfigState {
     /// Service detection turned off (additive). Absent → on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub service_detection_off: bool,
+    /// Themes whose glow the reader switched, by token (additive). Absent →
+    /// every theme as its palette has it.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub glow_themes: std::collections::BTreeMap<String, bool>,
     /// Sunday service start, minutes since local midnight (additive). Absent =
     /// never set — the Sunday seating keeps its before-noon rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1371,6 +1375,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         page_turn: cfg.page_turn,
         verse_numbers_sunday: cfg.verse_numbers_sunday,
         service_detection_off: cfg.service_detection_off,
+        glow_themes: cfg.glow_themes.clone(),
         sunday_service: cfg.sunday_service,
         verse_numbers: cfg.verse_numbers,
         added_italics: cfg.added_italics,
@@ -1449,6 +1454,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         page_turn: w.page_turn,
         verse_numbers_sunday: w.verse_numbers_sunday,
         service_detection_off: w.service_detection_off,
+        glow_themes: w.glow_themes.clone(),
         // Same guard as `core::config::from_wire`: a minute outside the day
         // reads as never-set.
         sunday_service: w.sunday_service.filter(|m| *m < 24 * 60),

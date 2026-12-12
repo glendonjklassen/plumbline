@@ -12,6 +12,7 @@
   import { dayStamp, localDay } from "../engine/StudyEngine";
   import { todayPlans } from "./planToday";
   import { dateLocale, lang, plural, t } from "../lib/i18n.svelte";
+  import { PRAY_SPANS, pairOf, standingOf, type Next, type Pair } from "./standing";
 
   const s = getSession();
 
@@ -198,15 +199,8 @@
   // today left out when that is the higher: seven days that end this morning
   // are six days' reading over seven, and the card's mark must not go every
   // morning for it. The arrows use `now`, the figure the line shows.
-  type Pair = { now: number; spared: number; before: number; days: number } | null;
-  function pairOf<W extends { id: string; days: number; prevDays: number }>(windows: W[], total: (w: W) => number, before: (w: W) => number): Pair {
-    const w = windows.find((x) => x.id === paceId);
-    if (!w || !w.prevDays) return null;
-    const now = total(w) / Math.max(1, w.days);
-    const today = windows.find((x) => x.id === "day");
-    const spared = today && w.days > 1 ? Math.max(now, (total(w) - total(today)) / (w.days - 1)) : now;
-    return { now, spared, before: before(w) / w.prevDays, days: w.prevDays };
-  }
+  const pair = <W extends { id: string; days: number; prevDays: number }>(windows: W[], total: (w: W) => number, before: (w: W) => number): Pair =>
+    pairOf(windows, paceId, total, before);
   // No down arrow on Today: a day not over yet is not a day fallen short, so
   // it draws the dash ("open") and says the day is not finished.
   //
@@ -227,83 +221,24 @@
     if (paceId === "day") return { id: "open", label: t("explore.paceOpen") };
     return { id: "down", label: t("explore.paceBelow", { n }) };
   }
-  const wordsPair = $derived(pairOf(paceWindows, (w) => w.words, (w) => w.prevWords));
+  const wordsPair = $derived(pair(paceWindows, (w) => w.words, (w) => w.prevWords));
   // Memorization is judged by the days its reviews were kept up, which the
   // core works out (`memory::Upkeep`), not by how many there were: a schedule
   // asks for fewer as verses mature, so the count falls for a reader who
   // misses none. The count is still shown; it carries no arrow.
-  const keptPair = $derived(pairOf(memWindows, (w) => w.kept ?? 0, (w) => w.prevKept ?? 0));
+  const keptPair = $derived(pair(memWindows, (w) => w.kept ?? 0, (w) => w.prevKept ?? 0));
   // Prayer is a share of days already; its pair compares that share.
-  const prayPair = $derived(pairOf(prayWindows, (w) => w.prayedDays, (w) => w.prevPrayedDays));
+  const prayPair = $derived(pair(prayWindows, (w) => w.prayedDays, (w) => w.prevPrayedDays));
   const wordsTrend = $derived(trendOf(wordsPair));
-  const chaptersTrend = $derived(trendOf(pairOf(paceWindows, (w) => w.chapters, (w) => w.prevChapters)));
+  const chaptersTrend = $derived(trendOf(pair(paceWindows, (w) => w.chapters, (w) => w.prevChapters)));
   const keptTrend = $derived(trendOf(keptPair, true));
   const prayTrend = $derived(trendOf(prayPair, true));
 
-  // The card's one mark, from the lead figure of each practice — words read,
-  // days the reviews were kept up, days prayed — against the same earlier
-  // period. A practice counts once it has anything in either period. There is
-  // always a mark, one of seven, and it reads in one direction:
-  //   none    no earlier period to measure against (a dotted ring)
-  //   empty   nothing in this window (an empty ring)
-  //   low     the weakest practice under half of the earlier figure
-  //   most    the weakest practice under 90% of it
-  //   steady  every practice at 90% or better (a tick)
-  //   ahead   that, with at least one practice ahead (a silver star)
-  //   best    two practices or more, none of them short of ahead (a gold one)
-  // The weakest practice decides the levels under "steady", as one lagging
-  // practice used to take the tick away. None of them is a warning: the ring
-  // only fills less.
-  //
-  // "Ahead" is growth OR a high level held (maintainer, 2026-12-04). Growth
-  // alone is a ratio with a ceiling: a reader who prays every day, or has read
-  // ten chapters a day for a year, can never be 10% up on that, and was held
-  // to the tick for it. So each practice has a bar in its own terms:
-  //   reading       the whole Bible in a year, in words a day
-  //   memorization  reviews kept up on 90% of days, with 50 verses known
-  //                 or one added a week
-  //   prayer        prayed on 90% of days
-  // A practice over its bar is never counted below steady, and one that holds
-  // 90% of the earlier period over its bar is ahead. A chapter a day is under
-  // the reading bar on purpose: steadiness alone is the tick, not the star.
-  // Prayer has no "more" past every day, so its bar keeps it from holding the
-  // card back and never earns the star by itself.
-  const HOLD = 0.9;
-  const HALF = 0.5;
-  const BEAT = 1.1;
-  /** The Bible once in a year: about 789,000 words over 365 days. */
-  const YEAR_WORDS_A_DAY = 2162;
-  /** How many times a year the window's reading goes through the Bible. */
-  const perYear = $derived(Math.floor((pace ? pace.words / Math.max(1, pace.days) : 0) / YEAR_WORDS_A_DAY));
-  // The mark's shine, on the tick and on either star. Reading on the right:
-  // a glint for each time a year up to three. Memorization on the left: a
-  // glint at 50 verses known with the reviews kept up, two at 100, three at
-  // 250. The top of either — five times a year, 500 verses — is level 4: a
-  // fourth glint, and the ring runs through the palette's colours.
-  const readTier = $derived(perYear >= 5 ? 4 : Math.min(perYear, 3));
+  // The card's one mark and what the next one takes are worked out in
+  // `standing.ts`, on numbers alone; this only puts them into words.
   /** Verses known (`memory::known`): on a schedule, not merely added. */
   const memKnown = $derived((memQ?.known ?? 0) as number);
-  const MEM_TIERS = [50, 100, 250, 500];
-  const memKept = $derived(!!mem && mem.kept >= mem.days * HOLD);
-  const memTier = $derived(memKept ? MEM_TIERS.filter((n) => memKnown >= n).length : 0);
-  const memHigh = $derived(memKept && (memTier > 0 || mem!.added * 7 >= mem!.days));
-  const prayHigh = $derived(!!pray && pray.prayedDays >= pray.days * HOLD);
-  // Prayer's glints, under the ring (maintainer, 2026-12-09): prayer had no
-  // part of the mark its own. There is no more past every day, so its tiers
-  // are how long it has been held: prayed on 90% of the last 7 days, of the
-  // last 30 as well, of the last 365 as well. Read off those three windows
-  // whichever one is picked, and never a fourth: prayer does not run the
-  // ring through the colours, as it does not earn the star by itself.
-  const PRAY_SPANS = ["week", "month", "year"];
-  const prayTier = $derived.by(() => {
-    let n = 0;
-    for (const id of PRAY_SPANS) {
-      const w = prayWindows.find((x) => x.id === id);
-      if (!w || w.prayedDays < w.days * HOLD) break;
-      n++;
-    }
-    return n;
-  });
+  const mark = $derived(standingOf(paceId, paceWindows, memWindows, prayWindows, memKnown));
   const PRAY_GLINTS = [
     "M14.2 23Q14.2 25 16.2 25Q14.2 25 14.2 27Q14.2 25 12.2 25Q14.2 25 14.2 23z",
     "M18 22.4Q18 23.6 19.2 23.6Q18 23.6 18 24.8Q18 23.6 16.8 23.6Q18 23.6 18 22.4z",
@@ -327,110 +262,52 @@
   // words, the figure the levels are worked out in (maintainer, 2026-12-09).
   // It was chapters at the Bible's average of 664 words to one, to the nearest
   // half: a guess, since the chapter the reader is in may be Psalm 117 or 119.
-  const today = $derived(paceId === "day");
-  /** Read `words` more a day. */
-  function nextRead(words: number): string {
-    const n = Math.max(1, Math.ceil(words));
-    const arg = { n: nf.format(n) };
-    return today
-      ? plural("explore.paceNextReadToday.one", "explore.paceNextReadToday.other", n, arg)
-      : plural("explore.paceNextRead.one", "explore.paceNextRead.other", n, arg);
+  function nextText(next: Next): string {
+    if (!next) return "";
+    const count = (one: string, other: string, n: number): string => plural(one, other, n, { n: nf.format(n) });
+    switch (next.kind) {
+      case "read":
+        return next.today
+          ? count("explore.paceNextReadToday.one", "explore.paceNextReadToday.other", next.words)
+          : count("explore.paceNextRead.one", "explore.paceNextRead.other", next.words);
+      case "kept":
+        return count("explore.paceNextKept.one", "explore.paceNextKept.other", next.days);
+      case "pray":
+        return count("explore.paceNextPray.one", "explore.paceNextPray.other", next.days);
+      case "keptToday":
+        return t("explore.paceNextKeptToday");
+      case "prayToday":
+        return t("explore.paceNextPrayToday");
+      case "verses":
+        return count("explore.paceNextVerses.one", "explore.paceNextVerses.other", next.n);
+      case "add":
+        return t("explore.paceNextAdd");
+      case "besides":
+        // Gold takes two of the three: what to take up beside the one kept.
+        return t(next.have === "read" ? "explore.paceNextBesidesRead" : next.have === "mem" ? "explore.paceNextBesidesMem" : "explore.paceNextBesidesPray");
+    }
   }
-  /** Reading up to `rate` words a day, from where the window stands. */
-  const readUpTo = (rate: number): string => nextRead(rate - (pace ? pace.words / Math.max(1, pace.days) : 0));
-  /** Reviews kept up, or prayer, on `share` of the window's days. */
-  function nextDays(kind: "Kept" | "Pray", have: number, days: number, share: number): string {
-    if (today) return t(kind === "Kept" ? "explore.paceNextKeptToday" : "explore.paceNextPrayToday");
-    const n = Math.max(1, Math.ceil(days * share - have));
-    const arg = { n: nf.format(n) };
-    return kind === "Kept"
-      ? plural("explore.paceNextKept.one", "explore.paceNextKept.other", n, arg)
-      : plural("explore.paceNextPray.one", "explore.paceNextPray.other", n, arg);
-  }
-  /** The next glint: reading's next pace, else memorization's next count. */
-  function nextShine(): string {
-    const pace = [1, 2, 3, 5].find((x) => x > perYear);
-    if (pace) return readUpTo(pace * YEAR_WORDS_A_DAY);
-    if (mem && !memKept) return nextDays("Kept", mem.kept, mem.days, HOLD);
-    const tier = MEM_TIERS.find((x) => x > memKnown);
-    if (!tier) return "";
-    return plural("explore.paceNextVerses.one", "explore.paceNextVerses.other", tier - memKnown, { n: nf.format(tier - memKnown) });
-  }
-  type Practice = { kind: "read" | "mem" | "pray"; p: NonNullable<Pair>; high: boolean; earns: boolean };
-  /** What brings one practice to `share` of the period before. */
-  function nextShare(e: Practice, share: number): string {
-    if (e.kind === "read") return nextRead(e.p.before * share - e.p.spared);
-    if (e.kind === "mem") return nextDays("Kept", mem?.kept ?? 0, mem?.days ?? 1, e.p.before * share);
-    return nextDays("Pray", pray?.prayedDays ?? 0, pray?.days ?? 1, e.p.before * share);
-  }
-  /** What puts one practice ahead: over its bar, or 10% up, whichever is nearer. */
-  function nextAhead(e: Practice): string {
-    if (e.kind === "read") return readUpTo(Math.min(YEAR_WORDS_A_DAY, e.p.before * BEAT + 1));
-    if (e.kind === "mem") return mem && !memKept ? nextDays("Kept", mem.kept, mem.days, HOLD) : t("explore.paceNextAdd");
-    return nextDays("Pray", pray?.prayedDays ?? 0, pray?.days ?? 1, HOLD);
-  }
-  /** Gold takes two of the three: what to take up beside the one kept. */
-  const nextBesides = (kind: Practice["kind"]): string =>
-    t(kind === "read" ? "explore.paceNextBesidesRead" : kind === "mem" ? "explore.paceNextBesidesMem" : "explore.paceNextBesidesPray");
-  type Standing = { id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best"; label: string; next: string; read: number; mem: number; pray: number };
-  const standing = $derived.by((): Standing => {
-    const known = (
-      [
-        { kind: "read", p: wordsPair, high: perYear >= 1, earns: true },
-        { kind: "mem", p: keptPair, high: memHigh, earns: true },
-        { kind: "pray", p: prayPair, high: prayHigh, earns: false },
-      ] as (Omit<Practice, "p"> & { p: Pair })[]
-    ).filter((e) => e.p !== null) as Practice[];
+  const standing = $derived.by(() => {
+    const m = mark;
+    const n = nf.format(m.days);
     // What holds a practice over its bar is said in its own terms, as whole
-    // sentences: the pace in Bibles a year, the verses kept up. They are also
-    // why the mark shines.
-    const why: string[] = [];
-    if (perYear >= 1) why.push(plural("explore.pacePerYear.one", "explore.pacePerYear.other", perYear, { n: nf.format(perYear) }));
-    if (memHigh) why.push(memTier > 0 ? t("explore.paceMemDeck", { n: nf.format(memKnown) }) : t("explore.paceMemAdding"));
-    const quiet = { read: 0, mem: 0, pray: 0 };
-    const lit = { read: readTier, mem: memTier, pray: prayTier };
-    // What the mark says when it shines: the bars above, and prayer's glints.
-    // Prayer's sentence is not in `why`, which also decides the tick where
-    // there is no earlier period: prayer does not earn that alone.
-    const shine = prayTier > 0 ? [...why, t("explore.pacePrayHeld", { n: nf.format(prayWindows.find((x) => x.id === PRAY_SPANS[prayTier - 1])!.days) })] : why;
-    // No earlier period — all time, or a window the reader's time with the
-    // app does not cover. A practice over its bar is still worth the tick and
-    // its shine there: all time is the window a faithful reader looks at, and
-    // it showed them a dotted ring.
-    if (known.length === 0) {
-      if (why.length > 0) return { id: "steady", label: shine.join(". ") + ".", next: nextShine(), ...lit };
-      return { id: "none", label: t("explore.paceNoBefore"), next: readUpTo(YEAR_WORDS_A_DAY), ...quiet };
+    // sentences: the pace in Bibles a year, the verses kept up, and prayer's
+    // glints. They are also why the mark shines.
+    const shine: string[] = [];
+    if (m.perYear >= 1) shine.push(plural("explore.pacePerYear.one", "explore.pacePerYear.other", m.perYear, { n: nf.format(m.perYear) }));
+    if (m.memHigh) shine.push(m.memTier > 0 ? t("explore.paceMemDeck", { n: nf.format(memKnown) }) : t("explore.paceMemAdding"));
+    if (m.prayTier > 0) shine.push(t("explore.pacePrayHeld", { n: nf.format(prayWindows.find((x) => x.id === PRAY_SPANS[m.prayTier - 1])!.days) }));
+    let label: string;
+    if (m.id === "none") label = t("explore.paceNoBefore");
+    else if (m.id === "empty") label = t("explore.paceEmpty");
+    else if (m.id === "low") label = t("explore.paceLow", { n });
+    else if (m.id === "most") label = t("explore.paceMost", { n });
+    else {
+      // With no earlier period the tick is for the bars alone.
+      const lead = m.days === 0 ? [] : [t(m.grew === "all" ? "explore.paceAheadAll" : m.grew === "some" ? "explore.paceAhead" : "explore.paceSteady", { n })];
+      label = shine.length > 0 ? [...lead, ...shine].join(". ") + "." : lead[0];
     }
-    const n = nf.format(known[0].p.days);
-    const all = known.filter((e) => e.p.now > 0 || e.p.before > 0);
-    if (all.every((e) => e.p.now === 0)) return { id: "empty", label: t("explore.paceEmpty"), next: "", ...quiet };
-    // Under the tick, the next level is the weakest practice's to reach.
-    const under = all.filter((e) => !e.high).sort((a, b) => a.p.spared / a.p.before - b.p.spared / b.p.before);
-    const weak = under[0];
-    if (weak && weak.p.spared < weak.p.before * HALF) return { id: "low", label: t("explore.paceLow", { n }), next: nextShare(weak, HALF), ...quiet };
-    if (weak && weak.p.spared < weak.p.before * HOLD) return { id: "most", label: t("explore.paceMost", { n }), next: nextShare(weak, HOLD), ...quiet };
-    const grew = (e: Practice) => e.p.now > e.p.before * BEAT;
-    const ahead = all.filter((e) => grew(e) || (e.high && e.earns && e.p.spared >= e.p.before * HOLD));
-    const best = all.length > 1 && ahead.length > 0 && all.every((e) => e.high || ahead.includes(e));
-    let id: Standing["id"] = "steady";
-    let label = t("explore.paceSteady", { n });
-    if (best) id = "best";
-    else if (ahead.length > 0) id = "ahead";
-    if (all.length > 1 && all.every(grew)) label = t("explore.paceAheadAll", { n });
-    else if (all.some(grew)) label = t("explore.paceAhead", { n });
-    if (shine.length > 0) label = [label, ...shine].join(". ") + ".";
-    // Past the tick: the star takes one practice ahead, reading first; gold
-    // takes a second practice and none short; after gold, the next glint.
-    let next = "";
-    if (id === "best") next = nextShine();
-    else if (id === "ahead") {
-      const short = all.find((e) => !e.high && !ahead.includes(e));
-      next = all.length < 2 ? nextBesides(all[0].kind) : short ? nextAhead(short) : nextShine();
-    } else {
-      const earner = all.find((e) => e.earns);
-      next = earner ? nextAhead(earner) : nextBesides("pray");
-    }
-    return { id, label, next, ...lit };
+    return { id: m.id, label, next: nextText(m.next), read: m.read, mem: m.mem, pray: m.pray };
   });
 
   // The last 7 days of each practice, oldest first and today last, as the
