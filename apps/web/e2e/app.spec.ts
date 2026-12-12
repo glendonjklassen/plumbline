@@ -906,22 +906,40 @@ test("Settings can make the app completely offline, and says when it is", async 
   // Checked against the URLs the app itself uses — read from the manifest and keyed
   // the way the loader keys them (per-file content hash). A test that rebuilds the
   // URL scheme independently only asserts that two copies of the scheme agree.
-  const { missing, rawJsonlShipped } = await page.evaluate(async () => {
+  //
+  // The `optional` files are the other way round: a dictionary or the suggested
+  // weaves this fresh profile never asked for. They are not this device's, so
+  // the survey must not count them and the button must not fetch them. It did
+  // both, and since the prune reclaims a file nobody asked for, Settings asked
+  // for the same 0.7 MB again at every visit (maintainer, 2026-12-12). Can it
+  // fail? Under that code the click above stores them, and `declined` is empty
+  // where every optional path is expected.
+  const { missing, declined, optional, rawJsonlShipped } = await page.evaluate(async () => {
     const manifest = await (await fetch("pack/manifest.json")).json();
     const cache = await caches.open("plumbline-v1");
     const key = (f: { path: string; hash: string }) => `pack/${f.path}.gz?h=${f.hash}`;
     const missing: string[] = [];
+    const declined: string[] = [];
+    const optional: string[] = [];
     for (const f of manifest.files) {
-      if (!(await cache.match(new URL(key(f), location.href).href, { ignoreVary: true }))) {
+      const here = !!(await cache.match(new URL(key(f), location.href).href, { ignoreVary: true }));
+      if (f.stage === "optional") {
+        optional.push(f.path);
+        if (!here) declined.push(f.path);
+      } else if (!here) {
         missing.push(f.path);
       }
     }
     return {
       missing,
+      declined,
+      optional,
       rawJsonlShipped: manifest.files.some((f: { path: string }) => f.path === "data/kjv.jsonl"),
     };
   });
   expect(missing, "these pack files are not on the device").toEqual([]);
+  expect(optional.length, "the pack ships optional files").toBeGreaterThan(0);
+  expect(declined, "files this device never asked for were downloaded").toEqual(optional);
   // The raw JSONL left the pack: the corpus cache supersedes it, and with the
   // JSONL in the home the engine would parse 19 MB and write a 37 MB cache back.
   expect(rawJsonlShipped, "data/kjv.jsonl is back in the pack").toBe(false);

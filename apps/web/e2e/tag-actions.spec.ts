@@ -81,13 +81,13 @@ test("the picker's box narrows the list, and Enter takes the tag of that name or
   expect((await membersOf(page, "mercy")).filter((v) => v === "John 3:16")).toHaveLength(1);
 });
 
-// The most recently used tags lead the sheet as chips, five at most, once the
+// The most recently used tags lead the sheet as chips, eight at most, once the
 // list is long enough for a shortcut to save anything.
 //
-// Can it fail? Twelve tags stamped a day apart: the five newest are t12…t08, in
+// Can it fail? Twelve tags stamped a day apart: the eight newest are t12…t05, in
 // that order. Chips drawn alphabetically start at t01, chips without a limit
 // number twelve, and typing must put them away.
-test("the picker leads with the five most recently used tags", async ({ page }) => {
+test("the picker leads with the eight most recently used tags", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
@@ -100,7 +100,7 @@ test("the picker leads with the five most recently used tags", async ({ page }) 
     s.tagPickFor = "John 3:16";
   });
   const chips = sheet(page).locator('[data-surface="tag recent"] .chip');
-  await expect(chips).toHaveText(["t12", "t11", "t10", "t09", "t08"], { timeout: 15_000 });
+  await expect(chips).toHaveText(["t12", "t11", "t10", "t09", "t08", "t07", "t06", "t05"], { timeout: 15_000 });
   await chips.first().click();
   await expect(sheet(page)).toBeHidden();
   await expect.poll(() => membersOf(page, "t12"), { timeout: 15_000 }).toContain("John 3:16");

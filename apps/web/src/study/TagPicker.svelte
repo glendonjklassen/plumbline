@@ -37,7 +37,7 @@
   const exact = $derived(typed ? (tags.find((x) => String(x.name).toLocaleLowerCase() === typed) ?? null) : null);
   /** The most recently used, offered only while nothing is typed and only when
    *  the list is long enough for a shortcut to save anything. */
-  const RECENT = 5;
+  const RECENT = 8;
   const RECENT_FROM = 9;
   const recent = $derived(!typed && tags.length >= RECENT_FROM ? recentTags(tags).slice(0, RECENT) : []);
 

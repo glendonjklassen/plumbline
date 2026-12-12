@@ -117,6 +117,11 @@ pub struct Config {
     /// Stored as the opt-out, so detection is on for every home that never
     /// said otherwise and the default file is unchanged.
     pub service_detection_off: bool,
+    /// Themes whose glow the reader has switched, by theme token: `true`
+    /// lights one that does not glow by itself, `false` puts Revelation's out.
+    /// Only the reader's own choices are here; a theme not named keeps its
+    /// palette's `glow`. The shell draws it and offers it on dark themes.
+    pub glow_themes: BTreeMap<String, bool>,
     /// Paint the small leading verse numbers. A layout input, not a paint flag:
     /// see `plumbline_layout::LayoutConfig`.
     pub verse_numbers: bool,
@@ -334,6 +339,7 @@ impl Default for Config {
             page_turn: false,
             verse_numbers_sunday: false,
             service_detection_off: false,
+            glow_themes: BTreeMap::new(),
             verse_numbers: true,
             added_italics: true,
             theme: DEFAULT_THEME,
@@ -405,6 +411,9 @@ struct ConfigWire {
     /// Absent → detection is on, and that is not written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     service_detection_off: bool,
+    /// Absent → every theme as its palette has it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    glow_themes: BTreeMap<String, bool>,
     /// `default_true`, not serde's `bool` default: absent in an older file means
     /// the numbers and italics that reader has always had, not their removal.
     #[serde(default = "default_true")]
@@ -606,6 +615,7 @@ impl Config {
             page_turn: w.page_turn,
             verse_numbers_sunday: w.verse_numbers_sunday,
             service_detection_off: w.service_detection_off,
+            glow_themes: w.glow_themes,
             verse_numbers: w.verse_numbers,
             added_italics: w.added_italics,
             theme: ThemeChoice::parse(&w.theme).unwrap_or_default(),
@@ -702,6 +712,7 @@ impl Config {
             page_turn: self.page_turn,
             verse_numbers_sunday: self.verse_numbers_sunday,
             service_detection_off: self.service_detection_off,
+            glow_themes: self.glow_themes.clone(),
             verse_numbers: self.verse_numbers,
             added_italics: self.added_italics,
             theme: self.theme.token().to_string(),
@@ -949,6 +960,7 @@ mod tests {
             page_turn: true,
             verse_numbers_sunday: true,
             service_detection_off: true,
+            glow_themes: BTreeMap::from([("nord".to_string(), true)]),
             verse_numbers: false,
             added_italics: false,
             theme: ThemeChoice::Night,
@@ -1329,6 +1341,7 @@ mod tests {
             page_turn: true,
             verse_numbers_sunday: true,
             service_detection_off: true,
+            glow_themes: BTreeMap::from([("nord".to_string(), true)]),
             sunday_service: Some(10 * 60 + 30),
             ..Config::default()
         };

@@ -831,7 +831,6 @@ self.onmessage = async (ev: MessageEvent) => {
           "amber",
           "ember",
           "lagoon",
-          "signal",
           "legal-pad",
           "riso",
           "newsprint",

@@ -131,6 +131,12 @@
   table of counts by section and the bar per day are gone. The log is paged,
   with chips for reviewed, not recalled and not reviewed, and a find box
   (2026-12-06).
+- **The next badge's figure is arithmetic in `shell/standing.ts`**
+  (2026-12-12), with no strings, and `e2e/standing.spec.ts` holds every
+  reading figure to its word: read what it asks and the card stands higher.
+  It was inside the card and said "1 more word" for ever to a reader over the
+  yearly pace but under their earlier period. A new level or message goes
+  through that module and that test.
 - **The Memorize hub is cards, the least known first** (2026-12-06,
   `memory::card_list`): each with the first words of its verse. A review that
   runs out of rows goes to the hub; there is no "every card reviewed" screen.
@@ -141,8 +147,9 @@
   "Review", and a verse is New, Learning, Known or Known well. Not "drill",
   "young" or "mature", which are the scheduling literature's terms.
 - **The tag picker is a box first** (2026-12-06): typing narrows the list and
-  Enter takes the tag of exactly that name or makes it; the five most recently
-  used tags are chips under the box once there are nine tags. Rename, category,
+  Enter takes the tag of exactly that name or makes it; the eight most recently
+  used tags are chips under the box once there are nine tags (five until
+  2026-12-12). Rename, category,
   merge and delete are on each tag's own menu on the Tags screen
   (`study/tagActions`), never on the picker's rows. The Tags screen is searched
   and sorted by name, most verses or most recent.
@@ -197,10 +204,15 @@
   true black. **Body ink is near neutral in every theme**
   (`body_ink_is_near_neutral_in_every_theme`): a theme must work with the
   verse numbers off, so its colour lives in accents and chrome. `Palette.glow`
-  is Revelation's alone: a halo on chrome text and on verse numbers, the
-  divine name and psalm titles, never on body text. No theme is named for
-  something a Bible reader would wince at (Abyss, Hazard and Wine became
-  Lagoon, Signal and Mulberry).
+  is a halo on chrome text and on verse numbers, the divine name and psalm
+  titles, never on body text. Only Revelation's palette sets it; the reader
+  can switch it for any dark theme, one theme at a time (2026-12-12,
+  `config.glowThemes`, the "Glow" switch under the italics one in Settings › Advanced; beside
+  the theme cards it was too prominent), and it is
+  not offered on a light theme, where a halo of dark ink is a smudge. No theme is named for
+  something a Bible reader would wince at (Abyss and Wine became Lagoon and
+  Mulberry). Signal, once Hazard, was retired 2026-12-12 as Revelation
+  without the glow, and reads as Revelation.
 - **A verse's own actions are one row** (2026-12-09, `panel::verse_own`):
   "＋ add note", "＋ tag verse", "＋ add to thread". The "Notes" heading
   appears only over a note that exists.
@@ -256,7 +268,10 @@
   not pruned. A new delete path must record its tombstone, or merges will
   resurrect what it deleted.
 - The bundled stock study set lives at `stock/` (threads/tags/weaves); the
-  shell seeds it once and user edits/deletions stick.
+  shell seeds it once and user edits/deletions stick. The stock tags are
+  two, shipped empty for the reader to fill (2026-12-12): "Things I Don't
+  Understand Yet" and "Favorite Verses". "False teaching" was the stock tag
+  until then and no longer seeds; an install that has it keeps it.
 
 ## Layout of the tree
 
@@ -398,6 +413,11 @@ needed.
   requests carry an Origin that a plain fetch does not, which otherwise hides an
   entry from the request it was stored for. Entries the depot writes are
   Responses it constructs, so they carry no Vary at all.
+- **Settings › Offline counts this device's files only** (2026-12-12,
+  `engine/offline.ts`): `devicePackFiles`, the set the pin names. It counted
+  the whole manifest, so a dictionary the reader never asked for was fetched
+  by "Download everything", reclaimed by the prune as unpinned, and asked for
+  again at every visit.
 - **The data pack's manifest is the load spec** (`formatVersion: 2`). Each entry
   carries `stage` (`text` | `study` | `corpus` | `optional`), `seedOnce` for the stock study
   set, `role: "corpusCache"`, and a per-file `hash` over the RAW bytes — raw

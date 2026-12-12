@@ -44,7 +44,6 @@ pub enum Theme {
     Amber,
     Ember,
     Lagoon,
-    Signal,
     LegalPad,
     Riso,
     Newsprint,
@@ -88,7 +87,6 @@ impl Theme {
             Theme::Amber => "amber",
             Theme::Ember => "ember",
             Theme::Lagoon => "lagoon",
-            Theme::Signal => "signal",
             Theme::LegalPad => "legal-pad",
             Theme::Riso => "riso",
             Theme::Newsprint => "newsprint",
@@ -130,7 +128,6 @@ impl Theme {
             "amber" => Some(Theme::Amber),
             "ember" => Some(Theme::Ember),
             "lagoon" => Some(Theme::Lagoon),
-            "signal" => Some(Theme::Signal),
             "legal-pad" => Some(Theme::LegalPad),
             "riso" => Some(Theme::Riso),
             "newsprint" => Some(Theme::Newsprint),
@@ -153,6 +150,9 @@ impl Theme {
             "blueprint" => Some(Theme::Blueprint),
             "phosphor" => Some(Theme::Phosphor),
             "high-contrast" => Some(Theme::Newsprint),
+            // Retired 2026-12-12: black, white ink and a yellow accent, which is
+            // Revelation without the glow.
+            "signal" => Some(Theme::Revelation),
             _ => None,
         }
     }
@@ -208,7 +208,6 @@ pub enum ThemeChoice {
     Amber,
     Ember,
     Lagoon,
-    Signal,
     LegalPad,
     Riso,
     Newsprint,
@@ -250,7 +249,6 @@ impl ThemeChoice {
             ThemeChoice::Amber => "amber",
             ThemeChoice::Ember => "ember",
             ThemeChoice::Lagoon => "lagoon",
-            ThemeChoice::Signal => "signal",
             ThemeChoice::LegalPad => "legal-pad",
             ThemeChoice::Riso => "riso",
             ThemeChoice::Newsprint => "newsprint",
@@ -293,7 +291,6 @@ impl ThemeChoice {
             "amber" => Some(ThemeChoice::Amber),
             "ember" => Some(ThemeChoice::Ember),
             "lagoon" => Some(ThemeChoice::Lagoon),
-            "signal" => Some(ThemeChoice::Signal),
             "legal-pad" => Some(ThemeChoice::LegalPad),
             "riso" => Some(ThemeChoice::Riso),
             "newsprint" => Some(ThemeChoice::Newsprint),
@@ -316,6 +313,9 @@ impl ThemeChoice {
             "blueprint" => Some(ThemeChoice::Blueprint),
             "phosphor" => Some(ThemeChoice::Phosphor),
             "high-contrast" => Some(ThemeChoice::Newsprint),
+            // Retired 2026-12-12: black, white ink and a yellow accent, which is
+            // Revelation without the glow.
+            "signal" => Some(ThemeChoice::Revelation),
             _ => None,
         }
     }
@@ -345,7 +345,6 @@ impl ThemeChoice {
             ThemeChoice::Amber => Theme::Amber,
             ThemeChoice::Ember => Theme::Ember,
             ThemeChoice::Lagoon => Theme::Lagoon,
-            ThemeChoice::Signal => Theme::Signal,
             ThemeChoice::LegalPad => Theme::LegalPad,
             ThemeChoice::Riso => Theme::Riso,
             ThemeChoice::Newsprint => Theme::Newsprint,
@@ -406,7 +405,6 @@ impl ThemeChoice {
             ThemeChoice::Amber => "Theme: Amber",
             ThemeChoice::Ember => "Theme: Ember",
             ThemeChoice::Lagoon => "Theme: Lagoon",
-            ThemeChoice::Signal => "Theme: Signal",
             ThemeChoice::LegalPad => "Theme: Legal Pad",
             ThemeChoice::Riso => "Theme: Riso",
             ThemeChoice::Newsprint => "Theme: Newsprint",
@@ -1383,40 +1381,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Signal: black with warning-tape yellow for the accent, white ink and a cyan pin.
-        Theme::Signal => Palette {
-            dark: true,
-            glow: false,
-            paper: "#0c0c0c".into(),
-            ink: "#f2f2f2".into(),
-            faded: "#a8a8a8".into(),
-            added: "#d2d2d2".into(),
-            divine: "#fff0a0".into(),
-            title_ink: "#bdbdbd".into(),
-            gold: "#ffd400".into(),
-            section: "#d9b800".into(),
-            tier_god: "#ffd400".into(),
-            tier_human: "#8fd98f".into(),
-            tier_machine: "#a8a8a8".into(),
-            tier_research: "#ff6a5a".into(),
-            mono: "#a8a8a8".into(),
-            morph: "#d6c66a".into(),
-            lemma: "#cfc58a".into(),
-            rule: "#33300f".into(),
-            popup_paper: "#151515".into(),
-            pane_nav_bg: "#131313".into(),
-            strip_bg: "#080808".into(),
-            pin: "#3fd0ff".into(),
-            read_unread: "#ffd400".into(),
-            read_partial: "#fff0a0".into(),
-            read_done: "#8fd98f".into(),
-            plan_rose: "#dc7183".into(),
-            plan_amber: "#e27333".into(),
-            plan_moss: "#49a62a".into(),
-            plan_teal: "#29a298".into(),
-            plan_sky: "#5c95d6".into(),
-            plan_violet: "#b479de".into(),
-        },
         // Legal Pad: yellow ruled paper, blue ballpoint ink, and the red of the margin line for the accent. The rule is the pale blue of the pad.
         Theme::LegalPad => Palette {
             dark: false,
@@ -1553,8 +1517,9 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Revelation: the loud partner to Night. True black, white-hot ink, fire
-        // for the accent, the divine name in molten gold, a sea-of-glass cyan and
+        // Revelation: the loud partner to Night. True black, white-hot ink, a
+        // fiery orange for the accent (it was yellow until 2026-12-12; orange,
+        // not red), the divine name in molten gold, a sea-of-glass cyan and
         // a lightning violet; and the one theme that glows (`glow`): the shell
         // draws a halo of each text's own colour around it.
         Theme::Revelation => Palette {
@@ -1566,9 +1531,9 @@ pub fn palette(theme: Theme) -> Palette {
             added: "#d5dcec".into(),
             divine: "#ffe27a".into(),
             title_ink: "#a9b8e8".into(),
-            gold: "#ffcf40".into(),
+            gold: "#ff8a1f".into(),
             section: "#7cc7ff".into(),
-            tier_god: "#ffcf40".into(),
+            tier_god: "#ff8a1f".into(),
             tier_human: "#6fe0e6".into(),
             tier_machine: "#9aa3b8".into(),
             tier_research: "#ff6b6b".into(),
@@ -1580,7 +1545,7 @@ pub fn palette(theme: Theme) -> Palette {
             pane_nav_bg: "#06070e".into(),
             strip_bg: "#020308".into(),
             pin: "#b388ff".into(),
-            read_unread: "#ffcf40".into(),
+            read_unread: "#ff8a1f".into(),
             read_partial: "#7cc7ff".into(),
             read_done: "#6fe0e6".into(),
             plan_rose: "#dc7183".into(),
@@ -1769,7 +1734,7 @@ mod tests {
 
     /// Every concrete theme — one list shared by the roundtrip and contrast
     /// tests, so a theme added to `palette()` cannot skip either check.
-    pub(super) const ALL_THEMES: [Theme; 36] = [
+    pub(super) const ALL_THEMES: [Theme; 35] = [
         Theme::Light,
         Theme::NordLight,
         Theme::Night,
@@ -1792,7 +1757,6 @@ mod tests {
         Theme::Amber,
         Theme::Ember,
         Theme::Lagoon,
-        Theme::Signal,
         Theme::LegalPad,
         Theme::Riso,
         Theme::Newsprint,
@@ -1836,7 +1800,6 @@ mod tests {
             ThemeChoice::Amber,
             ThemeChoice::Ember,
             ThemeChoice::Lagoon,
-            ThemeChoice::Signal,
             ThemeChoice::LegalPad,
             ThemeChoice::Riso,
             ThemeChoice::Newsprint,
@@ -1858,6 +1821,8 @@ mod tests {
         // nearest neighbour instead of snapping to System.
         assert_eq!(Theme::parse("darcula"), Some(Theme::Nord));
         assert_eq!(ThemeChoice::parse("darcula"), Some(ThemeChoice::Nord));
+        assert_eq!(Theme::parse("signal"), Some(Theme::Revelation));
+        assert_eq!(ThemeChoice::parse("signal"), Some(ThemeChoice::Revelation));
     }
 
     #[test]

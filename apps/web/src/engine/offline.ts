@@ -2,17 +2,18 @@
 // Settings → Offline. Most of the app is local after a first visit, but
 // downloads fail and browsers evict under pressure — neither of which announces
 // itself. So this checks every file
-// the manifest lists against the depot and re-fetches what is missing.
+// of this device's pack against the depot and re-fetches what is missing.
 
 import { depotBytes, depotHas, requestPersistence } from "./depot";
-import { fetchManifest, packFileUrl, verifierFor } from "./pack";
+import { installedOptional } from "./home";
+import { devicePackFiles, fetchManifest, hasOptional, packFileUrl, verifierFor } from "./pack";
 
 export interface OfflineSurvey {
   /** Pack files not in the offline cache, with their download size. */
   missing: { url: string; gzBytes: number; verify?: (bytes: Uint8Array) => Promise<void> }[];
   /** Bytes still to fetch for a complete offline copy. */
   missingBytes: number;
-  /** Files the manifest lists. */
+  /** Files this device's pack consists of. */
   totalFiles: number;
   /** What the app currently occupies on the device (caches + IndexedDB),
    *  when the browser will tell us. */
@@ -23,12 +24,17 @@ export interface OfflineSurvey {
   persisted?: boolean;
 }
 
-/** Everything the manifest promises, as depot keys. A straight walk: the manifest
- *  IS the load spec, and `scripts/check-web-pack.mjs` refuses a pack carrying
- *  anything unreachable, so every entry is a file some stage fetches. */
+/** Everything THIS device's pack consists of, as depot keys: every stage but
+ *  `optional`, and the optional files the reader asked for (`devicePackFiles`,
+ *  the set the pin names and the update sweep fetches).
+ *
+ *  It was every file in the manifest. A dictionary the reader never asked for
+ *  is not pinned, so the prune reclaimed it after "Download everything" had
+ *  fetched it, and Settings asked for the same 0.7 MB again at every visit
+ *  (maintainer, 2026-12-12). */
 async function packEntries(): Promise<OfflineSurvey["missing"]> {
-  const manifest = await fetchManifest();
-  return manifest.files.map((f) => ({
+  const [manifest, taken] = await Promise.all([fetchManifest(), installedOptional()]);
+  return devicePackFiles(manifest, (f) => hasOptional(taken, f)).map((f) => ({
     url: packFileUrl(f, manifest.version),
     gzBytes: f.gzBytes,
     verify: verifierFor(f),

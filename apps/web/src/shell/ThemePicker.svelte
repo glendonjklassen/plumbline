@@ -151,7 +151,7 @@
       <button
         class="theme"
         class:on={token === value}
-        class:glow={p.glow === true}
+        class:glow={s.glowOf(token)}
         role="radio"
         aria-checked={token === value}
         aria-label={label(token)}
