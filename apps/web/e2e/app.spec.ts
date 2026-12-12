@@ -55,10 +55,11 @@ test("boots to the reader with the stock set seeded", async ({ page }) => {
   });
   expect(counts.weaves).toBeGreaterThan(20);
   expect(counts.threads).toBeGreaterThanOrEqual(1);
-  // One stock tag ships. An exact count rather than a floor, because what this
-  // guards is stray authoring leftovers in the stock set — a shipped highlight once
-  // painted John 3:7 on every fresh install — so a second tag must fail here.
-  expect(counts.tags).toBe(1);
+  // Two stock tags ship, both empty ("Things I Don't Understand Yet", "Favorite
+  // Verses"). An exact count rather than a floor, because what this guards is
+  // stray authoring leftovers in the stock set — a shipped highlight once
+  // painted John 3:7 on every fresh install — so a third tag must fail here.
+  expect(counts.tags).toBe(2);
 });
 
 test("a shared link carries the church, and says so", async ({ page }) => {
