@@ -84,7 +84,7 @@ fn the_web_package_version_matches_the_engine() {
         web,
         env!("CARGO_PKG_VERSION"),
         "apps/web/package.json says {web} and the engine says {} — the release workflow \
-         checks the tag against BOTH, so this drift stops the next release",
+         checks the two against each other, so this drift stops the next release",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -109,15 +109,30 @@ fn the_shell_displays_one_derived_version() {
         );
     }
 
-    // ...and exactly one place turns the tag into that string. Two derivations is how
-    // the last one drifted.
-    let strips: Vec<&str> = yml.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains("#v}")).collect();
+    // ...and exactly one place relates the version to its tag. Since 2026-12-13
+    // the version comes from Cargo.toml and the tag is built from it (`v` plus the
+    // version), in the `version` job; it was the tag that came first and had its
+    // `v` stripped. Two derivations is how the last one drifted, in either
+    // direction.
+    let code = |l: &&str| !l.trim_start().starts_with('#');
+    let strips: Vec<&str> = yml.lines().filter(code).filter(|l| l.contains("#v}")).collect();
+    assert!(
+        strips.is_empty(),
+        "release.yml strips a tag's leading 'v' again — the version is read from \
+         Cargo.toml, once, in the `version` job: {strips:?}"
+    );
+    let builds: Vec<&str> = yml.lines().filter(code).filter(|l| l.contains("tag=\"v$")).collect();
     assert_eq!(
-        strips.len(),
+        builds.len(),
         1,
-        "the tag's leading 'v' is stripped in {} places in release.yml — derive the \
-         displayed version once, in the `version` job: {strips:?}",
-        strips.len()
+        "the tag is built from the version in {} places in release.yml — build it once, \
+         in the `version` job, and read `needs.version.outputs.tag`: {builds:?}",
+        builds.len()
+    );
+    assert!(
+        !yml.lines().filter(code).any(|l| l.contains("github.ref_name")),
+        "release.yml reads github.ref_name, which is `main` on a release since it stopped \
+         running on a tag — the tag is `needs.version.outputs.tag`"
     );
 
     // An expression against a job that is not a dependency resolves to the empty

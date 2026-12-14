@@ -1,17 +1,18 @@
 name: CI
 
-# On every PR to `main`, and INSIDE every release: release.yml calls this
-# workflow as its first job and publishes nothing until every job here is
-# green (2026-09-23 — v0.74.0 deployed with a red `web` beside it, because the
-# two workflows used to fire on the tag independently). A flake holds the
-# release until its job is re-run green: `gh run rerun <run-id> --failed`.
+# On every PR to `main`, and inside a release whose tree has not passed it:
+# release.yml looks for a green run of this workflow on the same tree (the
+# pull request's head, which a squash merge of an up-to-date branch reproduces
+# byte for byte) and calls this workflow as its `ci` job only when there is
+# none, publishing nothing until every job here is green (2026-09-23 — v0.74.0
+# deployed with a red `web` beside it, because the two workflows used to fire
+# independently). A red run is re-run once, its failed jobs only, by
+# rerun-once.yml.
 #
-# NOT on branch pushes: cutting a release pushes the feature branch and `main`
-# at one commit, and the concurrency group is keyed by ref, so two refs at one
+# NOT on branch pushes: a push to a PR's branch already runs this through the
+# pull request, and the concurrency group is keyed by ref, so two refs at one
 # commit are two groups and neither cancels the other — the whole suite ran
-# twice over identical code. And not on the tag itself any more: the release
-# run carries this suite, and a second copy alongside it would be the same
-# duplication under another name.
+# twice over identical code.
 on:
   workflow_call:
   pull_request:
@@ -20,7 +21,8 @@ on:
 
 # One run per ref: a new push to a PR branch supersedes the in-flight run for
 # that PR rather than racing it. Called from a release, `github.workflow` is the
-# CALLER's name and the ref is the tag, so a release's copy is its own group.
+# CALLER's name and the ref is `main`, so a release's copy is its own group
+# (and release.yml runs one release at a time).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
