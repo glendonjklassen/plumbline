@@ -458,16 +458,32 @@ needed.
 
 ## Releases
 
-Tag `v*` → `.github/workflows/release.yml` runs the CI workflow on that commit
-(called as its `ci` job) and, only once every job of it is green, creates a
-GitHub Release (the changelog) and deploys the PWA to <https://plumblinebible.org/>:
-a Hetzner server in Helsinki (`ops/hetzner/`, its runbook and cloud-init), where
-DNS has pointed since 2026-10. The `site` job attaches a `SHA256SUMS` of
-`dist` to the release, rsyncs `dist` there, then `ops/hetzner/check-site.sh`
-proves DNS and every served byte match, then GitHub Pages is deployed as a
-standby that cannot fail the release. The same check runs daily against the
-latest release's `SHA256SUMS` (`site-check.yml`). A red job — a Playwright
-flake included — holds the publish until it is re-run green
-(`gh run rerun <run-id> --failed`); the release then resumes on its own. A
-manual `workflow_dispatch` run is a dry run: it builds and tests everything
-and publishes nothing.
+**A merged pull request that bumps the version is the release** (2026-12-13).
+Nobody pushes a tag. Open the PR with the version bump and turn on auto-merge
+(`gh pr merge <n> --auto --squash`): GitHub merges it when its checks are
+green, and every push to `main` runs `.github/workflows/release.yml`. That
+reads the version from `Cargo.toml`; when `v<version>` is already tagged the
+merge did not bump it and nothing is released. Otherwise it makes sure the
+commit's tree has passed CI, creates the annotated tag and the GitHub Release
+(the changelog), and deploys the PWA to <https://plumblinebible.org/>: a
+Hetzner server in Helsinki (`ops/hetzner/`, its runbook and cloud-init), where
+DNS has pointed since 2026-10.
+
+CI is not run twice on one tree. A squash merge of an up-to-date branch (which
+branch protection requires) has the same tree as the PR's head; the `version`
+job compares the two tree hashes and looks for a green CI run on that head,
+and only without one does the release call the CI workflow as its `ci` job.
+It was a tag pushed by hand, and the tag ran the whole suite again minutes
+after the PR had passed it.
+
+The `site` job attaches a `SHA256SUMS` of `dist` to the release, rsyncs `dist`
+to the boxes, then `ops/hetzner/check-site.sh` proves DNS and every served
+byte match, then GitHub Pages is deployed as a standby that cannot fail the
+release. The same check runs daily against the latest release's `SHA256SUMS`
+(`site-check.yml`). A red CI or Release run is re-run once, its failed jobs
+only, by `rerun-once.yml`, which is what a Playwright flake needs; a second red
+holds the merge or the publish until someone looks. The tag is made only after
+the tests, so a release that fails them leaves no tag and the fix ships under
+the same version; a tag that exists is still never moved. A manual
+`workflow_dispatch` run is a dry run: it builds and tests everything and
+publishes nothing.

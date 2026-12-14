@@ -1,9 +1,16 @@
 name: Release
 
-# Tag a version (v0.2.0) and this runs the CI workflow on that commit, and only
-# once every job of it is green creates a GitHub Release (the changelog) and
-# deploys the PWA (apps/web) to plumblinebible.org, the Hetzner server in
-# ops/hetzner/, keeping GitHub Pages up to date as a standby.
+# Merge a pull request that bumps the version and this releases it: no tag to
+# push, nothing to wait for (maintainer, 2026-12-13). Every push to `main`
+# runs this. It reads the version from Cargo.toml, and when no `v<version>`
+# tag exists yet it makes sure the commit's tree has passed CI, creates the
+# tag and the GitHub Release (the changelog), and deploys the PWA (apps/web)
+# to plumblinebible.org, the Hetzner server in ops/hetzner/, keeping GitHub
+# Pages up to date as a standby. A merge that does not bump the version finds
+# its tag already there and releases nothing.
+#
+# It was a tag pushed by hand after the merge, and the tag ran the whole suite
+# a second time on a tree the pull request had passed minutes before.
 #
 # The version a reader SEES is derived once, in the `version` job below. The tag
 # keeps its `v` (it is a git name); About does not. Computed per job, consumers
@@ -11,18 +18,28 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
-  # A manual run is a DRY RUN: it does everything a tag does — the version gate,
-  # the data pack contract, the type check, the wasm engine, the Pages bundle —
-  # and publishes nothing. Every publishing step carries the same guard,
-  # `github.event_name != 'workflow_dispatch'`. No inputs on purpose, so a manual
-  # run cannot be pointed at a version and talked into overwriting one.
+    branches: ["main"]
+  # A manual run is a DRY RUN: it does everything a release does — the version
+  # gate, the whole suite, the data pack contract, the type check, the wasm
+  # engine, the Pages bundle — and publishes nothing. Every publishing step
+  # carries the same guard, `github.event_name != 'workflow_dispatch'`. No
+  # inputs on purpose, so a manual run cannot be pointed at a version and talked
+  # into overwriting one.
   workflow_dispatch:
 
+# One release at a time, in order, and never cancelled part way through an
+# upload. A second merge waits for the first run to end and then reads the tags
+# as that run left them: it finds the tag and stops, or, when the first run
+# failed before tagging, releases the same version from the newer commit. That
+# is how a failed release is fixed without spending a version number.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 # Read-only by default. Write is granted only to the two jobs that publish:
-# create-release (the GitHub Release) and site (its SHA256SUMS, and Pages). The
-# called CI workflow runs read-only — every third-party action in it would
-# otherwise inherit a token that can push to the repository.
+# create-release (the tag and the GitHub Release) and site (its SHA256SUMS, and
+# Pages). The called CI workflow runs read-only — every third-party action in
+# it would otherwise inherit a token that can push to the repository.
 permissions:
   contents: read
 
@@ -30,54 +47,102 @@ jobs:
   # ONE release, ONE version number. Every consumer of a displayed version reads
   # this job's outputs, so two consumers cannot label the same release
   # differently again:
-  #   name = the tag without its leading 'v' (1.0.0) — the web's
-  #          PLUMBLINE_VERSION, rendered bare under About next to
-  #          `engine <CARGO_PKG_VERSION>`, which is bare too.
+  #   name = the version in Cargo.toml (1.0.0) — the web's PLUMBLINE_VERSION,
+  #          rendered bare under About next to `engine <CARGO_PKG_VERSION>`,
+  #          which is bare too.
+  #   tag  = v<name>, the git name this run creates.
   #   code = major*10000 + minor*100 + patch (0.3.1 -> 301), monotonic across
   #          semver. Kept even with no APK consuming it: it is one line, and
   #          any future installable artifact needs exactly this number.
-  # It also refuses a tag whose version disagrees with the manifests, because
-  # About reads the engine version from Cargo.toml, not from the tag: v1.1.0 off
-  # an unbumped tree ships "Plumbline 1.1.0 · engine 1.0.0". Everything else
-  # needs this job on purpose — a pre-flight gate is not the artifact coupling
-  # v0.3.0 taught us to avoid; artifacts labelled with the wrong version are
-  # worse than a release that stops and says why.
+  # It refuses a tree whose two manifests disagree, because About reads the
+  # engine version from Cargo.toml and the shell's from package.json.
+  #
+  # And it decides the two questions the rest of the run turns on:
+  #   release = whether there is anything to release. No, when the tag exists
+  #             on another commit: this merge did not bump the version. Yes on
+  #             a dry run, and yes when the tag is on THIS commit, which is a
+  #             re-run of a release that tagged and then failed to deploy.
+  #   tested  = whether this exact tree has already passed CI. See the step.
   version:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       name: ${{ steps.v.outputs.name }}
+      tag: ${{ steps.v.outputs.tag }}
       code: ${{ steps.v.outputs.code }}
+      release: ${{ steps.v.outputs.release }}
+      tested: ${{ steps.t.outputs.tested }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Derive the displayed version, and check the manifests agree
+      - name: Derive the version, and whether it is still to be released
         id: v
         run: |
           crate=$(grep -m1 -E '^version = "' Cargo.toml | cut -d'"' -f2)
           web=$(grep -m1 -E '^  "version": "' apps/web/package.json | cut -d'"' -f4)
-          # A dry run has no tag. It labels itself from Cargo.toml — the number a
-          # tag would have to match anyway — so the build is stamped like the real
-          # thing while the manifests are still checked against each other. Nothing
-          # publishes on this path, so the string only ever reaches a build.
-          tag="${{ github.ref_name }}"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            tag="v$crate"
-          fi
-          name="${tag#v}"
-          core="${name%%-*}"
-          IFS=. read -r maj min pat <<< "$core"
-          if [ "$core" != "$crate" ] || [ "$core" != "$web" ]; then
-            echo "::error::Tag $tag means version $core, but Cargo.toml says '$crate' and apps/web/package.json says '$web'. Bump both manifests (About shows the Cargo version as the engine version), commit, and move the tag."
+          if [ -z "$crate" ] || [ "$crate" != "$web" ]; then
+            echo "::error::Cargo.toml says version '$crate' and apps/web/package.json says '$web'. Bump both manifests to the same version."
             exit 1
           fi
-          echo "name=$name" >> "$GITHUB_OUTPUT"
+          tag="v$crate"
+          IFS=. read -r maj min pat <<< "${crate%%-*}"
+          # The commit the tag names, peeled: release tags are annotated.
+          at=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
+          [ -n "$at" ] || at=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+          release=true
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ -n "$at" ] && [ "$at" != "$GITHUB_SHA" ]; then
+            release=false
+            echo "::notice::$tag is already released; this merge did not bump the version, so there is nothing to release."
+          fi
+          echo "name=$crate" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "code=$(( ${maj:-0} * 10000 + ${min:-0} * 100 + ${pat:-0} ))" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
 
-  # THE GATE. ci.yml as a called workflow: every job it has, on this commit,
-  # inside this run — so "the release is green" and "CI is green" are one fact.
-  # Until 2026-09-23 the two workflows fired on the tag side by side, and
-  # v0.74.0 went to plumblinebible.org with a red `web` job beside it. A flake
-  # here holds the publish; re-run the failed job and the release resumes.
+      # Has this exact TREE passed CI already? A squash merge of an up-to-date
+      # pull request has the same tree as the pull request's head, byte for
+      # byte, and that head has a green CI run: running the suite again proves
+      # nothing and costs eleven minutes. Compared by tree hash, not assumed
+      # from branch protection: a merge of a stale branch, a direct push, or a
+      # pull request whose CI is not green fails this and the `ci` job below
+      # runs the whole suite as it always did. Any error in here leaves
+      # `tested` unset, which is the safe answer. Never on a dry run.
+      - name: Find a green CI run on this tree
+        id: t
+        if: steps.v.outputs.release == 'true' && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" -q '.[0].number')
+          [ -n "$pr" ] || { echo "no pull request for this commit: running CI"; exit 0; }
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" -q '.head.sha')
+          git fetch --quiet --depth=1 origin "refs/pull/$pr/head" || { echo "cannot fetch #$pr: running CI"; exit 0; }
+          mine=$(git rev-parse "$GITHUB_SHA^{tree}")
+          theirs=$(git rev-parse "$head^{tree}" 2>/dev/null)
+          if [ -z "$theirs" ] || [ "$mine" != "$theirs" ]; then
+            echo "this commit's tree is not #$pr's head tree: running CI"
+            exit 0
+          fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&status=success&per_page=1" -q '.total_count')
+          if [ "${green:-0}" -gt 0 ]; then
+            echo "#$pr passed CI at $head on this same tree: not running it again"
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no green CI run at $head: running CI"
+          fi
+
+  # THE GATE, when the step above found no green run on this tree. ci.yml as a
+  # called workflow: every job it has, on this commit, inside this run — so
+  # "the release is green" and "CI is green" are one fact. Until 2026-09-23 the
+  # two workflows fired side by side, and v0.74.0 went to plumblinebible.org
+  # with a red `web` job beside it. A failure here is re-run once by
+  # rerun-once.yml; a second red holds the publish.
   ci:
+    needs: version
+    if: needs.version.outputs.release == 'true' && needs.version.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
 
   # The GitHub Release, only once the suite is green — the changelog should never
@@ -86,9 +151,32 @@ jobs:
   create-release:
     runs-on: ubuntu-24.04
     needs: [version, ci]
+    # Stated in full because a skipped `ci` would otherwise skip this job too:
+    # green, or skipped for the one reason that it had already run green.
+    if: >-
+      ${{ !cancelled() && needs.version.outputs.release == 'true'
+      && (needs.ci.result == 'success'
+      || (needs.ci.result == 'skipped' && needs.version.outputs.tested == 'true')) }}
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The tag, only now: a release that fails its tests leaves no tag behind,
+      # so the fix ships under the same version. Annotated, as every release
+      # tag is. Tags are immutable (a repository rule): one that exists is left
+      # alone, which is the re-run of a release that failed after this step.
+      - name: Tag this commit
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          tag="${{ needs.version.outputs.tag }}"
+          if [ -n "$(git ls-remote origin "refs/tags/$tag")" ]; then
+            echo "$tag exists"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
       # Guarded on the step, not the job: a skipped job skips everything that
       # needs it, and a dry run is supposed to keep building.
       - name: Create the release if it does not exist yet
@@ -96,9 +184,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" \
-                 --title "Plumbline ${{ github.ref_name }}" --generate-notes
+          tag="${{ needs.version.outputs.tag }}"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+                 --title "Plumbline $tag" --generate-notes
 
   # Deploy the PWA. Same pipeline the `ci` job above has just verified on this
   # commit: data pack → wasm engine → Vite bundle; the bundle is base "./" so
@@ -112,6 +201,9 @@ jobs:
     runs-on: ubuntu-24.04
     # create-release: the SHA256SUMS below is attached to that release.
     needs: [version, ci, create-release]
+    # `ci` may have been skipped (see `version`), so this cannot lean on the
+    # default "every need succeeded".
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     # Job-level so the steps' `if` can see it: a fork, or a checkout without the
     # secrets, skips the server and its check. The MIRROR_ names date from when
     # the server was a mirror; renaming them means re-entering them in Settings.
@@ -222,7 +314,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "${{ needs.version.outputs.tag }}" "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"
       #
       # The pack is content-addressed, so a release that changed one file uploads
       # one file; --delay-updates keeps the swap close to atomic; CNAME is
