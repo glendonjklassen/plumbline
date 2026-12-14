@@ -129,17 +129,21 @@ test("a reload after installing neither forgets nor re-downloads", async ({ page
   });
   expect(still).toBe(installed);
 
-  // And Settings › Offline does not ask for it. The bundle is read once, by the
-  // install; a device with the install marker and without the bytes (the prune
-  // may reclaim them, and a cold boot never fetched them) was told 116 KB was
-  // still to download. Can it fail? `hasOptional` answered true for an
-  // installed bundle, so with its bytes deleted here the survey listed it.
-  await page.evaluate(async () => {
-    const cache = await caches.open("plumbline-v1");
-    for (const k of await cache.keys()) if (k.url.includes("suggested.bundle.json")) await cache.delete(k);
+  // And the bundle is not one of this device's files: the pin names no url for
+  // it, so the prune may reclaim it, a release never refetches it, and Settings ›
+  // Offline (which counts the same set, `devicePackFiles`) does not ask for it.
+  // A device with the install marker and without the bytes was told 116 KB was
+  // still to download. Can it fail? `hasOptional` answered true for an installed
+  // bundle and the install re-pinned, so the pin carried its url here. Read at
+  // the storage layer, not off the Settings line: that line also waits on the
+  // other Bibles, which are still arriving on a slow machine.
+  const pinned = await page.evaluate(async () => {
+    const hit = await caches.match(new URL("__depot/pack-pin.json", location.href).href, { ignoreVary: true });
+    const pin = hit ? await hit.json() : null;
+    const entry = (pin?.files ?? []).find((f: { path: string }) => f.path === "weaves/suggested.bundle.json");
+    return { hasPin: pin !== null, url: entry?.url ?? null };
   });
-  await openSettings(page);
-  await expect(page.getByText("Everything is on this device", { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(pinned).toEqual({ hasPin: true, url: null });
 });
 
 /** One home file, straight into the user store where `persistUserData` writes, so the
