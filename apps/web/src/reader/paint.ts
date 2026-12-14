@@ -57,6 +57,10 @@ export interface PaintOverlays {
   weaveDotVerses?: Set<number>;
   /** Verses with a personal note — square gutter mark left of the dot. */
   noteVerses?: Set<number>;
+  /** Verses whose whole text is lit (`config.glowTagged`, `config.glowNotes`):
+   *  the number and every word carry the halo, in the colour given, or with
+   *  null in the default (each text's own; gold on a light theme). */
+  glowVerses?: Map<number, string | null>;
 }
 
 export interface PaintOpts {
@@ -315,23 +319,38 @@ export function paintChapter(
   const italicFont =
     readerFontHasItalic() && o.addedItalics !== false ? `italic ${fontPx}px ${family}` : bodyFont;
   const boldFont = `bold ${fontPx}px ${family}`;
-  // A theme that glows (`palette.glow`): a halo of its own colour round the
-  // verse numbers, the divine name and a psalm's title. Not round every word:
-  // a canvas shadow is drawn per fill, and a page is a few hundred of them.
-  const glow = p.glow === true ? fontPx * 0.5 : 0;
-  const halo = (on: boolean): void => {
-    if (!glow) return;
-    ctx.shadowBlur = on ? glow : 0;
-    ctx.shadowColor = on ? String(ctx.fillStyle) : "transparent";
+  // A theme that glows (`palette.glow`): a halo round the verse numbers, the
+  // divine name and a psalm's title. Not round every word: a canvas shadow is
+  // drawn per fill, and a page is a few hundred of them. A verse the reader
+  // has asked to be lit (`glowVerses`) is the exception, number and words
+  // alike, and it is lit whether or not the theme glows.
+  //
+  // Each kind has its own colour: the theme's is `palette.glowColor`, a lit
+  // verse's comes with it. With none chosen it is each text's own, except
+  // that on a light theme a halo of dark ink is a smudge, so a lit verse
+  // there takes the gold.
+  const themeGlow = p.glow === true;
+  const litVerses = ov.glowVerses?.size ? ov.glowVerses : null;
+  const anyGlow = themeGlow || litVerses !== null;
+  const glowBlur = fontPx * 0.5;
+  const themeColor: string | null = typeof p.glowColor === "string" ? p.glowColor : null;
+  const verseDefault: string | null = p.dark === true ? null : gold;
+  const halo = (on: boolean, color: string | null = null): void => {
+    if (!anyGlow) return;
+    ctx.shadowBlur = on ? glowBlur : 0;
+    ctx.shadowColor = on ? (color ?? String(ctx.fillStyle)) : "transparent";
   };
   for (const it of items) {
     if (!visible(it.y, it.y + it.h)) continue;
     const x = marginX + it.x;
     const y = yOf(it.y);
+    const v = litVerses === null ? null : itemVerse(it);
+    const litVerse = v !== null && litVerses!.has(v);
+    const haloColor = litVerse ? (litVerses!.get(v!) ?? verseDefault) : themeColor;
     if (it.kind === "verseNumber") {
       ctx.font = boldFont;
       ctx.fillStyle = gold;
-      halo(true);
+      halo(themeGlow || litVerse, haloColor);
       ctx.fillText(it.text, x, y);
       halo(false);
       continue;
@@ -349,8 +368,8 @@ export function paintChapter(
       ctx.font = bodyFont;
       ctx.fillStyle = p.ink ?? "#211f1a";
     }
-    const lit = glow > 0 && (it.flags & (FLAG_DIVINE | FLAG_TITLE)) !== 0;
-    if (lit) halo(true);
+    const lit = litVerse || (themeGlow && (it.flags & (FLAG_DIVINE | FLAG_TITLE)) !== 0);
+    if (lit) halo(true, haloColor);
     ctx.fillText(it.text, x, y);
     if (lit) halo(false);
     // NO mark for a Strong's-tagged word. A faint gold rule under every one of

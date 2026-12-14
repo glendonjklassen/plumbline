@@ -204,12 +204,21 @@
   true black. **Body ink is near neutral in every theme**
   (`body_ink_is_near_neutral_in_every_theme`): a theme must work with the
   verse numbers off, so its colour lives in accents and chrome. `Palette.glow`
-  is a halo on chrome text and on verse numbers, the divine name and psalm
-  titles, never on body text. Only Revelation's palette sets it; the reader
-  can switch it for any dark theme, one theme at a time (2026-12-12,
-  `config.glowThemes`, the "Glow" switch under the italics one in Settings › Advanced; beside
-  the theme cards it was too prominent), and it is
-  not offered on a light theme, where a halo of dark ink is a smudge. No theme is named for
+  is a halo on the reader's page only: verse numbers, the divine name and
+  psalm titles, never on body text. It is not on the app's own text
+  (2026-12-13): lit menus, settings and toasts read as blurred. Only
+  Revelation's palette sets it; the reader can switch it for any dark theme,
+  one theme at a time (2026-12-12, `config.glowThemes`, the "Glow" switch
+  under the italics one in Settings › Advanced; beside the theme cards it was
+  too prominent), and it is not offered on a light theme, where a halo of
+  dark ink is a smudge. Under it (2026-12-13) are a switch that lights the
+  text of tagged verses (`config.glowTagged`) and one for verses with a note
+  (`config.glowNotes`), the one case of a halo on body text, drawn in any
+  theme. Each of the three kinds has its own colour (`config.glowColors`,
+  `config::GLOW_KINDS` to one of the six plan colours as the theme has it):
+  a dropdown under its switch while it is on. With none chosen a glow is each
+  text's own colour, and gold for a lit verse on a light theme. The weave
+  gutter dots have a switch there too (`config.weaveDotsOff`). No theme is named for
   something a Bible reader would wince at (Abyss and Wine became Lagoon and
   Mulberry). Signal, once Hazard, was retired 2026-12-12 as Revelation
   without the glow, and reads as Revelation.

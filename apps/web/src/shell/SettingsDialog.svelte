@@ -7,6 +7,7 @@
   import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_SCRIPT } from "../engine/fonts.generated";
   import { fontStackFor } from "../reader/measure";
   import { modal } from "../lib/modal";
+  import { planColorStyle } from "./planLook";
   import { completeOffline, surveyOffline, type OfflineSurvey } from "../engine/offline";
   import { PERF } from "../engine/perf";
   import type { WorkerDiagnostics } from "../engine/worker-client";
@@ -24,6 +25,9 @@
 
   const s = getSession();
 
+  // The colours a glow can take: the six a plan may wear, as the core lists
+  // them (`config::GLOW_COLORS` is `plan::COLORS`).
+  const GLOW_COLORS = $derived((s.q("plans", "")?.colors ?? []) as string[]);
   /** The configured Sunday service start as an `<input type="time">` value —
    *  "HH:MM", or "" when never set. */
   function serviceTimeValue(): string {
@@ -737,20 +741,71 @@
           }}
         />
       </label>
-        <!-- The glow, for the theme on screen: Revelation has it until it is
-             turned off, any other dark theme once it is turned on. Not offered
-             on a light theme, where a halo of dark ink is a smudge. In Advanced,
-             under the italics switch (maintainer, 2026-12-12): beside the
-             theme cards it was too prominent for what it is. -->
-        {#if s.palette.dark === true}
+        <!-- Three kinds of glow, each a switch with its own colour under it
+             once it is on (maintainer, 2026-12-13). The theme's own is for
+             the theme on screen: Revelation has it until it is turned off,
+             any other dark theme once it is turned on, and it is not offered
+             on a light theme, where a halo of dark ink is a smudge. The two
+             on the reader's own verses are for every theme. The colour is a
+             dropdown, not discs: three rows of seven discs at a thumb's size
+             took the screen. -->
+        {#snippet glowRow(kind: string, name: string, desc: string, on: boolean, toggle: () => void)}
           <label class="toggle">
             <span class="body">
-              <span class="name">{t("settings.glow")}</span>
-              <span class="desc">{t("settings.glowDesc")}</span>
+              <span class="name">{name}</span>
+              <span class="desc">{desc}</span>
             </span>
-            <input type="checkbox" data-setting="glow" checked={s.palette.glow === true} onchange={() => s.setGlow(s.palette.glow !== true)} />
+            <input type="checkbox" data-setting={kind === "text" ? "glow" : `glow-${kind}`} checked={on} onchange={toggle} />
           </label>
+          {#if on}
+            {@const chosen = (s.config.glowColors ?? {})[kind] ?? ""}
+            <label class="glowcolor">
+              <span class="dot" class:own={chosen === ""} style={chosen ? planColorStyle(chosen) : ""}></span>
+              <span>{t("settings.glowColor")}</span>
+              <select
+                class="dropdown"
+                data-glow-color={kind}
+                value={chosen}
+                onchange={(e) => s.setGlowColor(kind, (e.currentTarget as HTMLSelectElement).value || undefined)}
+              >
+                <option value="">{t("plans.colorDefault")}</option>
+                {#each GLOW_COLORS as tok (tok)}
+                  <option value={tok}>{t(`plans.color.${tok}`)}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+        {/snippet}
+        {#if s.palette.dark === true}
+          {@render glowRow("text", t("settings.glow"), t("settings.glowDesc"), s.palette.glow === true, () =>
+            s.setGlow(s.palette.glow !== true),
+          )}
         {/if}
+        {@render glowRow("tagged", t("settings.glowTagged"), t("settings.glowTaggedDesc"), s.config.glowTagged === true, () => {
+          s.config.glowTagged = s.config.glowTagged !== true ? true : undefined;
+          s.saveConfig();
+        })}
+        {@render glowRow("notes", t("settings.glowNotes"), t("settings.glowNotesDesc"), s.config.glowNotes === true, () => {
+          s.config.glowNotes = s.config.glowNotes !== true ? true : undefined;
+          s.saveConfig();
+        })}
+        <!-- Stored as the opt-out (`weaveDotsOff`), so the dots are on until
+             turned off. -->
+        <label class="toggle">
+          <span class="body">
+            <span class="name">{t("settings.weaveDots")}</span>
+            <span class="desc">{t("settings.weaveDotsDesc")}</span>
+          </span>
+          <input
+            type="checkbox"
+            data-setting="weaveDots"
+            checked={s.config.weaveDotsOff !== true}
+            onchange={() => {
+              s.config.weaveDotsOff = s.config.weaveDotsOff !== true ? true : undefined;
+              s.saveConfig();
+            }}
+          />
+        </label>
         <hr />
       <p class="label">{t("settings.copyFormat")}</p>
       {#each copyOpts as token (token)}
@@ -1182,6 +1237,33 @@
   .toggle input.num {
     width: 5.5em;
     font-variant-numeric: tabular-nums;
+  }
+  /* A glow's colour, under its switch: a dot of the colour, the word, and a
+     dropdown as wide as its longest name. */
+  .glowcolor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -2px 0 8px;
+    font-size: calc(13px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+  }
+  .glowcolor .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: currentColor;
+    flex: none;
+  }
+  /* No colour chosen: a ring, since the glow is each text's own. */
+  .glowcolor .dot.own {
+    background: none;
+    border: 1.5px solid currentColor;
+    box-sizing: border-box;
+  }
+  .glowcolor .dropdown {
+    width: auto;
+    margin: 0;
   }
   hr {
     border: none;

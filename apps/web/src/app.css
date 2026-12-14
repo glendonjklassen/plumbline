@@ -145,11 +145,8 @@ summary {
    declares `min-height: auto` and lets padding carry the thumb target — which
    any two-line card clears several times over. */
 
-/* A theme that glows (Revelation; `palette.glow`, set on <html> by
-   session.applyTheme): every piece of chrome text carries a halo of its own
-   colour. `currentColor` is resolved by each element, so one inherited rule
-   lights gold links gold and white headings white. The reader's page is a
-   canvas and draws its own (reader/paint.ts). */
-:root[data-glow] body {
-  text-shadow: 0 0 0.6em color-mix(in srgb, currentColor 55%, transparent);
-}
+/* A theme that glows (`palette.glow`) lights the reader's page only: its
+   verse numbers, the divine name and psalm titles, drawn on the canvas
+   (reader/paint.ts). The app's own text is not lit (maintainer, 2026-12-13):
+   it was a `text-shadow` on `body`, and every menu, setting and toast read as
+   blurred. `data-glow` is still on <html> for anything that asks. */
