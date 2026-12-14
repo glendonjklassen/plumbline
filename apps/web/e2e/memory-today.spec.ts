@@ -42,7 +42,11 @@ test("today's memorization rides the plans surface under a daily cap", async ({ 
   await expect(card).toContainText("0 of 2 reviewed today");
   // The cap is set in Settings, and shows the value the session holds.
   await expect(card.locator('input[type="number"]')).toHaveCount(0);
-  await page.evaluate(() => (((window as any).__plumbline as any).showSettings = true));
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.showSettings = true;
+    s.settingsPage = "reading";
+  });
   const capInput = page.locator('[data-surface="settings"] [data-surface="memorize-per-day"]');
   await expect(capInput).toHaveValue("2");
   await page.evaluate(() => (((window as any).__plumbline as any).showSettings = false));
@@ -64,7 +68,11 @@ test("today's memorization rides the plans surface under a daily cap", async ({ 
   await expect(page.locator(".plan-chip-row [data-memory]")).toHaveCount(0);
 
   // No limit, set through the Settings row: the remaining card is offered again.
-  await page.evaluate(() => (((window as any).__plumbline as any).showSettings = true));
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.showSettings = true;
+    s.settingsPage = "reading";
+  });
   await capInput.fill("0");
   await capInput.dispatchEvent("change");
   await page.evaluate(() => (((window as any).__plumbline as any).showSettings = false));

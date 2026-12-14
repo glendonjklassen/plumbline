@@ -206,23 +206,44 @@
   verse numbers off, so its colour lives in accents and chrome. `Palette.glow`
   is a halo on the reader's page only: verse numbers, the divine name and
   psalm titles, never on body text. It is not on the app's own text
-  (2026-12-13): lit menus, settings and toasts read as blurred. Only
-  Revelation's palette sets it; the reader can switch it for any dark theme,
-  one theme at a time (2026-12-12, `config.glowThemes`, the "Glow" switch
-  under the italics one in Settings › Advanced; beside the theme cards it was
-  too prominent), and it is not offered on a light theme, where a halo of
+  (2026-12-13): lit menus, settings and toasts read as blurred. The
+  loud themes' palettes set it (Phosphor, Synthwave, Revelation; only
+  Revelation until 2026-12-14); the reader can switch it for the dark theme
+  on screen (2026-12-12, `config.glowThemes`, the "Glow" switch on
+  Settings › Appearance, under the fonts and sliders and not beside the
+  theme cards, where it was too prominent), and a change of theme puts every glow back to the new theme's own
+  (2026-12-14, `Session.setTheme`: it was kept per theme, and a glow turned
+  on once came back with that theme). A theme that comes with the glow comes
+  with all of it, so the change also turns the three verse switches below on
+  for those three themes and off for every other; the colours and the
+  strength stay, and it is not offered on a light theme, where a halo of
   dark ink is a smudge. Under it (2026-12-13) are a switch that lights the
-  text of tagged verses (`config.glowTagged`) and one for verses with a note
-  (`config.glowNotes`), the one case of a halo on body text, drawn in any
-  theme. Each of the three kinds has its own colour (`config.glowColors`,
+  text of tagged verses (`config.glowTagged`), one for verses with a note
+  (`config.glowNotes`) and one for verses being memorized
+  (`config.glowMemorized`, 2026-12-14: every verse with a card or inside a
+  passage), the one case of a halo on body text, drawn in any theme. A verse
+  that is more than one takes the colour of the later in that order. Each of
+  the four kinds has its own colour (`config.glowColors`,
   `config::GLOW_KINDS` to one of the six plan colours as the theme has it):
   a row of small discs of the colours themselves under its switch while it
   is on, never a list of names: anything themed is picked by sight. With none chosen a glow is each
-  text's own colour, and gold for a lit verse on a light theme. The weave
-  gutter dots have a switch there too (`config.weaveDotsOff`). No theme is named for
+  text's own colour, and gold for a lit verse on a light theme. "Strong glow"
+  (`config.glowStrength`, a token from `config::GLOW_STRENGTHS`; 2026-12-14)
+  makes every glow a wider halo drawn twice; it is a switch while there are
+  two strengths. The weave
+  gutter dots have a switch on Settings › Reading (`config.weaveDotsOff`). No theme is named for
   something a Bible reader would wince at (Abyss and Wine became Lagoon and
   Mulberry). Signal, once Hazard, was retired 2026-12-12 as Revelation
   without the glow, and reads as Revelation.
+- **Settings is five pages** (2026-12-14, `shell/SettingsDialog.svelte`):
+  Language, Appearance, Reading, Downloads and Report a problem, a list whose
+  rows each say what the page holds. It was one scroll with an "Advanced"
+  fold. Appearance is everything about how the app looks, the glow included;
+  Reading is how the text is read, with the daily limits and the Sunday
+  service; Downloads is offline use and the study sets. A new setting goes on
+  one of those; a sixth page needs a reason a reader would give ("Glow and
+  marks" beside "Appearance", and "Offline" beside "Study content", were two
+  places to look for one thing).
 - **A verse's own actions are one row** (2026-12-09, `panel::verse_own`):
   "＋ add note", "＋ tag verse", "＋ add to thread". The "Notes" heading
   appears only over a note that exists.
@@ -246,7 +267,7 @@
   is there, and a double tap removes the service for the rest of that window
   (2026-12-06, `Session.dismissService`; kept in the shell's `localStorage`
   as day and seating, so the next service is detected as usual). `config.serviceDetectionOff` (Settings ›
-  Advanced) turns all of it off: every moment is the everyday seating.
+  Reading) turns all of it off: every moment is the everyday seating.
 - **A daily prayer limit** (`config.prayersPerDay`, 0 = none, 2026-11-29). The
   list shows the least recently prayed first (`prayer::today`), judged by the
   last day prayed BEFORE today, so the day's prayers do not shift as they are

@@ -39,6 +39,7 @@ async function pick(page: Page, now: Record<string, string>, want: string): Prom
   await page.locator(".menu").getByRole("button", { name: now["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="language"]').click();
   await page.evaluate(() => ((globalThis as any).__beforeSwitch = true));
   // By value, not label — see the same helper in language.spec.ts.
   await dialog.getByLabel(now["settings.language"], { exact: true }).selectOption(want);
@@ -62,11 +63,14 @@ async function boxes(page: Page): Promise<Box[]> {
   return await read();
 }
 
-async function settings(page: Page, lang: Record<string, string>) {
+/** Settings, open at one of its pages (it is a list of pages since 2026-12-14). */
+async function settings(page: Page, lang: Record<string, string>, at: "language" | "appearance") {
   await page.getByLabel(lang["common.menu"]).click();
   await page.locator(".menu").getByRole("button", { name: lang["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator(`[data-settings-open="${at}"]`).click();
+  await expect(dialog).toHaveAttribute("data-page", at);
   return dialog;
 }
 
@@ -112,7 +116,7 @@ for (const lang of [
 
     // 3. No font picker: one face can set this script, and a one-row dropdown is
     //    a control that cannot do anything.
-    const dialog = await settings(page, lang.strings);
+    const dialog = await settings(page, lang.strings, "appearance");
     await expect(dialog.getByLabel(lang.strings["settings.textFont"], { exact: true })).toHaveCount(0);
     await expect(dialog.getByLabel(lang.strings["settings.chromeFont"], { exact: true })).toHaveCount(0);
   });
@@ -127,7 +131,7 @@ test("every picker names each language twice, in the reader's own words", async 
   // lookups the code makes would pass on any format, including the endonym alone.
   await reader(page, EN);
   const options = async (lang: Record<string, string>) =>
-    (await settings(page, lang))
+    (await settings(page, lang, "language"))
       .getByLabel(lang["settings.language"], { exact: true })
       .locator("option")
       .allTextContents();

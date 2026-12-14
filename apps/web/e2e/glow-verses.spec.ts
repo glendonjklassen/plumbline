@@ -44,6 +44,7 @@ test("the app's own text is not lit by a theme that glows", async ({ page }) => 
     const s = (window as any).__plumbline;
     s.menuOpen = false;
     s.showSettings = true;
+    s.settingsPage = "appearance";
   });
   await expect(page.locator(".toggle .name").first()).toBeAttached();
   expect(await shadow(".toggle .name")).toBe("none");
@@ -53,12 +54,13 @@ test("a tagged verse and a verse with a note are lit, and the weave dots can be 
   // Count what the reader's canvas draws: body words filled under a shadow,
   // and the small gutter discs.
   await page.addInitScript(() => {
-    const probe = ((window as any).__paint = { lit: 0, dots: 0, colors: [] as string[] });
+    const probe = ((window as any).__paint = { lit: 0, dots: 0, colors: [] as string[], blur: 0 });
     const proto = CanvasRenderingContext2D.prototype;
     const fillText = proto.fillText;
     proto.fillText = function (this: CanvasRenderingContext2D, ...a: any[]) {
       if (this.shadowBlur > 0 && !/^bold /.test(this.font)) {
         probe.lit++;
+        probe.blur = this.shadowBlur;
         if (!probe.colors.includes(this.shadowColor)) probe.colors.push(this.shadowColor);
       }
       return (fillText as any).apply(this, a);
@@ -77,7 +79,7 @@ test("a tagged verse and a verse with a note are lit, and the weave dots can be 
   });
   const chapter = await s();
   // Whatever one more paint draws, with the counts started afresh.
-  const painted = async (): Promise<{ lit: number; dots: number; colors: string[] }> => {
+  const painted = async (): Promise<{ lit: number; dots: number; colors: string[]; blur: number }> => {
     await page.evaluate(
       () =>
         new Promise<void>((done) => {
@@ -116,7 +118,29 @@ test("a tagged verse and a verse with a note are lit, and the weave dots can be 
   await set(page, { glowNotes: undefined });
   await expect.poll(async () => (await painted()).colors).toEqual([teal]);
 
+  // The high strength: a wider halo, and each lit word filled twice.
+  // Polled, both of them: one paint sampled alone can be the frame before the
+  // setting landed.
+  let normal = await painted();
+  await expect.poll(async () => (normal = await painted()).lit).toBeGreaterThan(0);
+  await set(page, { glowStrength: "high" });
+  await expect.poll(async () => (await painted()).blur).toBeGreaterThan(normal.blur);
+  await expect.poll(async () => (await painted()).lit).toBe(normal.lit * 2);
+  await set(page, { glowStrength: undefined });
+  await expect.poll(async () => (await painted()).blur).toBe(normal.blur);
+
+  // A verse being memorized is lit by its own switch. Can it fail? There was
+  // no such switch: with the other two off below, nothing on the page is lit.
   await set(page, { glowTagged: undefined, glowNotes: undefined });
+  await expect.poll(async () => (await painted()).lit).toBe(0);
+  await page.evaluate(
+    (chapter) => (window as any).__plumbline.author("memoryAdd", `${chapter}:4`, new Date().toISOString()),
+    chapter,
+  );
+  await set(page, { glowMemorized: true });
+  await expect.poll(async () => (await painted()).lit).toBeGreaterThan(0);
+  await set(page, { glowMemorized: undefined });
+
   await expect.poll(async () => (await painted()).lit).toBe(0);
 
   // The dots: a weave link from this chapter's third verse draws one, and the

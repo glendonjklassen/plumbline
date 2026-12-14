@@ -140,6 +140,7 @@ test("a backup written before the rename restores the reader's settings, not the
   // Settings shows the restored size back to the reader: the Aa preview is rendered at it, so the
   // same number is arrived at through the DOM.
   await openSettings(page);
+  await page.locator('[data-settings-open="appearance"]').click();
   const aa = await page.locator('[data-surface="settings"] .aa').evaluate((el) => getComputedStyle(el).fontSize);
   expect(aa, "Settings is not showing the restored text size").toBe("33px");
 

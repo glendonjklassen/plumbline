@@ -57,7 +57,8 @@ export interface PaintOverlays {
   weaveDotVerses?: Set<number>;
   /** Verses with a personal note — square gutter mark left of the dot. */
   noteVerses?: Set<number>;
-  /** Verses whose whole text is lit (`config.glowTagged`, `config.glowNotes`):
+  /** Verses whose whole text is lit (`config.glowTagged`, `config.glowNotes`,
+   *  `config.glowMemorized`):
    *  the number and every word carry the halo, in the colour given, or with
    *  null in the default (each text's own; gold on a light theme). */
   glowVerses?: Map<number, string | null>;
@@ -75,6 +76,9 @@ export interface PaintOpts {
    *  A PAINT decision only — the engine measures every word upright either
    *  way, so turning italics off cannot invalidate a cached layout. */
   addedItalics?: boolean;
+  /** Every glow at the high strength (`config.glowStrength`): a wider halo,
+   *  laid down twice. */
+  glowStrong?: boolean;
   /** Whether this display list was laid out right to left — straight off the
    *  engine's `DisplayList.rtl`, never worked out here. See the `direction`
    *  note in the text section below for what it changes. */
@@ -332,7 +336,11 @@ export function paintChapter(
   const themeGlow = p.glow === true;
   const litVerses = ov.glowVerses?.size ? ov.glowVerses : null;
   const anyGlow = themeGlow || litVerses !== null;
-  const glowBlur = fontPx * 0.5;
+  // The high strength is a wider halo drawn twice: a canvas shadow has no
+  // strength of its own, and a wider one alone is fainter, not stronger. The
+  // second fill only ever lands on lit text, never on the whole page.
+  const strong = o.glowStrong === true;
+  const glowBlur = fontPx * (strong ? 0.8 : 0.5);
   const themeColor: string | null = typeof p.glowColor === "string" ? p.glowColor : null;
   const verseDefault: string | null = p.dark === true ? null : gold;
   const halo = (on: boolean, color: string | null = null): void => {
@@ -352,6 +360,7 @@ export function paintChapter(
       ctx.fillStyle = gold;
       halo(themeGlow || litVerse, haloColor);
       ctx.fillText(it.text, x, y);
+      if (strong && (themeGlow || litVerse)) ctx.fillText(it.text, x, y);
       halo(false);
       continue;
     }
@@ -371,6 +380,7 @@ export function paintChapter(
     const lit = litVerse || (themeGlow && (it.flags & (FLAG_DIVINE | FLAG_TITLE)) !== 0);
     if (lit) halo(true, haloColor);
     ctx.fillText(it.text, x, y);
+    if (lit && strong) ctx.fillText(it.text, x, y);
     if (lit) halo(false);
     // NO mark for a Strong's-tagged word. A faint gold rule under every one of
     // them — and most words carry a Strong's number — amounts to underlining the

@@ -85,7 +85,7 @@ const CHROME: { name: string; open?: string; sel: string; drawnAt: number }[] = 
   { name: "the header's menu button", sel: "header .menu-btn", drawnAt: 20 },
   { name: "a destination in the top bar", sel: "header .browse button", drawnAt: 16 },
   { name: "the settings dialog's heading", open: `s.showSettings = true`, sel: '[data-surface="settings"] h2', drawnAt: 17 },
-  { name: "a settings label", open: `s.showSettings = true`, sel: '[data-surface="settings"] .label', drawnAt: 12 },
+  { name: "a settings label", open: `s.showSettings = true; s.settingsPage = "appearance"`, sel: '[data-surface="settings"] .label', drawnAt: 12 },
   { name: "the tag sheet's heading", open: `s.tagPickFor = "John 3:16"`, sel: '[data-surface="tag picker"] h2', drawnAt: 15 },
   { name: "the verse context menu", open: `s.contextMenu = { x: 40, y: 120, refKey: "John 3:16" }`, sel: ".menu > button", drawnAt: 14.5 },
   { name: "the study panel", open: `s.panel = { kind: "guide" }`, sel: '[data-surface="study panel"]', drawnAt: 16 },

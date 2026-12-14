@@ -429,8 +429,8 @@ impl ThemeChoice {
 pub struct Palette {
     /// Whether this is a dark-ish theme (drives system-chrome choice).
     pub dark: bool,
-    /// Whether text glows: a halo of its own colour, drawn by the shell. One
-    /// theme sets it (Revelation).
+    /// Whether text glows: a halo of its own colour, drawn by the shell. The
+    /// loud themes set it (Phosphor, Synthwave, Revelation).
     pub glow: bool,
     /// Reader canvas background (warm paper).
     pub paper: String,
@@ -664,7 +664,7 @@ pub fn palette(theme: Theme) -> Palette {
         // green cast — pure black is Night's.
         Theme::Phosphor => Palette {
             dark: true,
-            glow: false,
+            glow: true,
             paper: "#050a05".into(),
             ink: "#d3ead6".into(),
             faded: "#54ad6c".into(),
@@ -969,7 +969,7 @@ pub fn palette(theme: Theme) -> Palette {
         // Synthwave: deep indigo-violet night sky, amber for the divine name.
         Theme::Synthwave => Palette {
             dark: true,
-            glow: false,
+            glow: true,
             paper: "#1a1033".into(),
             ink: "#f4ecff".into(),
             faded: "#b0a3dc".into(),
@@ -1520,7 +1520,7 @@ pub fn palette(theme: Theme) -> Palette {
         // Revelation: the loud partner to Night. True black, white-hot ink, a
         // fiery orange for the accent (it was yellow until 2026-12-12; orange,
         // not red), the divine name in molten gold, a sea-of-glass cyan and
-        // a lightning violet; and the one theme that glows (`glow`): the shell
+        // a lightning violet; and it glows (`glow`), as the loud themes do: the shell
         // draws a halo of each text's own colour around it.
         Theme::Revelation => Palette {
             dark: true,

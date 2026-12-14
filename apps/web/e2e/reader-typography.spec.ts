@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The two reader-typography switches, driven through Settings › Advanced, with the assertions on
+// The two reader-typography switches, driven through Settings › Reading, with the assertions on
 // what the reader can see rather than on the config value the click wrote. They fail in two
 // different ways, so they are tested differently:
 //
@@ -22,14 +22,11 @@ async function boot(page: Page): Promise<void> {
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 }
 
-/** Open Settings and expand Advanced, where both switches live. `details` keeps its open state
- *  between visits, so the summary is only clicked when the block is actually shut. */
+/** Open Settings at its Reading page, where the switches live. */
 async function openAdvanced(page: Page): Promise<void> {
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
-  const advanced = page.locator('[data-surface="settings"] details.advanced');
-  if (!(await advanced.evaluate((d) => (d as HTMLDetailsElement).open)))
-    await advanced.locator("> summary").click();
+  await page.locator('[data-settings-open="reading"]').click();
 }
 
 /** What the last painted frame contains, off the production probe. `items` is a WeakRef set by the

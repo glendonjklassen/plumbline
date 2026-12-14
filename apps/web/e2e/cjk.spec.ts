@@ -50,6 +50,7 @@ async function pick(page: Page, now: Record<string, string>, want: string): Prom
   await page.locator(".menu").getByRole("button", { name: now["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="language"]').click();
   await page.evaluate(() => ((globalThis as any).__beforeSwitch = true));
   await dialog.getByLabel(now["settings.language"], { exact: true }).selectOption(want);
   await page.waitForFunction(() => !(globalThis as any).__beforeSwitch && !!(globalThis as any).__plumbline, undefined, {
@@ -70,11 +71,14 @@ async function boxes(page: Page): Promise<Box[]> {
   return await read();
 }
 
-async function settings(page: Page, lang: Record<string, string>) {
+/** Settings, open at one of its pages (it is a list of pages since 2026-12-14). */
+async function settings(page: Page, lang: Record<string, string>, at: "language" | "appearance") {
   await page.getByLabel(lang["common.menu"]).click();
   await page.locator(".menu").getByRole("button", { name: lang["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator(`[data-settings-open="${at}"]`).click();
+  await expect(dialog).toHaveAttribute("data-page", at);
   return dialog;
 }
 
@@ -118,7 +122,7 @@ test("zht: its own Bible, one character per box, set snug in the Han face", asyn
     .toContain("Noto Serif TC");
 
   // One face can set Han, so there is no picker to offer.
-  const dialog = await settings(page, ZHT);
+  const dialog = await settings(page, ZHT, "appearance");
   await expect(dialog.getByLabel(ZHT["settings.textFont"], { exact: true })).toHaveCount(0);
   await expect(dialog.getByLabel(ZHT["settings.chromeFont"], { exact: true })).toHaveCount(0);
 });

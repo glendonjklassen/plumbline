@@ -43,6 +43,7 @@
   // below.
   import { untrack } from "svelte";
   import { getSession } from "../state/session.svelte";
+  import { dayStamp } from "../engine/StudyEngine";
   import { hitTest, MARGIN, paintChapter, verseExtents, type LayoutItem, type PaintOverlays } from "./paint";
   import { languages, t } from "../lib/i18n.svelte";
 
@@ -139,9 +140,22 @@
     return set;
   });
 
-  // The verses whose text is lit, each with its colour: ones with a note and
-  // tagged ones, as Settings › Advanced has it. A verse that is both takes
-  // the tag's colour.
+  // Verses being memorized, read only when they are to be lit: every verse
+  // with a card, and every verse of a passage (`memory::coverage`). Asked
+  // with the day, so the answer is cached until a card changes.
+  const memorizedVerses = $derived.by(() => {
+    void s.studyEpoch;
+    const set = new Set<number>();
+    if (s.config.glowMemorized !== true) return set;
+    const prefix = `${pane.book} ${pane.chapter}:`;
+    for (const v of s.q("memoryCoverage", dayStamp())?.verses ?? [])
+      if (typeof v.ref === "string" && v.ref.startsWith(prefix)) set.add(verseNumOf(v.ref));
+    return set;
+  });
+
+  // The verses whose text is lit, each with its colour: ones with a note,
+  // tagged ones and ones being memorized, as Settings › Advanced has it. A
+  // verse that is more than one takes the later's colour in that order.
   const glowVerses = $derived.by(() => {
     const map = new Map<number, string | null>();
     if (s.config.glowNotes === true) {
@@ -150,8 +164,11 @@
     }
     const c = s.glowColorOf(s.resolvedTheme, "tagged") ?? null;
     for (const v of taggedVerses) map.set(v, c);
+    const m = s.glowColorOf(s.resolvedTheme, "memorized") ?? null;
+    for (const v of memorizedVerses) map.set(v, m);
     return map;
   });
+  const glowStrong = $derived(s.config.glowStrength === "high");
 
   // The weave gutter dots, unless they are turned off.
   const shownWeaveDots = $derived(s.config.weaveDotsOff === true ? undefined : weaveDots);
@@ -354,6 +371,7 @@
     void shownWeaveDots;
     void noteVerses;
     void glowVerses;
+    void glowStrong;
     void cssW;
     void cssH;
     void pane.targetVerse;
@@ -388,6 +406,7 @@
         viewportW: cssW,
         viewportH: cssH,
         addedItalics,
+        glowStrong,
         rtl: itemsRtl,
       },
       {

@@ -1164,6 +1164,13 @@ pub struct WireConfigState {
     pub glow_tagged: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glow_notes: bool,
+    /// A halo on verses being memorized (additive). Absent → off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glow_memorized: bool,
+    /// Every glow's strength, one of `config::GLOW_STRENGTHS` (additive).
+    /// Absent → the ordinary strength.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub glow_strength: String,
     /// Each kind of glow's colour, `config::GLOW_KINDS` to
     /// `config::GLOW_COLORS` (additive). Absent → each text's own colour.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -1391,6 +1398,8 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         glow_themes: cfg.glow_themes.clone(),
         glow_tagged: cfg.glow_tagged,
         glow_notes: cfg.glow_notes,
+        glow_memorized: cfg.glow_memorized,
+        glow_strength: cfg.glow_strength.clone(),
         glow_colors: cfg.glow_colors.clone(),
         weave_dots_off: cfg.weave_dots_off,
         sunday_service: cfg.sunday_service,
@@ -1474,6 +1483,8 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         glow_themes: w.glow_themes.clone(),
         glow_tagged: w.glow_tagged,
         glow_notes: w.glow_notes,
+        glow_memorized: w.glow_memorized,
+        glow_strength: plumbline_core::config::glow_strength(&w.glow_strength),
         glow_colors: plumbline_core::config::glow_colors(&w.glow_colors),
         weave_dots_off: w.weave_dots_off,
         // Same guard as `core::config::from_wire`: a minute outside the day

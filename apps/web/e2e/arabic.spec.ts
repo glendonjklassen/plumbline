@@ -38,6 +38,7 @@ async function pick(page: Page, now: Record<string, string>, want: string): Prom
   await page.locator(".menu").getByRole("button", { name: now["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="language"]').click();
   await page.evaluate(() => ((globalThis as any).__beforeSwitch = true));
   // By value, not label — see the same helper in language.spec.ts.
   await dialog.getByLabel(now["settings.language"], { exact: true }).selectOption(want);
@@ -170,6 +171,8 @@ test("a language one face can render gets that face, not a font menu", async ({ 
   await page.locator(".menu").getByRole("button", { name: EN["shell.settings"] }).click();
   let dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="appearance"]').click();
+  await expect(dialog).toHaveAttribute("data-page", "appearance");
   const enFonts = await dialog
     .getByLabel(EN["settings.textFont"], { exact: true })
     .locator("option")
@@ -184,6 +187,8 @@ test("a language one face can render gets that face, not a font menu", async ({ 
   await page.locator(".menu").getByRole("button", { name: AR["shell.settings"] }).click();
   dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="appearance"]').click();
+  await expect(dialog).toHaveAttribute("data-page", "appearance");
   // No pickers at all: only one face can render Arabic, and a one-row dropdown reads as
   // broken rather than restrained. Scripture face and chrome face are equally choiceless.
   await expect(dialog.getByLabel(AR["settings.textFont"], { exact: true })).toHaveCount(0);
@@ -209,6 +214,8 @@ test("a language one face can render gets that face, not a font menu", async ({ 
   await page.locator(".menu").getByRole("button", { name: EN["shell.settings"] }).click();
   dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="appearance"]').click();
+  await expect(dialog).toHaveAttribute("data-page", "appearance");
   const selected = await dialog
     .getByLabel(EN["settings.textFont"], { exact: true })
     .locator("option:checked")
