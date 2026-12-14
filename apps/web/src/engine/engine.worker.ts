@@ -1032,9 +1032,9 @@ self.onmessage = async (ev: MessageEvent) => {
           break;
         }
         const written = await booted!.home.installSuggestedWeaves(bundle);
-        // Re-pin: the bundle is part of this device's pack now, and prune keeps only
-        // what the pin names — without this the next sweep reclaims the download.
-        await writePin(booted!.manifest, assetUrl(""), devicePackFiles(booted!.manifest, (f) => hasOptional(booted!.home, f)));
+        // No re-pin: the weaves are in the reader's home now and the bundle is not
+        // read again, so it is not one of this device's files (`hasOptional`) and
+        // the prune is free to reclaim it.
         // The engine holds the weave library it read at open, so the files are on
         // disk and invisible until it re-reads them. Same call stage 2 uses.
         booted!.engine.loadCoreData();

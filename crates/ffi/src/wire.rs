@@ -1158,6 +1158,19 @@ pub struct WireConfigState {
     /// every theme as its palette has it.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub glow_themes: std::collections::BTreeMap<String, bool>,
+    /// A halo on verses that are in a tag, and on verses with a note
+    /// (additive). Absent → off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glow_tagged: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glow_notes: bool,
+    /// Each kind of glow's colour, `config::GLOW_KINDS` to
+    /// `config::GLOW_COLORS` (additive). Absent → each text's own colour.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub glow_colors: std::collections::BTreeMap<String, String>,
+    /// The weave gutter dots turned off (additive). Absent → drawn.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub weave_dots_off: bool,
     /// Sunday service start, minutes since local midnight (additive). Absent =
     /// never set — the Sunday seating keeps its before-noon rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1376,6 +1389,10 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         verse_numbers_sunday: cfg.verse_numbers_sunday,
         service_detection_off: cfg.service_detection_off,
         glow_themes: cfg.glow_themes.clone(),
+        glow_tagged: cfg.glow_tagged,
+        glow_notes: cfg.glow_notes,
+        glow_colors: cfg.glow_colors.clone(),
+        weave_dots_off: cfg.weave_dots_off,
         sunday_service: cfg.sunday_service,
         verse_numbers: cfg.verse_numbers,
         added_italics: cfg.added_italics,
@@ -1455,6 +1472,10 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         verse_numbers_sunday: w.verse_numbers_sunday,
         service_detection_off: w.service_detection_off,
         glow_themes: w.glow_themes.clone(),
+        glow_tagged: w.glow_tagged,
+        glow_notes: w.glow_notes,
+        glow_colors: plumbline_core::config::glow_colors(&w.glow_colors),
+        weave_dots_off: w.weave_dots_off,
         // Same guard as `core::config::from_wire`: a minute outside the day
         // reads as never-set.
         sunday_service: w.sunday_service.filter(|m| *m < 24 * 60),

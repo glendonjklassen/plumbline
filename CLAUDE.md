@@ -204,12 +204,22 @@
   true black. **Body ink is near neutral in every theme**
   (`body_ink_is_near_neutral_in_every_theme`): a theme must work with the
   verse numbers off, so its colour lives in accents and chrome. `Palette.glow`
-  is a halo on chrome text and on verse numbers, the divine name and psalm
-  titles, never on body text. Only Revelation's palette sets it; the reader
-  can switch it for any dark theme, one theme at a time (2026-12-12,
-  `config.glowThemes`, the "Glow" switch under the italics one in Settings › Advanced; beside
-  the theme cards it was too prominent), and it is
-  not offered on a light theme, where a halo of dark ink is a smudge. No theme is named for
+  is a halo on the reader's page only: verse numbers, the divine name and
+  psalm titles, never on body text. It is not on the app's own text
+  (2026-12-13): lit menus, settings and toasts read as blurred. Only
+  Revelation's palette sets it; the reader can switch it for any dark theme,
+  one theme at a time (2026-12-12, `config.glowThemes`, the "Glow" switch
+  under the italics one in Settings › Advanced; beside the theme cards it was
+  too prominent), and it is not offered on a light theme, where a halo of
+  dark ink is a smudge. Under it (2026-12-13) are a switch that lights the
+  text of tagged verses (`config.glowTagged`) and one for verses with a note
+  (`config.glowNotes`), the one case of a halo on body text, drawn in any
+  theme. Each of the three kinds has its own colour (`config.glowColors`,
+  `config::GLOW_KINDS` to one of the six plan colours as the theme has it):
+  a row of small discs of the colours themselves under its switch while it
+  is on, never a list of names: anything themed is picked by sight. With none chosen a glow is each
+  text's own colour, and gold for a lit verse on a light theme. The weave
+  gutter dots have a switch there too (`config.weaveDotsOff`). No theme is named for
   something a Bible reader would wince at (Abyss and Wine became Lagoon and
   Mulberry). Signal, once Hazard, was retired 2026-12-12 as Revelation
   without the glow, and reads as Revelation.
@@ -417,7 +427,10 @@ needed.
   `engine/offline.ts`): `devicePackFiles`, the set the pin names. It counted
   the whole manifest, so a dictionary the reader never asked for was fetched
   by "Download everything", reclaimed by the prune as unpinned, and asked for
-  again at every visit.
+  again at every visit. The suggested-weaves bundle is never one of them,
+  installed or not (2026-12-13, `hasOptional`): the install reads it once
+  and writes its weaves into the home, and counted as the device's it was
+  asked for again as 116 KB.
 - **The data pack's manifest is the load spec** (`formatVersion: 2`). Each entry
   carries `stage` (`text` | `study` | `corpus` | `optional`), `seedOnce` for the stock study
   set, `role: "corpusCache"`, and a per-file `hash` over the RAW bytes — raw

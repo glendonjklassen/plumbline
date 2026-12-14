@@ -128,6 +128,22 @@ test("a reload after installing neither forgets nor re-downloads", async ({ page
     return (await w.rpc.call("suggestedWeaves"))?.suggested?.length ?? 0;
   });
   expect(still).toBe(installed);
+
+  // And the bundle is not one of this device's files: the pin names no url for
+  // it, so the prune may reclaim it, a release never refetches it, and Settings ›
+  // Offline (which counts the same set, `devicePackFiles`) does not ask for it.
+  // A device with the install marker and without the bytes was told 116 KB was
+  // still to download. Can it fail? `hasOptional` answered true for an installed
+  // bundle and the install re-pinned, so the pin carried its url here. Read at
+  // the storage layer, not off the Settings line: that line also waits on the
+  // other Bibles, which are still arriving on a slow machine.
+  const pinned = await page.evaluate(async () => {
+    const hit = await caches.match(new URL("__depot/pack-pin.json", location.href).href, { ignoreVary: true });
+    const pin = hit ? await hit.json() : null;
+    const entry = (pin?.files ?? []).find((f: { path: string }) => f.path === "weaves/suggested.bundle.json");
+    return { hasPin: pin !== null, url: entry?.url ?? null };
+  });
+  expect(pinned).toEqual({ hasPin: true, url: null });
 });
 
 /** One home file, straight into the user store where `persistUserData` writes, so the

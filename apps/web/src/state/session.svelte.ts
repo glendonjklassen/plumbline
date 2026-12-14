@@ -221,8 +221,22 @@ export class Session {
   readonly palette = $derived.by((): any => {
     const pal = this.#palettes[this.resolvedTheme] ?? {};
     const glow = this.glowOf(this.resolvedTheme);
-    return glow === (pal.glow === true) ? pal : { ...pal, glow };
+    const glowColor = this.glowColorOf(this.resolvedTheme, "text");
+    if (glow === (pal.glow === true) && !glowColor) return pal;
+    return glowColor ? { ...pal, glow, glowColor } : { ...pal, glow };
   });
+
+  /** The colour the theme `token` draws one kind of glow in ("text", "tagged"
+   *  or "notes"): the reader's choice for that kind (`config.glowColors`, one
+   *  of the six plan colours) as that theme has it, or undefined for each
+   *  text's own colour. The theme's own glow rides the palette as
+   *  `glowColor`. */
+  glowColorOf(token: string, kind: string): string | undefined {
+    const c = (this.config.glowColors ?? {})[kind];
+    if (typeof c !== "string" || c === "") return undefined;
+    const hex = (this.#palettes[token] ?? {})[`plan${c.charAt(0).toUpperCase()}${c.slice(1)}`];
+    return typeof hex === "string" ? hex : undefined;
+  }
 
   /** Whether the theme `token` glows: the reader's own choice for it
    *  (`config.glowThemes`), else its palette's. Only a dark theme can be lit:
@@ -242,6 +256,15 @@ export class Session {
     if (on === ((this.#palettes[token] ?? {}).glow === true)) delete next[token];
     else next[token] = on;
     this.config.glowThemes = Object.keys(next).length > 0 ? next : undefined;
+    this.saveConfig();
+  }
+
+  /** Choose one kind of glow's colour, or clear it with no token. */
+  setGlowColor(kind: string, token: string | undefined): void {
+    const next: Record<string, string> = { ...(this.config.glowColors ?? {}) };
+    if (token) next[kind] = token;
+    else delete next[kind];
+    this.config.glowColors = Object.keys(next).length > 0 ? next : undefined;
     this.saveConfig();
   }
 
