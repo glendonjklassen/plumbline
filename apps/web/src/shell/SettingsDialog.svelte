@@ -6,6 +6,7 @@
   import { shippedBase } from "../lib/locale";
   import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_SCRIPT } from "../engine/fonts.generated";
   import { fontStackFor } from "../reader/measure";
+  import { tick } from "svelte";
   import { modal } from "../lib/modal";
   import { planColorStyle } from "./planLook";
   import { completeOffline, surveyOffline, type OfflineSurvey } from "../engine/offline";
@@ -131,8 +132,7 @@
    *  effects paint whatever it resolves to. A second caller would be a second
    *  owner of the same pixels. */
   function setTheme(theme: string): void {
-    s.config.theme = theme;
-    s.saveConfig();
+    s.setTheme(theme);
   }
   function setNum(key: "bodySize" | "sideMargin" | "lineSpacing", v: number): void {
     s.config[key] = v;
@@ -454,6 +454,61 @@
 
   const copyOpts = ["verse", "verseRef", "verseMarkdown"] as const;
   const copyLabel = { verse: "copyVerse", verseRef: "copyVerseRef", verseMarkdown: "copyMarkdown" };
+
+  // The pages of Settings, in the order the first screen lists them, each with
+  // the id of its name. `s.settingsPage` is which one is open ("" = the list),
+  // on the session so a link or a test can open Settings at a page.
+  const PAGES = ["language", "appearance", "reading", "downloads", "report"] as const;
+  type PageId = (typeof PAGES)[number];
+  const pageName: Record<PageId, string> = {
+    language: "settings.language",
+    appearance: "settings.pageAppearance",
+    reading: "settings.pageReading",
+    downloads: "settings.pageDownloads",
+    report: "settings.report",
+  };
+  /** What each page holds, in a few words under its name: the list has to say
+   *  where a setting is before the reader opens anything (maintainer,
+   *  2026-12-14: names alone did not). Language needs none. */
+  const pageDesc: Partial<Record<PageId, string>> = {
+    appearance: "settings.pageAppearanceDesc",
+    reading: "settings.pageReadingDesc",
+    downloads: "settings.pageDownloadsDesc",
+    report: "settings.pageReportDesc",
+  };
+  const page = $derived(((PAGES as readonly string[]).includes(s.settingsPage) ? s.settingsPage : "") as PageId | "");
+  /** What a row of the list shows beside its name: the current choice, for
+   *  the pages where one word says it. */
+  function pageValue(id: PageId): string {
+    if (id === "language") {
+      const l = languages().find((l) => l.code === s.config.language);
+      return l ? languageLabel(l) : t("settings.languageDevice");
+    }
+    if (id === "appearance") {
+      const key = themeLabel[s.themeChoice as (typeof themes)[number]];
+      return key ? t(`settings.${key}`) : "";
+    }
+    return "";
+  }
+  // Closed, it opens on the list next time. Moving between the list and a
+  // page puts the keyboard's focus on the way back, or on the row it left.
+  let lastPage = "";
+  $effect(() => {
+    if (!s.showSettings) {
+      s.settingsPage = "";
+      lastPage = "";
+      return;
+    }
+    const now = page;
+    if (now === lastPage) return;
+    const from = lastPage;
+    lastPage = now;
+    void tick().then(() => {
+      const root = document.querySelector('[data-surface="settings"]');
+      const target = now ? root?.querySelector("[data-settings-back]") : root?.querySelector(`[data-settings-open="${from}"]`);
+      (target as HTMLElement | null)?.focus();
+    });
+  });
 </script>
 
 {#if s.showSettings}
@@ -465,13 +520,42 @@
     aria-modal="true"
     aria-label={t("settings.title")}
     data-surface="settings"
+    data-page={page}
     use:modal={{ close: () => (s.showSettings = false) }}
   >
-    <h2>{t("settings.title")}</h2>
+    <div class="head">
+      {#if page}
+        <button class="back" data-settings-back aria-label={t("common.back")} onclick={() => (s.settingsPage = "")}>‹</button>
+      {/if}
+      <h2>{page ? t(pageName[page]) : t("settings.title")}</h2>
+    </div>
     <div class="content">
+      {#if page === ""}
+        <!-- The first screen is a list of pages (maintainer, 2026-12-14). It was
+             one scroll with an "Advanced" fold that had come to hold fifteen
+             unrelated things, and the theme cards competed with all of it. A
+             row says what its page holds, and carries its current value
+             where one word says it. Everything about how the app looks is one
+             page, the glow included: "Glow and marks" beside "Appearance" was
+             two places to look for one thing. Five pages, and no more
+             without a reason a reader would give: daily limits and the Sunday
+             service are how the app is read, so they are on Reading, and
+             Offline with the study sets is Downloads. -->
+        <nav class="pages" aria-label={t("settings.title")}>
+          {#each PAGES as id (id)}
+            <button class="pagerow" data-settings-open={id} onclick={() => (s.settingsPage = id)}>
+              <span class="body">
+                <span class="name">{t(pageName[id])}</span>
+                {#if pageDesc[id]}<span class="desc">{t(pageDesc[id]!)}</span>{/if}
+              </span>
+              <span class="value">{pageValue(id)}</span>
+              <span class="chev" aria-hidden="true">›</span>
+            </button>
+          {/each}
+        </nav>
+      {:else if page === "language"}
       <!-- First: it decides what the rest of this dialog is written in, and a
            reader who cannot read the labels must not have to hunt for it. -->
-      <p class="label">{t("settings.language")}</p>
       <p class="desc-note">{t("settings.languageDesc")}</p>
       <!-- Options are ENDONYMS, always — someone looking for German is looking
            for "Deutsch", in a dialog they may not be able to read. -->
@@ -502,39 +586,7 @@
           />
         </label>
       {/if}
-      {#if s.akjvAvailable}
-        <!-- A choice, not a switch, so each option can say what it costs. Still a
-             reading aid over the SAME text, not a version picker: the words stay
-             the KJV's for memorize, Present, copy and share. -->
-        <hr />
-        <p class="label">{t("settings.wording")}</p>
-        <label class="radio rich">
-          <input
-            type="radio"
-            name="wording"
-            checked={s.config.akjvOverlay !== true}
-            onchange={() => void s.setAkjvOverlay(false)}
-          />
-          <span class="body">
-            <span class="name">{t("settings.wordingClassic")}</span>
-            <span class="desc">{t("settings.wordingClassicDesc")}</span>
-          </span>
-        </label>
-        <label class="radio rich">
-          <input
-            type="radio"
-            name="wording"
-            checked={s.config.akjvOverlay === true}
-            onchange={() => void s.setAkjvOverlay(true)}
-          />
-          <span class="body">
-            <span class="name">{t("settings.wordingModern")}</span>
-            <span class="desc">{t("settings.wordingModernDesc")}</span>
-          </span>
-        </label>
-      {/if}
-      <hr />
-      <p class="label">{t("settings.theme")}</p>
+      {:else if page === "appearance"}
       <ThemePicker
         {themes}
         label={(token) => t(`settings.${themeLabel[token as (typeof themes)[number]]}`)}
@@ -595,153 +647,9 @@
         value={Number(s.config.lineSpacing ?? 1.35)}
         oninput={(e) => setNum("lineSpacing", Number((e.target as HTMLInputElement).value))}
       />
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.versePerLine")}</span>
-          <span class="desc">{t("settings.versePerLineDesc")}</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={!!s.config.versePerLine}
-          onchange={() => {
-            s.config.versePerLine = !s.config.versePerLine;
-            s.saveConfig();
-          }}
-        />
-      </label>
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.pageTurn")}</span>
-          <span class="desc">{t("settings.pageTurnDesc")}</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={!!s.config.pageTurn}
-          onchange={() => {
-            s.config.pageTurn = !s.config.pageTurn;
-            s.saveConfig();
-          }}
-        />
-      </label>
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.sundayService")}</span>
-          <span class="desc">{t("settings.sundayServiceDesc")}</span>
-        </span>
-        <input type="time" class="time" value={serviceTimeValue()} onchange={setServiceTime} />
-      </label>
-      <div class="row">
-        <button class="action" disabled={fontBusy} onclick={() => void defaultStyle()}>{t("settings.defaultStyle")}</button>
-      </div>
-      <p class="desc-note">{t("settings.defaultStyleDesc")}</p>
       <hr />
-      <!-- Everyday, not Advanced: the memorization cap is a number a reader
-           sets once and may revisit, and it used to sit on the Plans screen's
-           Memorize card where nobody expected a setting (maintainer, 2026-10-29). -->
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.memorizePerDay")}</span>
-          <span class="desc">{t("settings.memorizePerDayDesc")}</span>
-        </span>
-        <input
-          type="number"
-          class="num"
-          min="0"
-          max="500"
-          step="1"
-          value={s.memorizePerDay}
-          onchange={setMemorizePerDay}
-          data-surface="memorize-per-day"
-        />
-      </label>
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.prayersPerDay")}</span>
-          <span class="desc">{t("settings.prayersPerDayDesc")}</span>
-        </span>
-        <input
-          type="number"
-          class="num"
-          min="0"
-          max="500"
-          step="1"
-          value={s.prayersPerDay}
-          onchange={(e) => s.setPrayersPerDay(Number((e.currentTarget as HTMLInputElement).value))}
-          data-surface="prayers-per-day"
-        />
-      </label>
-      <hr />
-      <details class="advanced">
-        <summary>{t("settings.advanced")}</summary>
-        <p class="desc-note">{t("settings.advancedDesc")}</p>
-      <!-- Both typography switches default ON, so `!== false` is the read: an
-           absent key is a config from before the setting existed, not an opt-out.
-           Numbers are a layout input (the worker re-lays out); italics repaint. -->
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.verseNumbers")}</span>
-          <span class="desc">{t("settings.verseNumbersDesc")}</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={s.config.verseNumbers !== false}
-          onchange={() => {
-            s.config.verseNumbers = s.config.verseNumbers === false;
-            s.saveConfig();
-          }}
-        />
-      </label>
-      <!-- Only does anything while the numbers are off, so it is disabled —
-           not hidden — while they are on. -->
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.verseNumbersSunday")}</span>
-          <span class="desc">{t("settings.verseNumbersSundayDesc")}</span>
-        </span>
-        <input
-          type="checkbox"
-          data-setting="verseNumbersSunday"
-          checked={s.config.verseNumbersSunday === true}
-          disabled={s.config.verseNumbers !== false}
-          onchange={() => {
-            s.config.verseNumbersSunday = s.config.verseNumbersSunday !== true;
-            s.saveConfig();
-          }}
-        />
-      </label>
-      <!-- The whole feature, not just its mark: off, every hour is the everyday
-           seating. Stored as the opt-out (`serviceDetectionOff`), so it is on
-           until turned off. The save re-asks the seating, so it takes effect at once. -->
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.serviceDetection")}</span>
-          <span class="desc">{t("settings.serviceDetectionDesc")}</span>
-        </span>
-        <input
-          type="checkbox"
-          data-setting="serviceDetection"
-          checked={s.config.serviceDetectionOff !== true}
-          onchange={() => {
-            s.config.serviceDetectionOff = s.config.serviceDetectionOff !== true ? true : undefined;
-            s.saveConfig();
-          }}
-        />
-      </label>
-      <label class="toggle">
-        <span class="body">
-          <span class="name">{t("settings.addedItalics")}</span>
-          <span class="desc">{t("settings.addedItalicsDesc")}</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={s.config.addedItalics !== false}
-          onchange={() => {
-            s.config.addedItalics = s.config.addedItalics === false;
-            s.saveConfig();
-          }}
-        />
-      </label>
-        <!-- Three kinds of glow, each a switch with its own colour under it
+      <p class="label">{t("settings.glow")}</p>
+        <!-- Four kinds of glow, each a switch with its own colour under it
              once it is on (maintainer, 2026-12-13). The theme's own is for
              the theme on screen: Revelation has it until it is turned off,
              any other dark theme once it is turned on, and it is not offered
@@ -799,6 +707,142 @@
           s.config.glowNotes = s.config.glowNotes !== true ? true : undefined;
           s.saveConfig();
         })}
+        {@render glowRow("memorized", t("settings.glowMemorized"), t("settings.glowMemorizedDesc"), s.config.glowMemorized === true, () => {
+          s.config.glowMemorized = s.config.glowMemorized !== true ? true : undefined;
+          s.saveConfig();
+        })}
+        <!-- One strength for every glow, ordinary or high (maintainer,
+             2026-12-14). A switch while there are two; the stored value is a
+             token (`glowStrength`), so a third is not a second switch. -->
+        <label class="toggle">
+          <span class="body">
+            <span class="name">{t("settings.glowStrong")}</span>
+            <span class="desc">{t("settings.glowStrongDesc")}</span>
+          </span>
+          <input
+            type="checkbox"
+            data-setting="glowStrong"
+            checked={s.config.glowStrength === "high"}
+            onchange={() => {
+              s.config.glowStrength = s.config.glowStrength === "high" ? undefined : "high";
+              s.saveConfig();
+            }}
+          />
+        </label>
+      <hr />
+      <div class="row">
+        <button class="action" disabled={fontBusy} onclick={() => void defaultStyle()}>{t("settings.defaultStyle")}</button>
+      </div>
+      <p class="desc-note">{t("settings.defaultStyleDesc")}</p>
+      {:else if page === "reading"}
+      {#if s.akjvAvailable}
+        <!-- A choice, not a switch, so each option can say what it costs. Still a
+             reading aid over the SAME text, not a version picker: the words stay
+             the KJV's for memorize, Present, copy and share. -->
+        <p class="label">{t("settings.wording")}</p>
+        <label class="radio rich">
+          <input
+            type="radio"
+            name="wording"
+            checked={s.config.akjvOverlay !== true}
+            onchange={() => void s.setAkjvOverlay(false)}
+          />
+          <span class="body">
+            <span class="name">{t("settings.wordingClassic")}</span>
+            <span class="desc">{t("settings.wordingClassicDesc")}</span>
+          </span>
+        </label>
+        <label class="radio rich">
+          <input
+            type="radio"
+            name="wording"
+            checked={s.config.akjvOverlay === true}
+            onchange={() => void s.setAkjvOverlay(true)}
+          />
+          <span class="body">
+            <span class="name">{t("settings.wordingModern")}</span>
+            <span class="desc">{t("settings.wordingModernDesc")}</span>
+          </span>
+        </label>
+      {/if}
+      {#if s.akjvAvailable}<hr />{/if}
+      <!-- Both typography switches default ON, so `!== false` is the read: an
+           absent key is a config from before the setting existed, not an opt-out.
+           Numbers are a layout input (the worker re-lays out); italics repaint. -->
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.verseNumbers")}</span>
+          <span class="desc">{t("settings.verseNumbersDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={s.config.verseNumbers !== false}
+          onchange={() => {
+            s.config.verseNumbers = s.config.verseNumbers === false;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <!-- Only does anything while the numbers are off, so it is disabled —
+           not hidden — while they are on. -->
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.verseNumbersSunday")}</span>
+          <span class="desc">{t("settings.verseNumbersSundayDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-setting="verseNumbersSunday"
+          checked={s.config.verseNumbersSunday === true}
+          disabled={s.config.verseNumbers !== false}
+          onchange={() => {
+            s.config.verseNumbersSunday = s.config.verseNumbersSunday !== true;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.versePerLine")}</span>
+          <span class="desc">{t("settings.versePerLineDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={!!s.config.versePerLine}
+          onchange={() => {
+            s.config.versePerLine = !s.config.versePerLine;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.addedItalics")}</span>
+          <span class="desc">{t("settings.addedItalicsDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={s.config.addedItalics !== false}
+          onchange={() => {
+            s.config.addedItalics = s.config.addedItalics === false;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.pageTurn")}</span>
+          <span class="desc">{t("settings.pageTurnDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={!!s.config.pageTurn}
+          onchange={() => {
+            s.config.pageTurn = !s.config.pageTurn;
+            s.saveConfig();
+          }}
+        />
+      </label>
         <!-- Stored as the opt-out (`weaveDotsOff`), so the dots are on until
              turned off. -->
         <label class="toggle">
@@ -816,7 +860,7 @@
             }}
           />
         </label>
-        <hr />
+      <hr />
       <p class="label">{t("settings.copyFormat")}</p>
       <select
         class="dropdown"
@@ -859,37 +903,68 @@
         {/each}
       </select>
       <hr />
+      <!-- Everyday, not Advanced: the memorization cap is a number a reader
+           sets once and may revisit, and it used to sit on the Plans screen's
+           Memorize card where nobody expected a setting (maintainer, 2026-10-29). -->
       <label class="toggle">
         <span class="body">
-          <span class="name">{t("settings.bundled")}</span>
-          <span class="desc">{t("settings.bundledDesc")} {t("settings.bundledReloads")}</span>
+          <span class="name">{t("settings.memorizePerDay")}</span>
+          <span class="desc">{t("settings.memorizePerDayDesc")}</span>
         </span>
-        <input type="checkbox" checked={s.bundledOn} onchange={toggleBundled} />
+        <input
+          type="number"
+          class="num"
+          min="0"
+          max="500"
+          step="1"
+          value={s.memorizePerDay}
+          onchange={setMemorizePerDay}
+          data-surface="memorize-per-day"
+        />
       </label>
-      {#if suggested?.available}
-        <div class="toggle">
-          <span class="body">
-            <span class="name">{t("settings.suggested")}</span>
-            <span class="desc">
-              {#if suggested.installed}
-                {t("settings.suggestedInstalled")}
-              {:else}
-                {t("settings.suggestedOffer", { kb: Math.round(suggested.gzBytes / 1024) })}
-              {/if}
-            </span>
-          </span>
-          {#if !suggested.installed}
-            <button class="action" disabled={installing} onclick={installSuggested}>
-              {installing ? t("settings.downloading") : t("settings.download")}
-            </button>
-          {/if}
-        </div>
-        {#if suggestedError}
-          <p class="desc-note err">{suggestedError}</p>
-        {/if}
-      {/if}
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.prayersPerDay")}</span>
+          <span class="desc">{t("settings.prayersPerDayDesc")}</span>
+        </span>
+        <input
+          type="number"
+          class="num"
+          min="0"
+          max="500"
+          step="1"
+          value={s.prayersPerDay}
+          onchange={(e) => s.setPrayersPerDay(Number((e.currentTarget as HTMLInputElement).value))}
+          data-surface="prayers-per-day"
+        />
+      </label>
       <hr />
-      <hr />
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.sundayService")}</span>
+          <span class="desc">{t("settings.sundayServiceDesc")}</span>
+        </span>
+        <input type="time" class="time" value={serviceTimeValue()} onchange={setServiceTime} />
+      </label>
+      <!-- The whole feature, not just its mark: off, every hour is the everyday
+           seating. Stored as the opt-out (`serviceDetectionOff`), so it is on
+           until turned off. The save re-asks the seating, so it takes effect at once. -->
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.serviceDetection")}</span>
+          <span class="desc">{t("settings.serviceDetectionDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-setting="serviceDetection"
+          checked={s.config.serviceDetectionOff !== true}
+          onchange={() => {
+            s.config.serviceDetectionOff = s.config.serviceDetectionOff !== true ? true : undefined;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      {:else if page === "downloads"}
       <p class="label">{t("settings.offline")}</p>
       <div class="offline">
         {#if offlineBusy}
@@ -922,7 +997,36 @@
         {/if}
       </div>
       <hr />
-      <p class="label">{t("settings.report")}</p>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.bundled")}</span>
+          <span class="desc">{t("settings.bundledDesc")} {t("settings.bundledReloads")}</span>
+        </span>
+        <input type="checkbox" checked={s.bundledOn} onchange={toggleBundled} />
+      </label>
+      {#if suggested?.available}
+        <div class="toggle">
+          <span class="body">
+            <span class="name">{t("settings.suggested")}</span>
+            <span class="desc">
+              {#if suggested.installed}
+                {t("settings.suggestedInstalled")}
+              {:else}
+                {t("settings.suggestedOffer", { kb: Math.round(suggested.gzBytes / 1024) })}
+              {/if}
+            </span>
+          </span>
+          {#if !suggested.installed}
+            <button class="action" disabled={installing} onclick={installSuggested}>
+              {installing ? t("settings.downloading") : t("settings.download")}
+            </button>
+          {/if}
+        </div>
+        {#if suggestedError}
+          <p class="desc-note err">{suggestedError}</p>
+        {/if}
+      {/if}
+      {:else if page === "report"}
       <!-- Always here, measuring build or not: the app ships with the perf switch
            off and a bug report still needs something to paste. -->
       <p class="desc-note">{t("settings.reportDesc")}</p>
@@ -932,7 +1036,6 @@
       <details class="diag">
         <summary>{t("settings.reportShow")}</summary>
         <pre class="report">{reportText}</pre>
-      </details>
       </details>
       <!-- i18n-ignore-start: PERF-only — renders only in a measuring build, and
            its contents are stage names out of the engine's own trace. -->
@@ -1002,6 +1105,7 @@
         </details>
       {/if}
       <!-- i18n-ignore-end -->
+      {/if}
     </div>
     <button class="done" onclick={() => (s.showSettings = false)}>{t("settings.done")}</button>
   </div>
@@ -1098,21 +1202,67 @@
     padding: 18px;
     box-shadow: 0 12px 48px rgba(0, 0, 0, 0.25);
     gap: 10px;
+    /* A floor, so the dialog does not shrink to a strip on a short page and
+       jump back on the way out. */
+    min-height: min(420px, calc(84vh - var(--bottomNavH, 0px)));
+  }
+  .content {
+    flex: 1;
   }
   h2 {
     font-size: calc(17px * var(--uiScale, 1));
     font-weight: 600;
   }
-  .advanced {
-    border: 1px solid var(--rule, #d8cba8);
-    border-radius: 8px;
-    padding: 8px 12px;
+  /* The title's line: the way back, when a page is open, then the name. */
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
   }
-  .advanced > summary {
+  .head .back {
+    font-size: calc(24px * var(--uiScale, 1));
+    line-height: 1;
+    color: var(--gold, #9e7d38);
+    margin-inline-start: -12px;
+  }
+  /* The list of pages: a row each, its name, its value, a chevron. */
+  .pages {
+    display: flex;
+    flex-direction: column;
+  }
+  .pagerow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 2px;
+    text-align: start;
+    border-bottom: 1px solid var(--rule, #d8cba8);
     cursor: pointer;
-    font-weight: 600;
-    color: var(--ink, #211f1a);
-    padding: 4px 0;
+  }
+  .pagerow:last-child {
+    border-bottom: 0;
+  }
+  .pagerow .body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+  }
+  .pagerow .name {
+    font-size: calc(15px * var(--uiScale, 1));
+  }
+  .pagerow .desc {
+    font-size: calc(12px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+  }
+  .pagerow .value {
+    font-size: calc(13px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+  }
+  .pagerow .chev {
+    color: var(--faded, #8a8276);
+    font-size: calc(18px * var(--uiScale, 1));
   }
   .diag summary {
     font-size: calc(13px * var(--uiScale, 1));

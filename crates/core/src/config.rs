@@ -126,6 +126,12 @@ pub struct Config {
     pub glow_tagged: bool,
     /// Draw a halo round the text of every verse that has a note.
     pub glow_notes: bool,
+    /// Draw a halo round the text of every verse that is being memorized: one
+    /// with a card, or inside a passage that has one.
+    pub glow_memorized: bool,
+    /// How strong every glow is: one of [`GLOW_STRENGTHS`], or empty for the
+    /// ordinary strength.
+    pub glow_strength: String,
     /// The colour of each kind of glow the reader has chosen one for: a
     /// kind from [`GLOW_KINDS`] to a colour from [`GLOW_COLORS`], each a role
     /// of the theme on screen. A kind not named glows in the text's own
@@ -355,6 +361,8 @@ impl Default for Config {
             glow_themes: BTreeMap::new(),
             glow_tagged: false,
             glow_notes: false,
+            glow_memorized: false,
+            glow_strength: String::new(),
             glow_colors: BTreeMap::new(),
             weave_dots_off: false,
             verse_numbers: true,
@@ -437,6 +445,12 @@ struct ConfigWire {
     /// Absent → off, and off is not written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     glow_notes: bool,
+    /// Absent → off, and off is not written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    glow_memorized: bool,
+    /// Absent → the ordinary strength.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    glow_strength: String,
     /// Absent → each text's own colour.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     glow_colors: BTreeMap<String, String>,
@@ -593,9 +607,23 @@ fn clamp_or(v: f64, lo: f64, hi: f64, fallback: f64) -> f64 {
 }
 
 /// The kinds of glow, each with a colour of its own: the theme's (verse
-/// numbers, the divine name, psalm titles), tagged verses, and verses with a
-/// note.
-pub const GLOW_KINDS: &[&str] = &["text", "tagged", "notes"];
+/// numbers, the divine name, psalm titles), tagged verses, verses with a
+/// note, and verses being memorized.
+pub const GLOW_KINDS: &[&str] = &["text", "tagged", "notes", "memorized"];
+
+/// The strengths a glow can be set to above the ordinary one, which is the
+/// empty token. A list, so a third level is a token and not a second switch.
+pub const GLOW_STRENGTHS: &[&str] = &["high"];
+
+/// `token` if it is one of [`GLOW_STRENGTHS`], else empty: a strength this
+/// build does not know reads as the ordinary one.
+pub fn glow_strength(token: &str) -> String {
+    if GLOW_STRENGTHS.contains(&token) {
+        token.to_string()
+    } else {
+        String::new()
+    }
+}
 
 /// The colours a glow can be drawn in: the six a plan may wear
 /// ([`crate::plan::COLORS`]), which every theme carries tuned to its own
@@ -667,6 +695,8 @@ impl Config {
             glow_themes: w.glow_themes,
             glow_tagged: w.glow_tagged,
             glow_notes: w.glow_notes,
+            glow_memorized: w.glow_memorized,
+            glow_strength: glow_strength(&w.glow_strength),
             glow_colors: glow_colors(&w.glow_colors),
             weave_dots_off: w.weave_dots_off,
             verse_numbers: w.verse_numbers,
@@ -768,6 +798,8 @@ impl Config {
             glow_themes: self.glow_themes.clone(),
             glow_tagged: self.glow_tagged,
             glow_notes: self.glow_notes,
+            glow_memorized: self.glow_memorized,
+            glow_strength: self.glow_strength.clone(),
             glow_colors: self.glow_colors.clone(),
             weave_dots_off: self.weave_dots_off,
             verse_numbers: self.verse_numbers,
@@ -1020,6 +1052,8 @@ mod tests {
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
             glow_tagged: true,
             glow_notes: true,
+            glow_memorized: true,
+            glow_strength: "high".to_string(),
             glow_colors: BTreeMap::from([("tagged".to_string(), "teal".to_string())]),
             weave_dots_off: true,
             verse_numbers: false,
@@ -1405,6 +1439,8 @@ mod tests {
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
             glow_tagged: true,
             glow_notes: true,
+            glow_memorized: true,
+            glow_strength: "high".to_string(),
             glow_colors: BTreeMap::from([("tagged".to_string(), "teal".to_string())]),
             weave_dots_off: true,
             sunday_service: Some(10 * 60 + 30),

@@ -202,12 +202,15 @@ export class Session {
    *  `palette.dark` off `{}`, leaving a dark page under a light bar. So an unknown
    *  token resolves to the device's scheme, as core's `ThemeChoice::parse` does,
    *  including the one legacy alias. */
-  readonly resolvedTheme = $derived.by((): string => {
-    const t = this.themeChoice;
+  readonly resolvedTheme = $derived.by((): string => this.#resolveTheme(this.themeChoice));
+
+  /** The theme a choice paints: itself, or the device's light or dark for
+   *  "system" and for a token this build has no palette for. */
+  #resolveTheme(t: string): string {
     const system = this.systemDark ? "nord" : "nord-light";
     if (t === "system") return system;
     return Object.hasOwn(this.#palettes, t) ? t : system;
-  });
+  }
 
   /** One theme's palette by token, for a surface that shows a theme other
    *  than the one painted (the Settings theme cards). `{}` for an unknown
@@ -246,6 +249,27 @@ export class Session {
     const pal = this.#palettes[token] ?? {};
     const own = (this.config.glowThemes ?? {})[token];
     return pal.dark === true && typeof own === "boolean" ? own : pal.glow === true;
+  }
+
+  /** Choose a theme. A change of theme puts every glow back to the new
+   *  theme's own (maintainer, 2026-12-14): a theme that comes with the glow
+   *  (Phosphor, Synthwave, Revelation) comes with all of it, its own and the
+   *  one on tagged verses, on verses with a note and on verses being
+   *  memorized; every other theme comes with none. The switches are for the
+   *  theme the reader is looking at. The theme's own was kept per theme, so a
+   *  glow turned on once came back with that theme weeks later. The colours
+   *  and the strength are not the theme's and stay. Picking the theme already
+   *  chosen changes nothing. */
+  setTheme(token: string): void {
+    if (token !== this.themeChoice) {
+      const lit = (this.#palettes[this.#resolveTheme(token)] ?? {}).glow === true ? true : undefined;
+      this.config.glowThemes = undefined;
+      this.config.glowTagged = lit;
+      this.config.glowNotes = lit;
+      this.config.glowMemorized = lit;
+    }
+    this.config.theme = token;
+    this.saveConfig();
   }
 
   /** Switch the glow for the theme on screen. A choice that is the theme's
@@ -445,6 +469,9 @@ export class Session {
   showHistory = $state(false);
   /** The one Settings dialog. */
   showSettings = $state(false);
+  /** Which page of Settings is open: "" is the list of pages. The dialog
+   *  puts it back to the list whenever it closes. */
+  settingsPage = $state("");
   /** Backup and restore (BackupDialog), raised from the ≡ menu. */
   showBackup = $state(false);
   /** The weekly feature card (shell/spotlight.ts): the feature id it is open

@@ -56,6 +56,8 @@ async function pick(page: Page, now: Record<string, string>, want: string): Prom
   await page.locator(".menu").getByRole("button", { name: now["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  // Settings is a list of pages since 2026-12-14; the picker is on its own.
+  await dialog.locator('[data-settings-open="language"]').click();
   // STAMP THIS DOCUMENT FIRST. Everything else that looks like a "the switch
   // finished" signal is already true before the reload: the canvas is on screen,
   // and `setLanguage` writes `config.language` on the live session before it

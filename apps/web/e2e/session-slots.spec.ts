@@ -357,8 +357,7 @@ test("opening the app in the service shows the numbers and the mark, a tap expla
   // seating, so no mark and no Sunday numbers — at once, with no reload.
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
-  const advanced = page.locator('[data-surface="settings"] details.advanced');
-  if (!(await advanced.evaluate((d) => (d as HTMLDetailsElement).open))) await advanced.locator("> summary").click();
+  await page.locator('[data-settings-open="reading"]').click();
   const detection = page.locator('[data-setting="serviceDetection"]');
   await expect(detection).toBeChecked();
   await detection.uncheck();

@@ -215,7 +215,11 @@ test("a note written 5 ms before the tab is put away still reaches storage", asy
 test("the theme survives a fast close, with no explicit flush", async ({ page }) => {
   await boot(page);
 
-  await page.evaluate(() => ((window as any).__plumbline.showSettings = true));
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.showSettings = true;
+    s.settingsPage = "appearance";
+  });
   await page.locator('[data-surface="theme-open"]').click();
   await page.getByRole("radio", { name: "Night (true black)" }).click();
   await page.evaluate(() => ((window as any).__plumbline.showSettings = false));

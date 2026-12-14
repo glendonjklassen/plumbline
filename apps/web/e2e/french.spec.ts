@@ -42,6 +42,7 @@ async function pick(page: Page, now: Record<string, string>, want: string): Prom
   await page.locator(".menu").getByRole("button", { name: now["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator('[data-settings-open="language"]').click();
   await page.evaluate(() => ((globalThis as any).__beforeSwitch = true));
   await dialog.getByLabel(now["settings.language"], { exact: true }).selectOption(want);
   await page.waitForFunction(() => !(globalThis as any).__beforeSwitch && !!(globalThis as any).__plumbline, undefined, {
@@ -62,11 +63,14 @@ async function boxes(page: Page): Promise<Box[]> {
   return await read();
 }
 
-async function settings(page: Page, lang: Record<string, string>) {
+/** Settings, open at one of its pages (it is a list of pages since 2026-12-14). */
+async function settings(page: Page, lang: Record<string, string>, at: "language" | "appearance") {
   await page.getByLabel(lang["common.menu"]).click();
   await page.locator(".menu").getByRole("button", { name: lang["shell.settings"] }).click();
   const dialog = page.locator('[data-surface="settings"]');
   await expect(dialog).toBeVisible();
+  await dialog.locator(`[data-settings-open="${at}"]`).click();
+  await expect(dialog).toHaveAttribute("data-page", at);
   return dialog;
 }
 
@@ -75,7 +79,7 @@ test("the picker offers the three new languages, endonym first", async ({ page }
   // spells its five — a label rebuilt from the same lookups the code makes
   // would pass on any format.
   await reader(page, EN);
-  const dialog = await settings(page, EN);
+  const dialog = await settings(page, EN, "language");
   const rows = await dialog.getByLabel(EN["settings.language"], { exact: true }).locator("option").allTextContents();
   for (const want of [
     "Français (French)",
@@ -105,7 +109,7 @@ test("fr: its own Bible, with the Latin font pickers still offered", async ({ pa
   // THE PICKERS ARE PRESENT — five Latin faces can set French, so hiding the
   // dropdown (right for Punjabi, one face) would be wrong here. This is the
   // converse of indic.spec.ts's toHaveCount(0).
-  const dialog = await settings(page, FR);
+  const dialog = await settings(page, FR, "appearance");
   await expect(dialog.getByLabel(FR["settings.textFont"], { exact: true })).toHaveCount(1);
   await expect(dialog.getByLabel(FR["settings.chromeFont"], { exact: true })).toHaveCount(1);
 });

@@ -319,6 +319,7 @@ test("settings switch the theme", async ({ page }) => {
   await boot(page);
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator('[data-settings-open="appearance"]').click();
   // The themes are folded under the current one's name.
   await page.locator('[data-surface="theme-open"]').click();
   // The themes are cards, each a small reader in its own colours: Night's
@@ -897,8 +898,8 @@ test("Settings can make the app completely offline, and says when it is", async 
   await boot(page);
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
-  // Offline lives behind the Advanced disclosure.
-  await page.locator('[data-surface="settings"] details.advanced > summary').click();
+  // Offline is a page of Settings.
+  await page.locator('[data-settings-open="downloads"]').click();
   const download = page.getByRole("button", { name: "Download everything" });
   if (await download.isVisible().catch(() => false)) await download.click();
   await expect(page.getByText("Everything is on this device")).toBeVisible({ timeout: 120_000 });

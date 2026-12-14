@@ -53,9 +53,12 @@ async function settle(page: Page): Promise<void> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await page.evaluate(() => ((window as any).__plumbline.showSettings = true));
-  // The pack rows live behind the Advanced disclosure.
-  await page.locator('[data-surface="settings"] details.advanced > summary').click();
+  // The pack rows are on the Study content page of Settings.
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.showSettings = true;
+    s.settingsPage = "downloads";
+  });
   await expect(page.getByText("Suggested weaves")).toBeVisible({ timeout: 30_000 });
 }
 
