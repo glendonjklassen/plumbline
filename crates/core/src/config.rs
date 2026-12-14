@@ -122,6 +122,19 @@ pub struct Config {
     /// Only the reader's own choices are here; a theme not named keeps its
     /// palette's `glow`. The shell draws it and offers it on dark themes.
     pub glow_themes: BTreeMap<String, bool>,
+    /// Draw a halo round the text of every verse that is in a tag.
+    pub glow_tagged: bool,
+    /// Draw a halo round the text of every verse that has a note.
+    pub glow_notes: bool,
+    /// The colour of each kind of glow the reader has chosen one for: a
+    /// kind from [`GLOW_KINDS`] to a colour from [`GLOW_COLORS`], each a role
+    /// of the theme on screen. A kind not named glows in the text's own
+    /// colour.
+    pub glow_colors: BTreeMap<String, String>,
+    /// Leave out the gutter dot beside a verse that has weave links. Stored
+    /// as the opt-out, so the dots are there for every home that never said
+    /// otherwise.
+    pub weave_dots_off: bool,
     /// Paint the small leading verse numbers. A layout input, not a paint flag:
     /// see `plumbline_layout::LayoutConfig`.
     pub verse_numbers: bool,
@@ -340,6 +353,10 @@ impl Default for Config {
             verse_numbers_sunday: false,
             service_detection_off: false,
             glow_themes: BTreeMap::new(),
+            glow_tagged: false,
+            glow_notes: false,
+            glow_colors: BTreeMap::new(),
+            weave_dots_off: false,
             verse_numbers: true,
             added_italics: true,
             theme: DEFAULT_THEME,
@@ -414,6 +431,18 @@ struct ConfigWire {
     /// Absent → every theme as its palette has it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     glow_themes: BTreeMap<String, bool>,
+    /// Absent → off, and off is not written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    glow_tagged: bool,
+    /// Absent → off, and off is not written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    glow_notes: bool,
+    /// Absent → each text's own colour.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    glow_colors: BTreeMap<String, String>,
+    /// Absent → the dots are drawn, and that is not written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    weave_dots_off: bool,
     /// `default_true`, not serde's `bool` default: absent in an older file means
     /// the numbers and italics that reader has always had, not their removal.
     #[serde(default = "default_true")]
@@ -563,6 +592,26 @@ fn clamp_or(v: f64, lo: f64, hi: f64, fallback: f64) -> f64 {
     }
 }
 
+/// The kinds of glow, each with a colour of its own: the theme's (verse
+/// numbers, the divine name, psalm titles), tagged verses, and verses with a
+/// note.
+pub const GLOW_KINDS: &[&str] = &["text", "tagged", "notes"];
+
+/// The colours a glow can be drawn in: the six a plan may wear
+/// ([`crate::plan::COLORS`]), which every theme carries tuned to its own
+/// paper.
+pub const GLOW_COLORS: &[&str] = crate::plan::COLORS;
+
+/// `colors` with only the kinds and colours this build knows: anything else
+/// reads as not chosen.
+pub fn glow_colors(colors: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    colors
+        .iter()
+        .filter(|(k, c)| GLOW_KINDS.contains(&k.as_str()) && GLOW_COLORS.contains(&c.as_str()))
+        .map(|(k, c)| (k.clone(), c.clone()))
+        .collect()
+}
+
 impl Config {
     fn from_wire(w: ConfigWire) -> Config {
         let n_panes = w.open_panes.len();
@@ -616,6 +665,10 @@ impl Config {
             verse_numbers_sunday: w.verse_numbers_sunday,
             service_detection_off: w.service_detection_off,
             glow_themes: w.glow_themes,
+            glow_tagged: w.glow_tagged,
+            glow_notes: w.glow_notes,
+            glow_colors: glow_colors(&w.glow_colors),
+            weave_dots_off: w.weave_dots_off,
             verse_numbers: w.verse_numbers,
             added_italics: w.added_italics,
             theme: ThemeChoice::parse(&w.theme).unwrap_or_default(),
@@ -713,6 +766,10 @@ impl Config {
             verse_numbers_sunday: self.verse_numbers_sunday,
             service_detection_off: self.service_detection_off,
             glow_themes: self.glow_themes.clone(),
+            glow_tagged: self.glow_tagged,
+            glow_notes: self.glow_notes,
+            glow_colors: self.glow_colors.clone(),
+            weave_dots_off: self.weave_dots_off,
             verse_numbers: self.verse_numbers,
             added_italics: self.added_italics,
             theme: self.theme.token().to_string(),
@@ -961,6 +1018,10 @@ mod tests {
             verse_numbers_sunday: true,
             service_detection_off: true,
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
+            glow_tagged: true,
+            glow_notes: true,
+            glow_colors: BTreeMap::from([("tagged".to_string(), "teal".to_string())]),
+            weave_dots_off: true,
             verse_numbers: false,
             added_italics: false,
             theme: ThemeChoice::Night,
@@ -1342,6 +1403,10 @@ mod tests {
             verse_numbers_sunday: true,
             service_detection_off: true,
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
+            glow_tagged: true,
+            glow_notes: true,
+            glow_colors: BTreeMap::from([("tagged".to_string(), "teal".to_string())]),
+            weave_dots_off: true,
             sunday_service: Some(10 * 60 + 30),
             ..Config::default()
         };

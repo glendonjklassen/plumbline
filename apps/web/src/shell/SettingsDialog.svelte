@@ -7,6 +7,7 @@
   import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_SCRIPT } from "../engine/fonts.generated";
   import { fontStackFor } from "../reader/measure";
   import { modal } from "../lib/modal";
+  import { planColorStyle } from "./planLook";
   import { completeOffline, surveyOffline, type OfflineSurvey } from "../engine/offline";
   import { PERF } from "../engine/perf";
   import type { WorkerDiagnostics } from "../engine/worker-client";
@@ -24,6 +25,9 @@
 
   const s = getSession();
 
+  // The colours a glow can take: the six a plan may wear, as the core lists
+  // them (`config::GLOW_COLORS` is `plan::COLORS`).
+  const GLOW_COLORS = $derived((s.q("plans", "")?.colors ?? []) as string[]);
   /** The configured Sunday service start as an `<input type="time">` value —
    *  "HH:MM", or "" when never set. */
   function serviceTimeValue(): string {
@@ -737,36 +741,97 @@
           }}
         />
       </label>
-        <!-- The glow, for the theme on screen: Revelation has it until it is
-             turned off, any other dark theme once it is turned on. Not offered
-             on a light theme, where a halo of dark ink is a smudge. In Advanced,
-             under the italics switch (maintainer, 2026-12-12): beside the
-             theme cards it was too prominent for what it is. -->
-        {#if s.palette.dark === true}
+        <!-- Three kinds of glow, each a switch with its own colour under it
+             once it is on (maintainer, 2026-12-13). The theme's own is for
+             the theme on screen: Revelation has it until it is turned off,
+             any other dark theme once it is turned on, and it is not offered
+             on a light theme, where a halo of dark ink is a smudge. The two
+             on the reader's own verses are for every theme. The colour is
+             picked from discs of the colours themselves, as the theme on
+             screen has them: a dropdown of names showed nothing of what was
+             being chosen. They are small, under the shell's 44px floor on
+             purpose: three rows of seven at a thumb's size took the screen. -->
+        {#snippet glowRow(kind: string, name: string, desc: string, on: boolean, toggle: () => void)}
           <label class="toggle">
             <span class="body">
-              <span class="name">{t("settings.glow")}</span>
-              <span class="desc">{t("settings.glowDesc")}</span>
+              <span class="name">{name}</span>
+              <span class="desc">{desc}</span>
             </span>
-            <input type="checkbox" data-setting="glow" checked={s.palette.glow === true} onchange={() => s.setGlow(s.palette.glow !== true)} />
+            <input type="checkbox" data-setting={kind === "text" ? "glow" : `glow-${kind}`} checked={on} onchange={toggle} />
           </label>
+          {#if on}
+            {@const chosen = (s.config.glowColors ?? {})[kind] ?? ""}
+            <div class="glowcolor" role="group" aria-label={t("settings.glowColor")}>
+              <!-- The ring first: the default, each text's own colour. -->
+              <button
+                class="own"
+                class:on={chosen === ""}
+                aria-pressed={chosen === ""}
+                aria-label={t("plans.colorDefault")}
+                title={t("plans.colorDefault")}
+                data-glow-color={`${kind}:`}
+                onclick={() => s.setGlowColor(kind, undefined)}
+              ></button>
+              {#each GLOW_COLORS as tok (tok)}
+                <button
+                  class:on={chosen === tok}
+                  aria-pressed={chosen === tok}
+                  aria-label={t(`plans.color.${tok}`)}
+                  title={t(`plans.color.${tok}`)}
+                  data-glow-color={`${kind}:${tok}`}
+                  style={planColorStyle(tok)}
+                  onclick={() => s.setGlowColor(kind, tok)}
+                ></button>
+              {/each}
+            </div>
+          {/if}
+        {/snippet}
+        {#if s.palette.dark === true}
+          {@render glowRow("text", t("settings.glow"), t("settings.glowDesc"), s.palette.glow === true, () =>
+            s.setGlow(s.palette.glow !== true),
+          )}
         {/if}
-        <hr />
-      <p class="label">{t("settings.copyFormat")}</p>
-      {#each copyOpts as token (token)}
-        <label class="radio">
+        {@render glowRow("tagged", t("settings.glowTagged"), t("settings.glowTaggedDesc"), s.config.glowTagged === true, () => {
+          s.config.glowTagged = s.config.glowTagged !== true ? true : undefined;
+          s.saveConfig();
+        })}
+        {@render glowRow("notes", t("settings.glowNotes"), t("settings.glowNotesDesc"), s.config.glowNotes === true, () => {
+          s.config.glowNotes = s.config.glowNotes !== true ? true : undefined;
+          s.saveConfig();
+        })}
+        <!-- Stored as the opt-out (`weaveDotsOff`), so the dots are on until
+             turned off. -->
+        <label class="toggle">
+          <span class="body">
+            <span class="name">{t("settings.weaveDots")}</span>
+            <span class="desc">{t("settings.weaveDotsDesc")}</span>
+          </span>
           <input
-            type="radio"
-            name="copystyle"
-            checked={(s.config.copyStyle ?? "verseRef") === token}
+            type="checkbox"
+            data-setting="weaveDots"
+            checked={s.config.weaveDotsOff !== true}
             onchange={() => {
-              s.config.copyStyle = token;
+              s.config.weaveDotsOff = s.config.weaveDotsOff !== true ? true : undefined;
               s.saveConfig();
             }}
           />
-          {t(`settings.${copyLabel[token]}`)}
         </label>
-      {/each}
+        <hr />
+      <p class="label">{t("settings.copyFormat")}</p>
+      <select
+        class="dropdown"
+        data-setting="copyStyle"
+        aria-label={t("settings.copyFormat")}
+        value={s.config.copyStyle ?? "verseRef"}
+        onchange={(e) => {
+          s.config.copyStyle = (e.currentTarget as HTMLSelectElement).value;
+          s.saveConfig();
+        }}
+      >
+        {#each copyOpts as token (token)}
+          <option value={token}>{t(`settings.${copyLabel[token]}`)}</option>
+        {/each}
+      </select>
       <hr />
       <!-- Which thread the gospel button opens. The stored value is the thread's
            NAME, and the empty option means the default rather than "none" —
@@ -1182,6 +1247,48 @@
   .toggle input.num {
     width: 5.5em;
     font-variant-numeric: tabular-nums;
+  }
+  /* A glow's colour, under its switch: a row of small discs, each the colour
+     itself, the chosen one ringed. The button is wider and taller than its
+     disc so a finger still lands on it. */
+  .glowcolor {
+    display: flex;
+    align-items: center;
+    margin: -4px 0 6px -6px;
+  }
+  .glowcolor button {
+    min-width: 0;
+    min-height: 0;
+    width: 32px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink, #211f1a);
+    cursor: pointer;
+  }
+  .glowcolor button::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  /* The default is each text's own colour, so it is a ring with no fill. */
+  .glowcolor button.own::before {
+    background: none;
+    border: 2px solid var(--faded, #8a8276);
+  }
+  .glowcolor button.on::before {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .glowcolor button.own.on::before {
+    outline-color: var(--faded, #8a8276);
   }
   hr {
     border: none;

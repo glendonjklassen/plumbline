@@ -359,7 +359,13 @@ export function fetchPackEntries(
  *  The home is passed structurally rather than as `VirtualHome`, so `pack.ts` stays
  *  free of a `home.ts` import — they already point the other way. */
 export function hasOptional(home: { suggestedInstalled: boolean; langsInstalled: Set<string> }, f: PackFile): boolean {
-  if (f.role === "suggestedWeaves") return home.suggestedInstalled;
+  // NOT the suggested weaves, installed or not. The bundle is read once, by the
+  // install, which writes its weaves into the reader's own home; nothing opens
+  // it again. Counted as this device's, it was pinned and kept for nothing, a
+  // release that changed it downloaded a file no code reads, and a device that
+  // had the marker without the bytes (a cold boot pins it and fetches only the
+  // stages) was asked by Settings › Offline for 116 KB (maintainer, 2026-12-13).
+  if (f.role === "suggestedWeaves") return false;
   // NOT the corpora: a Bible is `stage: "corpus"` and ships to every device, so it
   // is not something a reader opts into. `devicePackFiles` takes it on its stage,
   // stage 1 takes the opened one by role. Answering false rather than dropping the

@@ -156,6 +156,7 @@
         aria-checked={token === value}
         aria-label={label(token)}
         data-theme={token}
+        style:--glowColor={s.glowColorOf(token, "text")}
         style:--p={p.paper}
         style:--i={p.ink}
         style:--g={p.gold}
@@ -262,7 +263,7 @@
     text-shadow: none;
   }
   .theme.glow {
-    text-shadow: 0 0 0.6em color-mix(in srgb, currentColor 55%, transparent);
+    text-shadow: 0 0 0.6em color-mix(in srgb, var(--glowColor, currentColor) 55%, transparent);
   }
   .theme.on {
     outline-color: var(--gold, #9e7d38);

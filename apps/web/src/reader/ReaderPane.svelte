@@ -127,6 +127,35 @@
     return set;
   });
 
+  // Verses in one of the reader's tags, read only when they are to be lit.
+  const taggedVerses = $derived.by(() => {
+    void s.studyEpoch;
+    const set = new Set<number>();
+    if (s.config.glowTagged !== true) return set;
+    const prefix = `${pane.book} ${pane.chapter}:`;
+    for (const tag of s.q("tags")?.tags ?? [])
+      for (const m of tag.members ?? [])
+        if (m.kind === "verse" && typeof m.verse === "string" && m.verse.startsWith(prefix)) set.add(verseNumOf(m.verse));
+    return set;
+  });
+
+  // The verses whose text is lit, each with its colour: ones with a note and
+  // tagged ones, as Settings › Advanced has it. A verse that is both takes
+  // the tag's colour.
+  const glowVerses = $derived.by(() => {
+    const map = new Map<number, string | null>();
+    if (s.config.glowNotes === true) {
+      const c = s.glowColorOf(s.resolvedTheme, "notes") ?? null;
+      for (const v of noteVerses) map.set(v, c);
+    }
+    const c = s.glowColorOf(s.resolvedTheme, "tagged") ?? null;
+    for (const v of taggedVerses) map.set(v, c);
+    return map;
+  });
+
+  // The weave gutter dots, unless they are turned off.
+  const shownWeaveDots = $derived(s.config.weaveDotsOff === true ? undefined : weaveDots);
+
   // ── layout: recompute when inputs change (async — the worker measures and
   //    lays out off-thread; a stale reply is dropped by the sequence check) ──
   let layoutSeq = 0;
@@ -322,8 +351,9 @@
     void pane.scrollY;
     void s.palette;
     void overlays;
-    void weaveDots;
+    void shownWeaveDots;
     void noteVerses;
+    void glowVerses;
     void cssW;
     void cssH;
     void pane.targetVerse;
@@ -362,8 +392,9 @@
       },
       {
         bandVerse: pane.targetVerse,
-        weaveDotVerses: weaveDots,
+        weaveDotVerses: shownWeaveDots,
         noteVerses,
+        glowVerses,
         ...overlays,
       },
     );
