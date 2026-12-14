@@ -746,9 +746,11 @@
              the theme on screen: Revelation has it until it is turned off,
              any other dark theme once it is turned on, and it is not offered
              on a light theme, where a halo of dark ink is a smudge. The two
-             on the reader's own verses are for every theme. The colour is a
-             dropdown, not discs: three rows of seven discs at a thumb's size
-             took the screen. -->
+             on the reader's own verses are for every theme. The colour is
+             picked from discs of the colours themselves, as the theme on
+             screen has them: a dropdown of names showed nothing of what was
+             being chosen. They are small, under the shell's 44px floor on
+             purpose: three rows of seven at a thumb's size took the screen. -->
         {#snippet glowRow(kind: string, name: string, desc: string, on: boolean, toggle: () => void)}
           <label class="toggle">
             <span class="body">
@@ -759,21 +761,29 @@
           </label>
           {#if on}
             {@const chosen = (s.config.glowColors ?? {})[kind] ?? ""}
-            <label class="glowcolor">
-              <span class="dot" class:own={chosen === ""} style={chosen ? planColorStyle(chosen) : ""}></span>
-              <span>{t("settings.glowColor")}</span>
-              <select
-                class="dropdown"
-                data-glow-color={kind}
-                value={chosen}
-                onchange={(e) => s.setGlowColor(kind, (e.currentTarget as HTMLSelectElement).value || undefined)}
-              >
-                <option value="">{t("plans.colorDefault")}</option>
-                {#each GLOW_COLORS as tok (tok)}
-                  <option value={tok}>{t(`plans.color.${tok}`)}</option>
-                {/each}
-              </select>
-            </label>
+            <div class="glowcolor" role="group" aria-label={t("settings.glowColor")}>
+              <!-- The ring first: the default, each text's own colour. -->
+              <button
+                class="own"
+                class:on={chosen === ""}
+                aria-pressed={chosen === ""}
+                aria-label={t("plans.colorDefault")}
+                title={t("plans.colorDefault")}
+                data-glow-color={`${kind}:`}
+                onclick={() => s.setGlowColor(kind, undefined)}
+              ></button>
+              {#each GLOW_COLORS as tok (tok)}
+                <button
+                  class:on={chosen === tok}
+                  aria-pressed={chosen === tok}
+                  aria-label={t(`plans.color.${tok}`)}
+                  title={t(`plans.color.${tok}`)}
+                  data-glow-color={`${kind}:${tok}`}
+                  style={planColorStyle(tok)}
+                  onclick={() => s.setGlowColor(kind, tok)}
+                ></button>
+              {/each}
+            </div>
           {/if}
         {/snippet}
         {#if s.palette.dark === true}
@@ -808,20 +818,20 @@
         </label>
         <hr />
       <p class="label">{t("settings.copyFormat")}</p>
-      {#each copyOpts as token (token)}
-        <label class="radio">
-          <input
-            type="radio"
-            name="copystyle"
-            checked={(s.config.copyStyle ?? "verseRef") === token}
-            onchange={() => {
-              s.config.copyStyle = token;
-              s.saveConfig();
-            }}
-          />
-          {t(`settings.${copyLabel[token]}`)}
-        </label>
-      {/each}
+      <select
+        class="dropdown"
+        data-setting="copyStyle"
+        aria-label={t("settings.copyFormat")}
+        value={s.config.copyStyle ?? "verseRef"}
+        onchange={(e) => {
+          s.config.copyStyle = (e.currentTarget as HTMLSelectElement).value;
+          s.saveConfig();
+        }}
+      >
+        {#each copyOpts as token (token)}
+          <option value={token}>{t(`settings.${copyLabel[token]}`)}</option>
+        {/each}
+      </select>
       <hr />
       <!-- Which thread the gospel button opens. The stored value is the thread's
            NAME, and the empty option means the default rather than "none" —
@@ -1238,32 +1248,47 @@
     width: 5.5em;
     font-variant-numeric: tabular-nums;
   }
-  /* A glow's colour, under its switch: a dot of the colour, the word, and a
-     dropdown as wide as its longest name. */
+  /* A glow's colour, under its switch: a row of small discs, each the colour
+     itself, the chosen one ringed. The button is wider and taller than its
+     disc so a finger still lands on it. */
   .glowcolor {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin: -2px 0 8px;
-    font-size: calc(13px * var(--uiScale, 1));
-    color: var(--faded, #8a8276);
+    margin: -4px 0 6px -6px;
   }
-  .glowcolor .dot {
-    width: 12px;
-    height: 12px;
+  .glowcolor button {
+    min-width: 0;
+    min-height: 0;
+    width: 32px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink, #211f1a);
+    cursor: pointer;
+  }
+  .glowcolor button::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
     border-radius: 999px;
     background: currentColor;
-    flex: none;
   }
-  /* No colour chosen: a ring, since the glow is each text's own. */
-  .glowcolor .dot.own {
+  /* The default is each text's own colour, so it is a ring with no fill. */
+  .glowcolor button.own::before {
     background: none;
-    border: 1.5px solid currentColor;
-    box-sizing: border-box;
+    border: 2px solid var(--faded, #8a8276);
   }
-  .glowcolor .dropdown {
-    width: auto;
-    margin: 0;
+  .glowcolor button.on::before {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .glowcolor button.own.on::before {
+    outline-color: var(--faded, #8a8276);
   }
   hr {
     border: none;
