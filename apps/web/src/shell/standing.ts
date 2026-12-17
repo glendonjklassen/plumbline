@@ -47,7 +47,10 @@ export const PRAY_SPANS = ["week", "month", "year"];
 
 type Window = { id: string; days: number; prevDays: number };
 export type ReadWindow = Window & { words: number; prevWords: number };
-export type MemWindow = Window & { kept: number; prevKept: number; added: number };
+/** `keptOf` is the days `kept` is out of: the window's days since the first
+ *  verse was added, which the core works out. Never `days` for that: a day
+ *  before memorization began is not a day the reviews were kept up. */
+export type MemWindow = Window & { kept: number; keptOf: number; prevKept: number; added: number };
 export type PrayWindow = Window & { prayedDays: number; prevPrayedDays: number };
 
 /** A window's figure per day beside the earlier period's. `spared` is `now`
@@ -109,7 +112,14 @@ export function standingOf(paceId: string, reads: ReadWindow[], mems: MemWindow[
   // Reading on the right: a glint for each time a year up to three. The top,
   // five times a year, is the fourth.
   const readTier = perYear >= 5 ? 4 : Math.min(perYear, 3);
-  const memKept = !!mem && mem.kept >= mem.days * HOLD;
+  // An unfinished today is left out when that is the better figure, as
+  // reading's is (`pairOf`): a review owed this morning made six days of
+  // seven, under the bar, until it was done, every day.
+  const memDay = mems.find((w) => w.id === "day");
+  const memKept =
+    !!mem &&
+    mem.keptOf > 0 &&
+    (mem.kept >= mem.keptOf * HOLD || (mem.keptOf > 1 && !!memDay && mem.kept - memDay.kept >= (mem.keptOf - 1) * HOLD));
   const memTier = memKept ? MEM_TIERS.filter((n) => memKnown >= n).length : 0;
   const memHigh = memKept && (memTier > 0 || mem!.added * 7 >= mem!.days);
   const prayHigh = !!pray && pray.prayedDays >= pray.days * HOLD;
@@ -133,7 +143,7 @@ export function standingOf(paceId: string, reads: ReadWindow[], mems: MemWindow[
   const nextShine = (): Next => {
     const pace = READ_PACES.find((x) => x > perYear);
     if (pace) return readUpTo(pace * YEAR_WORDS_A_DAY);
-    if (mem && !memKept) return nextDays("kept", mem.kept, mem.days, HOLD);
+    if (mem && !memKept) return nextDays("kept", mem.kept, mem.keptOf, HOLD);
     const tier = MEM_TIERS.find((x) => x > memKnown);
     return tier ? { kind: "verses", n: tier - memKnown } : null;
   };
@@ -145,7 +155,7 @@ export function standingOf(paceId: string, reads: ReadWindow[], mems: MemWindow[
       const toShare = e.p.before * share - e.p.spared;
       return nextRead(e.high ? toShare : Math.min(toShare, YEAR_WORDS_A_DAY - rate));
     }
-    if (e.kind === "mem") return nextDays("kept", mem?.kept ?? 0, mem?.days ?? 1, e.p.before * share);
+    if (e.kind === "mem") return nextDays("kept", mem?.kept ?? 0, mem?.keptOf ?? 1, e.p.before * share);
     return nextDays("pray", pray?.prayedDays ?? 0, pray?.days ?? 1, e.p.before * share);
   };
   /** What puts one practice ahead. Over its bar already, that is holding 90%
@@ -158,7 +168,7 @@ export function standingOf(paceId: string, reads: ReadWindow[], mems: MemWindow[
     // Growth is MORE than 10% up, so the first whole word past it; the bar is
     // reached, not passed.
     if (e.kind === "read") return nextRead(Math.min(YEAR_WORDS_A_DAY - rate, Math.floor(e.p.before * BEAT - rate) + 1));
-    if (e.kind === "mem") return mem && !memKept ? nextDays("kept", mem.kept, mem.days, HOLD) : { kind: "add" };
+    if (e.kind === "mem") return mem && !memKept ? nextDays("kept", mem.kept, mem.keptOf, HOLD) : { kind: "add" };
     return nextDays("pray", pray?.prayedDays ?? 0, pray?.days ?? 1, HOLD);
   };
 

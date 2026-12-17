@@ -824,6 +824,10 @@ pub struct MemoryWindow {
     /// memorization by, since the reviews a schedule asks for thin out as
     /// verses mature and a count of them falls for a reader who misses none.
     pub kept: u32,
+    /// The days `kept` is out of: the window's days from the day the first
+    /// verse was added. A day before that owed nothing, and counted as kept it
+    /// read "up to date on 365 of 365 days" to a reader a month in.
+    pub kept_of: u32,
     pub prev_kept: u32,
 }
 
@@ -917,12 +921,17 @@ pub fn recent(cards: &HashMap<VRef, Card>, now: &str) -> Option<Vec<u8>> {
 /// after today counts in every window, as the reading pace counts it.
 pub fn pace(cards: &HashMap<VRef, Card>, now: &str, since: Option<&str>) -> Option<Vec<MemoryWindow>> {
     let today = date_to_days(now)?;
-    let first = crate::reading::all_time_from(cards.values().filter_map(|c| date_to_days(&c.created)).min()?, since);
+    // Memorization began with the first verse added; the reader's time with
+    // the app may be longer, and those days are not days of reviews kept up.
+    let began = cards.values().filter_map(|c| date_to_days(&c.created)).min()?;
+    let first = crate::reading::all_time_from(began, since);
     let deck = passage::Deck::new(cards);
     let upkeep = Upkeep::new(cards, today);
     let window = |id: &'static str, days: i64| {
         let from = today - days + 1;
-        let prev = crate::reading::baseline(id, days, today, first);
+        // The earlier period must lie inside the time there were verses to
+        // review, or its free days would stand as a perfect record to beat.
+        let prev = crate::reading::baseline(id, days, today, began);
         let within = |stamp: &str| date_to_days(stamp).is_some_and(|d| d >= from);
         let before = |stamp: &str| prev.is_some_and(|(a, b)| date_to_days(stamp).is_some_and(|d| (a..=b).contains(&d)));
         let (mut reviews, mut added) = (0u32, 0u32);
@@ -944,7 +953,8 @@ pub fn pace(cards: &HashMap<VRef, Card>, now: &str, since: Option<&str>) -> Opti
             prev_days: prev.map_or(0, |(a, b)| b - a + 1),
             prev_reviews,
             prev_added,
-            kept: upkeep.kept(from, today),
+            kept: upkeep.kept(from.max(began), today),
+            kept_of: (today - from.max(began) + 1).max(0) as u32,
             prev_kept: prev.map_or(0, |(a, b)| upkeep.kept(a, b)),
         }
     };

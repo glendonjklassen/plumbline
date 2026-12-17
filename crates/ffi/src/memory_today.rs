@@ -154,7 +154,7 @@ struct WireMemoryPace {
 }
 
 /// Memorization activity over the reading pace's windows, as
-/// `{windows:[{id,days,reviews,added,kept,prevDays,prevReviews,prevAdded,prevKept}],recent,known}` — [`memory::pace`] over the home's
+/// `{windows:[{id,days,reviews,added,kept,keptOf,prevDays,prevReviews,prevAdded,prevKept}],recent,known}` — [`memory::pace`] over the home's
 /// cards at `now` (RFC3339 UTC). No cards, or no home, answers no windows.
 /// Never null on a live engine.
 ///
