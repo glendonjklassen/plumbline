@@ -120,7 +120,13 @@
   not a dotted ring for the readers who have done the most.
   Memorization is judged by the days its
   reviews were kept up (`memory::Upkeep`), not by how many there were: a
-  schedule asks for fewer as verses mature. The card holds its shape
+  schedule asks for fewer as verses mature. Those days are counted from
+  the day the first verse was added (`MemoryWindow.kept_of`, 2026-12-16), and
+  its earlier period must lie after that day too: a day before any verse
+  owed nothing, and counted as kept it read "up to date on 365 of 365 days"
+  to a reader a month in. The bar leaves an unfinished today out when that
+  is the better figure, as reading's does (`shell/standing.ts`): a review
+  owed this morning is not a day missed yet. The card holds its shape
   (2026-12-02): the mark on the title's line, the chips on their own row, the
   practices in places the card's width alone decides, and every line one
   height with or without an arrow — nothing moves when a chip is picked. The

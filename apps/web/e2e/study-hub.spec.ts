@@ -506,9 +506,12 @@ test("a high level held is the star, and reading past once a year makes the mark
 // nothing before it, so a mark that needs a comparison draws the dotted ring
 // ("none"). Fifty verses were added and passed 3 days ago and none is owed
 // since: at "30 days", which the reader's time does not cover either,
-// memorization is over its bar too, one glint on its side. A count of verses
+// memorization is over its bar too once today's review is done, one glint on
+// its side, and the line counts the 4 days since the first verse, not 30. A count of verses
 // merely added would say 110 — sixty more were added today and not passed:
 // the label must say 50.
+const memoryLine = (pace: import("@playwright/test").Locator) => pace.locator('[data-surface="pace-memory"] [data-fact="kept"]');
+
 test("all time carries the tick and its shine for a practice over its bar", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
@@ -532,12 +535,26 @@ test("all time carries the tick and its shine for a practice over its bar", asyn
   await pace.locator(".chip", { hasText: "All time" }).click();
   await expect(mark).toHaveAttribute("data-standing", "steady", { timeout: 15_000 });
   await expect(mark).toHaveAttribute("data-read", "2");
-  await expect(mark.locator(".glint")).toHaveCount(2);
-  await expect(mark).toHaveAttribute("aria-label", "At this pace you read the whole Bible 2 times a year.");
-  // Memorization began 3 days ago, so all time is 4 days of it and today's
-  // unpassed passage is one day in four behind: no glint for it there. Over
-  // 30 days it is one day in thirty, and the fifty verses known count.
+  await expect(mark).toHaveAttribute("data-mem", "1");
+  await expect(mark.locator(".glint")).toHaveCount(3);
+  await expect(mark).toHaveAttribute("aria-label", /^At this pace you read the whole Bible 2 times a year\. .*50 memorized verses\.$/);
+  // Memorization began 3 days ago, so every window is 4 days of it at most:
+  // the 30 days are those same 4, never 30 (the days before the first verse
+  // were counted as kept until 2026-12-16). Today's unpassed passage is owed
+  // and not done, 3 of 4, which is under the bar; but today is not over, and
+  // the bar leaves it out: 3 of 3, so the glint is there. A bar that counts
+  // an unfinished today reads data-mem 0 here.
   await pace.locator(".chip", { hasText: "30 days" }).click();
+  await expect(memoryLine(pace)).toHaveText("Up to date on 3 of 4 days");
+  await expect(mark).toHaveAttribute("data-mem", "1");
+  // A review today, not recalled: the day is kept and the verse is not known,
+  // so the reviews are up to date on 4 of 4 and the fifty known count.
+  await page.evaluate(async () => {
+    const s = (window as any).__plumbline;
+    const err = await s.author("memoryGrade", "Ps 119:61", "again", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"));
+    if (err) throw new Error(err);
+  });
+  await expect(memoryLine(pace)).toHaveText("Up to date on 4 of 4 days");
   await expect(mark).toHaveAttribute("data-mem", "1");
   await expect(mark).toHaveAttribute("aria-label", /Reviews are up to date for 50 memorized verses\.$/);
 });

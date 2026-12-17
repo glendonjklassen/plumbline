@@ -85,8 +85,8 @@ function randomCase(r: () => number): Case {
   const prays: PrayWindow[] = [];
   if (int(2) === 0) {
     const today = int(2);
-    mems.push({ id: "day", days: 1, kept: today, prevDays: paceId === "day" ? prevDays : 7, prevKept: int(8), added: int(2) });
-    if (paceId !== "day") mems.push({ id: paceId, days, kept: today + int(days), prevDays, prevKept: int(prevDays + 1), added: int(8) });
+    mems.push({ id: "day", days: 1, keptOf: 1, kept: today, prevDays: paceId === "day" ? prevDays : 7, prevKept: int(8), added: int(2) });
+    if (paceId !== "day") mems.push({ id: paceId, days, keptOf: days, kept: today + int(days), prevDays, prevKept: int(prevDays + 1), added: int(8) });
   }
   if (int(2) === 0) {
     const today = int(2);
