@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backupReminderOff, setBackupReminderOff } from "./backupReminder";
   // Backup and restore: their own surface, raised from the ≡ menu. Three ways
   // out — the encrypted backup (an age file under this device's five-word
   // phrase), the backup without a phrase (the plain zip), and restore, which
@@ -168,7 +169,10 @@
       const how = await handOver(sealed.bytes, name);
       // There is no completion signal for a download or a share, so the toast
       // names the file and says what we did, not that it landed anywhere.
-      if (how !== "declined") s.showToast(plural("settings.backedUp.one", "settings.backedUp.other", n, { name }));
+      if (how !== "declined") {
+        s.backupReminderDone();
+        s.showToast(plural("settings.backedUp.one", "settings.backedUp.other", n, { name }));
+      }
     } catch (err) {
       // A toast, not the blocking notice a failed restore gets: nothing was
       // written and the reader is looking at the button that is also the repair.
@@ -195,7 +199,10 @@
     try {
       const { zip, n } = await exportZip();
       const how = await handOver(zip, name, "application/zip");
-      if (how !== "declined") s.showToast(plural("settings.backedUp.one", "settings.backedUp.other", n, { name }));
+      if (how !== "declined") {
+        s.backupReminderDone();
+        s.showToast(plural("settings.backedUp.one", "settings.backedUp.other", n, { name }));
+      }
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       s.showToast(t("settings.backupFailed", { why }));
@@ -292,6 +299,8 @@
       location.reload();
     }
   }
+
+  let reminderOff = $state(backupReminderOff());
 </script>
 
 {#if s.showBackup}
@@ -334,6 +343,24 @@
         </a>
       </div>
     {/if}
+    <hr />
+    <!-- Stored as the opt-out, so the reminder is on until turned off. -->
+    <label class="remind">
+      <span class="remind-body">
+        <span>{t("backup.reminderSetting")}</span>
+        <span class="desc-note">{t("backup.reminderSettingDesc")}</span>
+      </span>
+      <input
+        type="checkbox"
+        data-setting="backupReminder"
+        checked={!reminderOff}
+        onchange={() => {
+          reminderOff = !reminderOff;
+          setBackupReminderOff(reminderOff);
+          s.checkBackupReminder();
+        }}
+      />
+    </label>
     <button class="done" onclick={() => (s.showBackup = false)}>{t("settings.done")}</button>
   </div>
 {/if}
@@ -393,6 +420,19 @@
   .label {
     font-size: calc(12px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
+  }
+  .remind {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: calc(14px * var(--uiScale, 1));
+    cursor: pointer;
+  }
+  .remind-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .actions {
     display: flex;

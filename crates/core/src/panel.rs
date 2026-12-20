@@ -342,6 +342,9 @@ pub enum SearchView {
         capped: bool,
         hits: Vec<SearchHitView>,
         counts: crate::search::MatchCounts,
+        /// The book the query also names (`lament`, `john`): its id and the
+        /// display of its first chapter, for a link over the rows.
+        book: Option<(String, String)>,
     },
 }
 
@@ -1849,9 +1852,17 @@ pub fn search_in(src: &dyn PanelSource, query: &str, scope: &str, matching: &str
                 counts: None,
             }
         }
-        SearchView::Hits { how, total, capped, hits, counts } => {
-            let mut out =
-                vec![Block::para(vec![Run::new(sp("panel.results", total), sz::SUGGEST_HEAD, Color::Ink).bold()])];
+        SearchView::Hits { how, total, capped, hits, counts, book } => {
+            let mut out = Vec::new();
+            if let Some((book, display)) = &book {
+                out.push(Block::para(vec![Run::new(
+                    crate::i18n::t(crate::i18n::active(), "panel.goTo", &[("passage", display)]),
+                    sz::LIST,
+                    Color::Gold,
+                )
+                .link(format!("go:{book}:1"))]));
+            }
+            out.push(Block::para(vec![Run::new(sp("panel.results", total), sz::SUGGEST_HEAD, Color::Ink).bold()]));
             if !how.is_empty() {
                 out.push(Block::para(vec![Run::new(how, sz::CAPTION, Color::Faded).italic()]));
             }

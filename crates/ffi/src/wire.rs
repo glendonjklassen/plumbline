@@ -589,7 +589,7 @@ pub fn suggested_weaves_to_wire(loaded: &[LoadedWeave]) -> WireSuggestedWeaves {
             index,
             name: lw.weave.name.clone(),
             kind: lw.weave.kind.token(),
-            notes: lw.weave.notes.clone(),
+            notes: lw.weave.own_notes().to_string(),
             links: lw
                 .weave
                 .links
@@ -674,7 +674,7 @@ pub fn weaves_to_wire(loaded: &[LoadedWeave], corpus: &Corpus) -> WireWeaves {
                     name: w.name.clone(),
                     kind: w.kind.token(),
                     kind_label: w.kind.label(),
-                    notes: w.notes.clone(),
+                    notes: w.own_notes().to_string(),
                     notes_source: w.notes_source.token(),
                     created: w.created.clone(),
                     approved: w.approved,

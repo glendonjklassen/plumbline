@@ -492,9 +492,15 @@ pub fn run_search_scoped(
     if q.is_empty() {
         return None;
     }
-    if let Some((book, chapter, verse)) = parse_ref_query(corpus, q) {
-        return Some(SearchAnswer::GoTo { book, chapter, verse });
+    // A book's name alone is also a word ("lament", "john", "kings"): it is
+    // searched as one, and is an address only when the text has no such word.
+    let book = book_query(q);
+    if book.is_none() {
+        if let Some((book, chapter, verse)) = parse_ref_query(corpus, q) {
+            return Some(SearchAnswer::GoTo { book, chapter, verse });
+        }
     }
+    let go_to_book = |book: Option<String>| book.map(|book| SearchAnswer::GoTo { book, chapter: 1, verse: None });
     let range = scope.resolve(corpus);
     if let Some(fq) = parse_form_query(q) {
         return Some(form_search_scoped(corpus, ix, &fq, range));
@@ -509,7 +515,7 @@ pub fn run_search_scoped(
     let qws: Vec<String> =
         q.split_whitespace().map(normalize_word).flat_map(|w| split_han(&w)).filter(|w| !w.is_empty()).collect();
     if qws.is_empty() {
-        return None;
+        return go_to_book(book);
     }
 
     let (how, rows, counts) = if qws.len() == 1 {
@@ -517,6 +523,9 @@ pub fn run_search_scoped(
     } else {
         multi_word(corpus, notes, ix, &qws, range, matching)
     };
+    if book.is_some() && counts.at(matching) == 0 {
+        return go_to_book(book);
+    }
 
     let hits = rows
         .kept
@@ -1508,6 +1517,18 @@ pub fn parse_ref_query(corpus: &Corpus, q: &str) -> Option<(String, u16, Option<
     Some((bid, 1, None))
 }
 
+/// The book a query names when it is a book's name and nothing else (`john`,
+/// `lament`, `1 cor`): no chapter, so it may as well be a word to search for.
+/// Resolved exactly as [`parse_ref_query`] resolves its book.
+pub fn book_query(q: &str) -> Option<String> {
+    let words: Vec<&str> = q.split_whitespace().collect();
+    let (last, before) = words.split_last()?;
+    if !before.is_empty() && parse_chapter_verse(last).is_some() {
+        return None;
+    }
+    resolve_book(q)
+}
+
 /// Read a query as a PASSAGE — a verse, a run of verses in one chapter, or a
 /// whole chapter — the way a sermon names one: `Eph 2:8`, `Eph 2:8-10`,
 /// `Ephesians 2:8–10`, `Eph 2`. The answer is the first verse plus the verse
@@ -2089,6 +2110,16 @@ mod tests {
             run_search(&c, &notes, &ix, "psalms"),
             Some(SearchAnswer::GoTo { book: "Ps".into(), chapter: 1, verse: None })
         );
+        // A book's name that is also a word in the text is searched as the
+        // word: "so" is the only book starting that way (Song of Solomon) and
+        // a word of John 3:16. Before, it answered GoTo and the word could not
+        // be searched, as "lament" could not for Lamentations.
+        assert_eq!(book_query("so"), Some("Song".into()));
+        assert_eq!(book_query("song 2"), None);
+        match run_search(&c, &notes, &ix, "so") {
+            Some(SearchAnswer::Hits { total, .. }) => assert_eq!(total, 1),
+            other => panic!("expected hits for a word that is also a book, got {other:?}"),
+        }
         // out-of-range verse is not a reference → falls through to text search
         match run_search(&c, &notes, &ix, "Gen 1:999").unwrap() {
             SearchAnswer::Hits { .. } => {}

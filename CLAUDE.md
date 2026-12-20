@@ -262,6 +262,29 @@
   coming up made it jump about on a Pixel 9 Pro Fold).
 - **The Study page leads with four doors** (2026-12-06): Plans, Memorize, Tags
   and Notes, two by two on a phone and four across from 720px.
+- **A book's name alone is searched as a word** (2026-12-20,
+  `search::book_query`): "lament", "john", "kings". The results carry a link
+  to the book above the count, and the query is an address only when the text
+  has no such word. A query with a chapter ("john 3") is always an address.
+- **A weave shows its passages, not commentary** (2026-12-20,
+  `Weave::own_notes`). Generated notes are never shown and the stock set
+  ships none; a note the reader wrote (`notesSource: "hand"`) is. Homes seeded
+  earlier keep the generated text on file, unseen. Do not ship prose with a
+  stock weave.
+- **A monthly backup reminder** (2026-12-20, `shell/backupReminder.ts`): a
+  sticky notice after 30 days without a backup on this device, counted from
+  the last backup, the last dismissal or the first day the reminder ran
+  there. Its switch is in the Backup dialog, and both are in the shell's
+  `localStorage`, since when a device last backed up is not something a
+  restore should carry to another.
+- **More data from the engine refreshes; only a write invalidates**
+  (2026-12-20, `Session.refresh`). When the dictionary lands, the indexes
+  finish or the overlay switches on, cached reads are marked and asked again
+  on their next read, each kept on screen until its new answer arrives, and
+  an answer that comes back equal wakes nobody. `invalidate()` there emptied
+  every open surface up to three times in the first seconds of a visit
+  (`e2e/boot-steady.spec.ts`). `invalidate()` stays for writes, where a list
+  whose rows moved must not be answered from before the move.
 - **Re-adding a tag is a no-op** (`tag::add_member`): nothing is written when
   the verse is already in the tag, and a name that slugs to an existing tag's
   file is that tag.

@@ -534,6 +534,24 @@
   </div>
 {/if}
 
+<!-- A month without a backup on this device. Sticky, and below the update and
+     the failed write when either is up: those are about now. The button opens
+     the Backup dialog and takes the notice down for this visit; the ✕ starts
+     the month again. Turned off in the Backup dialog. -->
+{#if s.backupDue && !s.updateReady && !s.persistFailed && !s.showBackup}
+  <div class="toast update" role="status" data-notice="backup">
+    <span>{t("backup.reminder")}</span>
+    <button
+      class="upd"
+      onclick={() => {
+        s.backupDue = false;
+        s.showBackup = true;
+      }}>{t("settings.backupPlainVerb")}</button
+    >
+    <button class="dismiss" aria-label={t("boot.dismiss")} onclick={() => s.backupReminderDone()}>✕</button>
+  </div>
+{/if}
+
 <!-- This device would not take the write. Sticky: the reader's work is at risk
      and a fading toast would say so once. `title` carries the browser's own
      words for a bug report; the sentence carries what to do. -->

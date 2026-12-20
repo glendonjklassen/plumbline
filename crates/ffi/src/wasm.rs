@@ -56,7 +56,7 @@ pub unsafe extern "C" fn plumbline_engine_warm_step(engine: *const PlumblineEngi
     let Some(e) = (unsafe { engine.as_ref() }) else {
         return 0;
     };
-    // ~2k verses a slice: per-call overhead disappears, a tap still waits only milliseconds.
+    // ~1k verses a slice: per-call overhead disappears, a tap still waits only milliseconds.
     // Lives in lib.rs so the slicing tests drive exactly the size the shell does.
     use crate::WARM_SLICE as SLICE;
     // Search first (the search box), then the two indexes a word click needs — same work

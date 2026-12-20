@@ -116,6 +116,7 @@ impl PanelSource for Fake {
             capped: false,
             hits: Vec::new(),
             counts: Default::default(),
+            book: None,
         })
     }
 }
@@ -763,6 +764,7 @@ fn search_goto_vs_hits_with_snippet() {
                 why: "3× love".into(),
             }],
             counts: Default::default(),
+            book: None,
         }),
         ..Default::default()
     };
@@ -781,6 +783,23 @@ fn search_goto_vs_hits_with_snippet() {
     assert!(snip.iter().any(|r| r.text == "loved" && r.bold));
     // capped → an "N more" tail (2 total − 1 shown).
     assert!(blocks.iter().any(|b| text_of(b) == "… 1 more"));
+
+    // A query that also names a book ("lament") is searched as a word, with
+    // the book one link above the count.
+    let both = Fake {
+        search: Some(SearchView::Hits {
+            how: String::new(),
+            total: 0,
+            capped: false,
+            hits: Vec::new(),
+            counts: Default::default(),
+            book: Some(("Lam".into(), "Lamentations 1".into())),
+        }),
+        ..Default::default()
+    };
+    let bb = search(&both, "lament");
+    assert_eq!(uris(&bb).first(), Some(&"go:Lam:1".to_string()));
+    assert!(bb.iter().any(|b| text_of(b) == "0 results"));
 }
 
 #[test]
@@ -939,6 +958,7 @@ fn a_search_with_no_hits_says_what_a_query_can_be() {
             capped: false,
             hits: Vec::new(),
             counts: Default::default(),
+            book: None,
         }),
         ..Default::default()
     };
@@ -967,6 +987,7 @@ fn the_no_hits_guidance_stays_out_of_a_search_that_found_something() {
                 why: String::new(),
             }],
             counts: Default::default(),
+            book: None,
         }),
         ..Default::default()
     };

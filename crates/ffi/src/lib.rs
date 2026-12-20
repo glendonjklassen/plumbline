@@ -108,8 +108,12 @@ pub const PLUMBLINE_WIRE_VERSION: u32 = 2;
 ///
 /// `allow(dead_code)`: its two callers are the wasm-only export and the tests, and a plain
 /// host build compiles neither.
+///
+/// 1024 since 2026-12-20. At 2048 a slice of the rendering lens ran 35 to 55 ms on a desktop,
+/// several times that on a phone, and every tap in the first seconds of a visit (the
+/// navigator's reading map, the hymn list) waited behind one.
 #[allow(dead_code)]
-pub(crate) const WARM_SLICE: usize = 2048;
+pub(crate) const WARM_SLICE: usize = 1024;
 
 // ── opaque handles ────────────────────────────────────────────────────────────
 
@@ -3027,7 +3031,7 @@ impl PanelSource for PlumblineEngine {
                 index,
                 name: lw.weave.name.clone(),
                 kind_label: lw.weave.kind.label().to_string(),
-                notes: lw.weave.notes.clone(),
+                notes: lw.weave.own_notes().to_string(),
                 suggested: plumbline_core::weave::is_suggested(lw),
                 links: lw
                     .weave
@@ -3062,7 +3066,7 @@ impl PanelSource for PlumblineEngine {
                     index,
                     name: lw.weave.name.clone(),
                     kind: lw.weave.kind.token().to_string(),
-                    notes: lw.weave.notes.clone(),
+                    notes: lw.weave.own_notes().to_string(),
                     lib_index,
                     links: lw
                         .weave
@@ -3120,6 +3124,10 @@ impl PanelSource for PlumblineEngine {
                     total,
                     capped,
                     counts,
+                    book: search::book_query(query.trim()).map(|book| {
+                        let display = VRef::new(book.clone(), 1, 1).chapter_display_in(i18n::active());
+                        (book, display)
+                    }),
                     hits: hits
                         .into_iter()
                         .map(|h| panel::SearchHitView {
@@ -3137,6 +3145,7 @@ impl PanelSource for PlumblineEngine {
                 capped: false,
                 hits: Vec::new(),
                 counts: Default::default(),
+                book: None,
             },
         }
     }
