@@ -1402,10 +1402,86 @@ fn guide_section(out: &mut Vec<Block>, lang: i18n::Lang, title: &str, paras: &[&
     }
 }
 
-fn guide_step(out: &mut Vec<Block>, lang: i18n::Lang, title: &str, paras: &[&str]) {
-    out.push(Block::para(vec![Run::new(i18n::t(lang, title, &[]), sz::LABEL, Color::Ink).bold()]));
-    for p in paras {
-        out.push(Block::para(vec![Run::new(i18n::t(lang, p, &[]), sz::BODY, Color::Ink)]));
+const GUIDE_LABELS: [(&str, &str); 33] = [
+    ("addThread", "menu.addThread"),
+    ("appearance", "settings.pageAppearance"),
+    ("backup", "shell.backup"),
+    ("blankOut", "memorize.modeBlank"),
+    ("browseWeaves", "weaves.browse"),
+    ("classic", "settings.wordingClassic"),
+    ("firstLetters", "memorize.modeFirst"),
+    ("goTo", "booknav.goTo"),
+    ("includeChurch", "share.includeChurch"),
+    ("linkOptions", "share.options"),
+    ("markBook", "booknav.markBook"),
+    ("markRead", "booknav.markRead"),
+    ("memorize", "nav.memorize"),
+    ("memorizePassage", "menu.memorizePassage"),
+    ("memorizeVerse", "menu.memorizeVerse"),
+    ("modernized", "settings.wordingModern"),
+    ("otherThreads", "share.presentOther"),
+    ("present", "nav.present"),
+    ("read", "pane.chapterRead"),
+    ("reading", "settings.pageReading"),
+    ("reviewWeaves", "weaves.review"),
+    ("sameRoot", "panel.familyOn"),
+    ("scrollTogether", "pane.linkScroll"),
+    ("settings", "shell.settings"),
+    ("share", "nav.share"),
+    ("shareLink", "menu.shareLink"),
+    ("showOutline", "present.showOutline"),
+    ("study", "nav.study"),
+    ("tag", "menu.tag"),
+    ("theGospel", "share.presentGospel"),
+    ("typeIt", "memorize.modeTyped"),
+    ("wording", "settings.wording"),
+    ("yourChurch", "settings.church"),
+];
+
+fn guide_figures() -> [(&'static str, String); 6] {
+    let percent = |f: f64| format!("{:.0}", f * 100.0);
+    [
+        ("complete", percent(f64::from(crate::reading::COMPLETE_AT))),
+        ("freshDays", crate::reading::FRESH_DAYS.to_string()),
+        ("hold", percent(crate::standing::HOLD)),
+        ("beat", percent(crate::standing::BEAT - 1.0)),
+        ("known", crate::standing::MEM_TIERS[0].to_string()),
+        ("logDays", crate::memory::LOG_DAYS.to_string()),
+    ]
+}
+
+struct Guide {
+    lang: i18n::Lang,
+    words: Vec<(&'static str, String)>,
+}
+
+impl Guide {
+    fn new(lang: i18n::Lang) -> Self {
+        let mut words: Vec<(&'static str, String)> =
+            GUIDE_LABELS.iter().map(|(name, key)| (*name, i18n::t(lang, key, &[]))).collect();
+        words.extend(guide_figures());
+        Self { lang, words }
+    }
+
+    fn text(&self, key: &str) -> String {
+        let args: Vec<(&str, &str)> = self.words.iter().map(|(name, word)| (*name, word.as_str())).collect();
+        i18n::t(self.lang, key, &args)
+    }
+
+    fn paras(&self, out: &mut Vec<Block>, paras: &[&str]) {
+        for p in paras {
+            out.push(Block::para(vec![Run::new(self.text(p), sz::BODY, Color::Ink)]));
+        }
+    }
+
+    fn section(&self, out: &mut Vec<Block>, title: &str, paras: &[&str]) {
+        out.push(Block::section(self.text(title)));
+        self.paras(out, paras);
+    }
+
+    fn step(&self, out: &mut Vec<Block>, title: &str, paras: &[&str]) {
+        out.push(Block::para(vec![Run::new(self.text(title), sz::LABEL, Color::Ink).bold()]));
+        self.paras(out, paras);
     }
 }
 
@@ -1414,34 +1490,34 @@ pub fn guide_blocks() -> Vec<Block> {
 }
 
 pub fn guide_blocks_in(lang: i18n::Lang) -> Vec<Block> {
-    let mut out = vec![Block::para(vec![Run::new(i18n::t(lang, "guide.title", &[]), sz::TITLE, Color::Ink).bold()])];
+    let g = Guide::new(lang);
+    let mut out = vec![Block::para(vec![Run::new(g.text("guide.title"), sz::TITLE, Color::Ink).bold()])];
 
-    guide_section(&mut out, lang, "guide.read.title", &["guide.read.p1", "guide.read.p2", "guide.read.p3"]);
+    g.section(&mut out, "guide.read.title", &["guide.read.p1", "guide.read.p2", "guide.read.p3"]);
     if lang.spec().modernization.is_some() {
-        guide_step(&mut out, lang, "guide.plain.title", &["guide.plain.p1"]);
+        g.step(&mut out, "guide.plain.title", &["guide.plain.p1"]);
     }
-    guide_step(&mut out, lang, "guide.map.title", &["guide.map.p1", "guide.map.p2", "guide.map.p3", "guide.map.p4"]);
+    g.step(&mut out, "guide.map.title", &["guide.map.p1", "guide.map.p2", "guide.map.p3", "guide.map.p4"]);
 
-    guide_section(&mut out, lang, "guide.gospel.title", &["guide.gospel.p1"]);
-    guide_step(&mut out, lang, "guide.shareThread.title", &["guide.shareThread.p1", "guide.shareThread.p2"]);
-    guide_step(&mut out, lang, "guide.church.title", &["guide.church.p1", "guide.church.p2"]);
+    g.section(&mut out, "guide.gospel.title", &["guide.gospel.p1"]);
+    g.step(&mut out, "guide.shareThread.title", &["guide.shareThread.p1", "guide.shareThread.p2"]);
+    g.step(&mut out, "guide.church.title", &["guide.church.p1"]);
 
-    guide_section(&mut out, lang, "guide.teach.title", &["guide.teach.p1", "guide.teach.p2"]);
-    guide_step(&mut out, lang, "guide.preach.title", &["guide.preach.p1"]);
+    g.section(&mut out, "guide.teach.title", &["guide.teach.p1", "guide.teach.p2"]);
+    g.step(&mut out, "guide.preach.title", &["guide.preach.p1"]);
 
-    guide_section(&mut out, lang, "guide.study.title", &["guide.study.p1", "guide.study.p2"]);
-    guide_step(&mut out, lang, "guide.weaves.title", &["guide.weaves.p1", "guide.weaves.p2", "guide.weaves.p3"]);
-    guide_step(&mut out, lang, "guide.tags.title", &["guide.tags.p1"]);
+    g.section(&mut out, "guide.study.title", &["guide.study.p1", "guide.study.p2"]);
+    g.step(&mut out, "guide.weaves.title", &["guide.weaves.p1", "guide.weaves.p2"]);
+    g.step(&mut out, "guide.tags.title", &["guide.tags.p1"]);
 
-    guide_section(&mut out, lang, "guide.memorize.title", &["guide.memorize.p1", "guide.memorize.p2"]);
-    guide_step(
+    g.section(&mut out, "guide.memorize.title", &["guide.memorize.p1", "guide.memorize.p2"]);
+    g.step(
         &mut out,
-        lang,
         "guide.activity.title",
         &["guide.activity.p1", "guide.activity.p2", "guide.activity.p3", "guide.activity.p4"],
     );
 
-    guide_section(&mut out, lang, "guide.yours.title", &["guide.yours.p1", "guide.yours.p2", "guide.yours.p3"]);
+    g.section(&mut out, "guide.yours.title", &["guide.yours.p1", "guide.yours.p2", "guide.yours.p3"]);
 
     out.push(Block::Rule);
     out.push(Block::para(vec![Run::new(i18n::t(lang, "panel.shortcutsHint", &[]), sz::SMALL, Color::Faded)]));
