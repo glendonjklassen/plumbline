@@ -240,7 +240,7 @@ function strip(text, ranges) {
     .replace(/([{([]\n)\n+/g, "$1");
 }
 
-const tracked = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8", maxBuffer: 1 << 26 })
+const tracked = execFileSync("git", ["-c", "safe.directory=*", "ls-files"], { cwd: repo, encoding: "utf8", maxBuffer: 1 << 26 })
   .split("\n")
   .filter(Boolean);
 const problems = [];

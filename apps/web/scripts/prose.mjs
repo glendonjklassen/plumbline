@@ -100,7 +100,7 @@ const complete = (sentence) => finiteByWink(sentence) || finiteByCompromise(sent
 
 const problems = [];
 const seen = new Set();
-const files = execSync("git ls-files -z -- '*.md'", { cwd: repo, encoding: "utf8" }).split("\0").filter(Boolean);
+const files = execSync("git -c safe.directory=* ls-files -z -- '*.md'", { cwd: repo, encoding: "utf8" }).split("\0").filter(Boolean);
 for (const file of files) {
   let text;
   try {
