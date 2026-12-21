@@ -68,8 +68,6 @@ LANGS = {
     "hi": {"file": "hin-fbi.jsonl", "tok": "hin-fbi-tok1", "divine": "यहोवा"},
 }
 
-# The twenty readings. Presence is not enough — an edition can keep the number
-# and empty the verse — so each is checked for real words.
 TR = {
     ("Matt", 17, 21): "this kind goeth not out but by prayer and fasting",
     ("Matt", 18, 11): "the Son of man is come to save that which was lost",
@@ -93,23 +91,14 @@ TR = {
     ("Rom", 16, 24): "the grace of our Lord Jesus Christ be with you all",
 }
 
-# Sentence terminators, for the splice guard. See claim 10.
-#
-# THE FULL-STOP FAMILY ONLY — no "!" and no "?". Which mark ends a declarative
-# sentence is a property of the EDITION, which is what the guard is about; how
-# often a book asks a question is a property of its content. Obadiah has no
-# questions and 1 Corinthians is full of them, so including "?" made the rule
-# fail on eight short books of a corpus that is demonstrably one text.
 TERMINATORS = "\u0964\u0965|."
 
 fails: list[str] = []
-
 
 def check(ok: bool, msg: str) -> None:
     print(("  ok   " if ok else "  FAIL ") + msg)
     if not ok:
         fails.append(msg)
-
 
 def load(path: Path) -> tuple[dict, dict]:
     rows = {}
@@ -119,7 +108,6 @@ def load(path: Path) -> tuple[dict, dict]:
             v = json.loads(line)
             rows[(v["b"], v["c"], v["v"])] = v["t"]
     return header, rows
-
 
 def letters(s: str) -> str:
     """Letters and their marks — no punctuation, no whitespace.
@@ -132,10 +120,8 @@ def letters(s: str) -> str:
     """
     return "".join(c for c in s if unicodedata.category(c)[0] in ("L", "M"))
 
-
 def render(toks: list) -> str:
     return "".join(a + b + c for a, b, c, _, _ in toks)
-
 
 def read_source(src: str) -> list[str]:
     """The 66 USFM files' text, in filename order. Not normalised — claim 6."""
@@ -146,7 +132,6 @@ def read_source(src: str) -> list[str]:
     with zipfile.ZipFile(src) as z:
         names = sorted(n for n in z.namelist() if n.lower().endswith((".usfm", ".sfm")))
         return [z.read(n).decode("utf-8") for n in names]
-
 
 def main(code: str, src: str | None) -> int:
     spec = LANGS.get(code)
@@ -167,21 +152,11 @@ def main(code: str, src: str | None) -> int:
     check(len({(b, c) for b, c, _ in corpus}) == 1189, "1,189 chapters")
 
     print("2. the two splits were merged, in the right direction")
-    # The clause that moved is identified by the KJV's own words, so this does
-    # not depend on transcribing Gurmukhi or Devanagari into this file: Rev 13:1
-    # must be LONGER than the source's own 13:1 at its FRONT, and 3 John 14 at
-    # its back. Both are checked as "the receiving verse grew, on the right
-    # side", against the neighbour that did not move.
     rev = corpus[("Rev", 13, 1)]
     john = corpus[("3John", 1, 14)]
     check(len(rev) > 6 and len(john) > 6, f"both receiving verses carry the merged clause ({len(rev)}, {len(john)} words)")
-    # Rev 12 ends at 17 and 3 John at 14: the extra numbers are gone, not kept.
     check(("Rev", 12, 18) not in corpus, "Rev 12:18 is not a verse of its own")
     check(("3John", 1, 15) not in corpus, "3 John 15 is not a verse of its own")
-    # The direction. Rev 13:1's opening words are the sea-shore clause, which in
-    # both texts ends in the danda that closed the source's 12:18 — so the first
-    # sentence of the built verse must END before the second begins, i.e. a
-    # terminator appears inside the verse rather than only at its close.
     first_stop = render(rev).find("\u0964")
     check(0 < first_stop < len(render(rev)) - 2, "Rev 13:1 opens with the merged clause, not ends with it")
 
@@ -228,11 +203,6 @@ def main(code: str, src: str | None) -> int:
     both = sum(1 for ts in corpus.values() for t in ts if (t[4] & FLAG_TITLE) and (t[4] & FLAG_PARA))
     check(len(titles) >= 100, f"psalm superscriptions carried ({len(titles)} verses)")
     check(all(b == "Ps" for b, _, _ in titles), "superscriptions are in the Psalms and nowhere else")
-    # Verse 1 is where a superscription goes, with ONE exception that is not an
-    # exception in `kjv.jsonl`: Psalm 119's acrostic stanza headings open every
-    # eighth verse, and the KJV carries them as title tokens there. So the
-    # positions are checked against the KJV's own rather than against "verse 1",
-    # which would have quietly dropped 21 of the 22.
     stanza = {r for r in titles if r[0] == "Ps" and r[1] == 119}
     check(all(v == 1 for b, c, v in titles - stanza), "every superscription sits in verse 1")
     kjv_stanza = {r for r, ts in kjv.items() if r[0] == "Ps" and r[1] == 119 and any(t[4] & FLAG_TITLE for t in ts)}
@@ -268,13 +238,6 @@ def main(code: str, src: str | None) -> int:
 
     if src:
         print("11. nothing was lost")
-        # DELIBERATELY NAIVE, and not a second copy of `parse_book`. One short
-        # list of markers that are definitionally not verse text, the two spans
-        # that are apparatus, and then everything else contributes whatever text
-        # it carries to the verse in progress — including the `\d`
-        # superscription and the text riding on `\p` and `\q` lines, which is
-        # what the build has to get right. Sharing the builder's parser would
-        # make this agree with the build by construction and prove nothing.
         SPANS = re.compile(r"\\\+?f\s.*?\\\+?f\*|\\\+?bdit\b.*?\\\+?bdit\*", re.S)
         MARKER = re.compile(r"\\\+?[a-z]+\d*\*?\s?")
         VERSE = re.compile(r"\\v\s+(\d+)\s")
@@ -304,19 +267,10 @@ def main(code: str, src: str | None) -> int:
                 elif SKIP.match(head):
                     pass
                 elif HEADING.match(head.strip()):
-                    # A superscription or a Psalm 119 stanza heading belongs to
-                    # the verse AFTER it, even when a verse is still open — the
-                    # 21 stanza heads of Psalm 119 each sit between verse 8n and
-                    # verse 8n+1. Held rather than appended, or this check would
-                    # put every heading on the wrong side of a verse boundary
-                    # and report 42 differences that are the checker's own.
                     pending.append(MARKER.sub(" ", head).strip())
                 elif verse:
                     buf.append(MARKER.sub(" ", head))
                 elif text := MARKER.sub(" ", head).strip():
-                    # Before verse 1: a superscription, or a marker carrying
-                    # text. Held for the verse it belongs to rather than
-                    # dropped — `\d` is folded into verse 1.
                     pending.append(text)
                 for j in range(1, len(parts), 2):
                     if verse:
@@ -326,8 +280,6 @@ def main(code: str, src: str | None) -> int:
                     pending = []
             if verse:
                 source[(osis, chapter, verse)] = " ".join(buf)
-        # Fold the source's two split verses the way the build does, each on the
-        # side the build puts it.
         for extra, target, how in ((("3John", 1, 15), ("3John", 1, 14), "append"), (("Rev", 12, 18), ("Rev", 13, 1), "prepend")):
             if extra in source:
                 moved = source.pop(extra)
@@ -346,7 +298,6 @@ def main(code: str, src: str | None) -> int:
         return 1
     print("all checks passed")
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):

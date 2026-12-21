@@ -32,15 +32,9 @@ from xml.etree import ElementTree as ET
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ROOT = Path(__file__).resolve().parents[2]
 
-# The booklet writes "Psalm 95", the canon calls the book "Psalms". Aliases are
-# for that kind of ordinary variance only — anything not resolved here or in
-# canon.rs is an error, never a guess.
 ALIASES = {"Psalm": "Ps", "Song of Solomon": "Song", "Revelations": "Rev"}
 
-# A plain descriptive label, not a title anyone wrote — see the note at the
-# bottom of `main`. Edit it in the built source file, not here.
 DEFAULT_NAME = "New Believer Devotional"
-
 
 def paragraphs(docx: Path) -> list[str]:
     """Every paragraph's text, in document order, runs concatenated."""
@@ -51,7 +45,6 @@ def paragraphs(docx: Path) -> list[str]:
         out.append("".join(t.text or "" for t in p.iter(W + "t")).strip())
     return out
 
-
 def canon_books() -> dict[str, str]:
     """Display name → OSIS id, read from canon.rs so the two cannot drift."""
     src = (ROOT / "crates/core/src/canon.rs").read_text(encoding="utf-8")
@@ -60,23 +53,18 @@ def canon_books() -> dict[str, str]:
         sys.exit(f"canon.rs: expected 66 books, matched {len(pairs)} — has the table's shape changed?")
     return {name: bid for bid, name in pairs}
 
-
 def chapter_lengths() -> dict[tuple[str, int], int]:
     """(book, chapter) → last verse number, from the shipped corpus."""
     last: dict[tuple[str, int], int] = {}
     with (ROOT / "data/kjv.jsonl").open(encoding="utf-8") as fh:
-        next(fh)  # the header line
+        next(fh)
         for line in fh:
             v = json.loads(line)
             key = (v["b"], v["c"])
             last[key] = max(last.get(key, 0), v["v"])
     return last
 
-
-# "John 3:16–21", "1 Corinthians 15:33", "John 14:15–18, 25–27". The book name
-# is non-greedy up to the chapter number so "1 John 1" splits at the right space.
 REF = re.compile(r"^(?P<book>(?:[123]\s+)?[A-Za-z][A-Za-z ]*?)\s+(?P<chapter>\d+):(?P<ranges>[\d\s,–—-]+)$")
-
 
 def parse_scripture(text: str, books: dict[str, str], lengths: dict) -> list[dict]:
     """`Scripture:` line → one entry per verse range, OSIS-keyed and bounds-checked."""
@@ -112,10 +100,8 @@ def parse_scripture(text: str, books: dict[str, str], lengths: dict) -> list[dic
         sys.exit(f"no verse ranges in reference: {text!r}")
     return out
 
-
 WEEK = re.compile(r"^Week\s+(\d+)\s*[–—-]\s*(.+)$")
 DAY = re.compile(r"^Day\s+(\d+)\s*[–—-]\s*(.+)$")
-
 
 def main() -> None:
     if len(sys.argv) != 3:
@@ -126,18 +112,12 @@ def main() -> None:
     sections: list[dict] = []
     entries: list[dict] = []
     closing: list[str] = []
-    # Which part of the booklet we are inside: an entry's reflection, its
-    # activity, or the closing note after the last day.
     in_closing = False
 
     for text in paragraphs(docx):
         if not text:
             continue
         if m := WEEK.match(text):
-            # `from`/`to` are DAY numbers, not the week's own number: the app
-            # files days under sections, and a "Week 2" heading says nothing
-            # about which days it holds. Both are filled by the days that
-            # follow — `from` by the first, `to` by each in turn.
             sections.append({"from": 0, "to": 0, "title": m.group(2).strip()})
             continue
         if m := DAY.match(text):
@@ -145,7 +125,7 @@ def main() -> None:
             if sections:
                 if not sections[-1]["from"]:
                     sections[-1]["from"] = day
-                sections[-1]["to"] = day  # extended by each day it covers
+                sections[-1]["to"] = day
             entries.append({"day": day, "title": m.group(2).strip(), "scripture": [], "reflection": [], "activity": ""})
             continue
         if text.startswith("Scripture:"):
@@ -160,9 +140,6 @@ def main() -> None:
         if in_closing:
             closing.append(text)
             continue
-        # Anything else is reflection prose. The booklet's first reflection
-        # paragraph carries a "Reflection:" label — sometimes without the space
-        # after the colon — which is a heading in Word, not part of the text.
         entries[-1]["reflection"].append(re.sub(r"^Reflection:\s*", "", text))
 
     for e in entries:
@@ -180,10 +157,6 @@ def main() -> None:
     doc = {
         "id": out_path.stem,
         "days": len(entries),
-        # Whether the new-believer welcome starts this booklet automatically.
-        # A FLAG IN THE DATA rather than an id hardcoded in a shell, so a second
-        # booklet cannot quietly become the one a new believer is handed.
-        # Maintainer-set, and preserved across a re-import below.
         "newBeliever": False,
         "sections": sections,
         "entries": [
@@ -194,11 +167,6 @@ def main() -> None:
             }
             for e in entries
         ],
-        # The devotional's own name is NOT in the .docx (its title is the file
-        # name). It is maintainer copy, so this is a plain placeholder to be
-        # edited in the source file — and a re-import PRESERVES whatever is
-        # there (below), so editing it is not undone the next time the church
-        # revises the booklet.
         "texts": {"en": {"name": DEFAULT_NAME, "closing": closing}},
     }
     if out_path.exists():
@@ -209,7 +177,6 @@ def main() -> None:
         doc["newBeliever"] = bool(prior.get("newBeliever", False))
     out_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{out_path}: {len(entries)} days, {len(sections)} sections, {len(closing)} closing paragraphs")
-
 
 if __name__ == "__main__":
     main()

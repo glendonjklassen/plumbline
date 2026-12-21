@@ -1,9 +1,4 @@
 <script lang="ts">
-  // The backup phrase: shown once when this device makes it, and again from
-  // the Backup surface on request. Five words the reader is asked to write
-  // down — the one thing that opens their backups, and the one thing nobody can
-  // recover for them. OK resolves true (the backup goes on); Escape, the
-  // backdrop or Back resolve false (nothing is made, nothing is remembered).
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { t } from "../lib/i18n.svelte";
@@ -27,8 +22,6 @@
       copied = true;
       setTimeout(() => (copied = false), 2000);
     } catch {
-      // No clipboard here (an insecure context, a browser that refuses): the
-      // words are on screen to be written down, which is the point anyway.
       s.showToast(t("settings.copyBlocked"));
     }
   }
@@ -37,9 +30,6 @@
 {#if req}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="backdrop" onpointerdown={() => close(false)}></div>
-  <!-- No `data-modal-focus`: focus lands on the dialog, which reads the words
-       out, and Tab reaches Copy then OK. Stacked with the confirmation (50/51):
-       it is asked FROM the Backup surface and must sit above it. -->
   <div
     class="dialog"
     role="dialog"
@@ -49,7 +39,6 @@
     use:modal={{ close: () => close(false) }}
   >
     <h2>{t("settings.phraseTitle")}</h2>
-    <!-- The words are English whatever the UI language: they are a key, not copy. -->
     <p class="words" lang="en" dir="ltr">{req.phrase}</p>
     <p class="body">{t("settings.phraseBody")}</p>
     <div class="row">
@@ -88,8 +77,6 @@
     font-size: calc(15px * var(--uiScale, 1));
     font-weight: 600;
   }
-  /* Large, spaced and selectable: these are read aloud to a spouse and copied
-     by hand, and a word that looks like another costs the backup. */
   .words {
     font-family: ui-monospace, Menlo, Consolas, monospace;
     font-size: calc(20px * var(--uiScale, 1));

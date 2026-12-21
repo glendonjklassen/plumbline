@@ -1,15 +1,3 @@
-//! Reading plans + the concept study — the C ABI.
-//!
-//! Plans load fresh from `home/plans/` on every call (a plan file is tens of
-//! bytes and a reader has a handful, so there is no cache to invalidate). All of
-//! these tolerate an engine opened from bytes (no home) — the list reads empty,
-//! authoring returns the standard "no home" error.
-//!
-//! Schedule completion is derived: a day is done when every chapter it names
-//! reads back as a completed pass from the reading store ([`chapter_read`]). The
-//! plan file's `done` cache is consulted first, so a day honoured once stays
-//! honoured even after its reading record is cleared.
-
 use std::ffi::c_char;
 use std::ptr;
 
@@ -20,34 +8,21 @@ use serde::Serialize;
 
 use crate::{guard, guard_err, opt_str, out_json, out_string, PlumblineEngine};
 
-// ── wire DTOs ─────────────────────────────────────────────────────────────────
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WirePlans {
-    /// The plans the reader is running, with derived state.
     running: Vec<WireRunning>,
-    /// The catalogue the picker offers, with the class each occupies.
     builtins: Vec<WireBuiltin>,
-    /// The parts of the Bible a custom plan may be built from (additive):
-    /// `core::reading::SECTIONS` less the whole Bible, which is a built-in.
     parts: Vec<WirePart>,
-    /// The icon tokens a plan may wear (`plan::ICONS`; additive, v0.84.0). The
-    /// shell draws the glyphs and offers the ones it can draw.
     icons: Vec<&'static str>,
-    /// The colour tokens a plan may wear (`plan::COLORS`), each a `plan*` role
-    /// of the theme palette.
     colors: Vec<&'static str>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WirePart {
-    /// Stable id (`law`, `psalms`, `gospelsActs`, …).
     id: String,
-    /// Its name in the reader's language.
     name: String,
-    /// The books it bundles, canon order, as OSIS ids.
     books: Vec<&'static str>,
 }
 
@@ -58,48 +33,25 @@ struct WireRunning {
     kind: plan::Kind,
     #[serde(skip_serializing_if = "Option::is_none")]
     class: Option<String>,
-    /// When the plan was started; shown with the name for a set-aside plan.
     started: String,
-    /// The reader's own name for the plan, else a custom plan's description in
-    /// the reader's language — "Isaiah–Malachi · 60 days" (additive). Absent on
-    /// a built-in the reader has not named, whose name is its `nameKey`.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
-    /// Whether `name` is the reader's own (additive, v0.97.0).
     named: bool,
-    /// Times this plan has been finished and started again (additive, v0.97.0).
     times_finished: u32,
-    /// Set aside: holds its place, asks nothing (no chip, no today card —
-    /// shells filter on this).
     paused: bool,
-    /// The icon it shows (additive, v0.84.0): the reader's, else the built-in's
-    /// own, else the flag — always a token the shell can draw.
     icon: &'static str,
-    /// The reader's colour token, or absent for the theme's gold.
     #[serde(skip_serializing_if = "Option::is_none")]
     color: Option<String>,
-    /// Concept study only: the preset tag a tap files under.
     #[serde(skip_serializing_if = "Option::is_none")]
     tag: Option<String>,
-    /// Schedule only: a plan-day behind the frontier was finished today
-    /// (`plan::done_today`, off the day's own stamp), which retires the
-    /// nav-strip chip for the rest of the calendar day. A chapter re-read today,
-    /// or a day read ahead, does not set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     done_today: Option<bool>,
-    /// Schedule only: today's card (null once the plan is finished).
     #[serde(skip_serializing_if = "Option::is_none")]
     today: Option<WireToday>,
-    /// Schedule only: whole-plan progress in days.
     #[serde(skip_serializing_if = "Option::is_none")]
     schedule_progress: Option<[u32; 2]>,
-    /// Concept study only: chapters swept over the scope total.
     #[serde(skip_serializing_if = "Option::is_none")]
     sweep_progress: Option<[u32; 2]>,
-    /// Concept study only: the swept chapters, `book id → sorted chapter
-    /// numbers`, for painting coverage. Present (even when empty) whenever
-    /// `sweep_progress` is, so a shell can tell "nothing swept" from "not a
-    /// concept study".
     #[serde(skip_serializing_if = "Option::is_none")]
     swept: Option<std::collections::BTreeMap<String, Vec<u16>>>,
 }
@@ -108,7 +60,6 @@ struct WireRunning {
 #[serde(rename_all = "camelCase")]
 struct WireToday {
     day: u32,
-    /// Today's chapters as `{book, chapter, display, read}`.
     chapters: Vec<WireDayChapter>,
 }
 
@@ -128,33 +79,22 @@ struct WireBuiltin {
     name_key: String,
     class: String,
     kind: plan::Kind,
-    /// Its default icon — what a run of it shows until the reader picks another.
     icon: &'static str,
 }
 
-/// Whether a chapter reads as a completed pass for `plan`: the reading record
-/// carries a `last_read` date, on or after the day the run counts from when it
-/// has one (`plan::counts`). Independent of `now` (a completed read does not
-/// un-complete with time), which is why plan completion needs no clock.
 fn chapter_read(plan: &Plan, store: &reading::Store, book: &str, chapter: u16) -> bool {
     plan::counts(plan, last_read_day(store, book, chapter).as_deref())
 }
 
-/// The `YYYY-MM-DD` a chapter's last full pass landed on, `None` if it has
-/// never had one — what [`plan::done_today`] dates a finished plan-day by.
 fn last_read_day(store: &reading::Store, book: &str, chapter: u16) -> Option<String> {
     store.get(book)?.iter().find(|r| r.chapter == chapter)?.last_read.clone()
 }
 
-/// The schedule a plan describes, or empty when it cannot be built (a
-/// curated-table plan whose table file is absent or damaged — the same signal
-/// that hides its picker row below). A generator plan is always buildable.
 fn schedule_of(plan: &Plan, words: &ChapterWords, home: Option<&std::path::Path>) -> Vec<Vec<(String, u16)>> {
     match (&plan.generator, &plan.table) {
         (Some(g), _) => plan::schedule(&plan::scope_chapters(&g.scope, words), words, g.days),
         (None, Some(id)) => {
             let Some(t) = home.and_then(|h| plan::load_table(h, id)) else { return Vec::new() };
-            // Chapters the corpus does not carry are skipped, `scope_chapters`' stance.
             let order: Vec<_> = t.order.into_iter().filter(|(b, c)| *c <= words.chapters(b)).collect();
             plan::schedule(&order, words, t.days)
         }
@@ -207,10 +147,6 @@ fn running_state(
                     .map(|(b, c)| WireDayChapter {
                         book: b.clone(),
                         chapter: *c,
-                        // Never `canon::display_name` here: that is the frozen English
-                        // table `refKey` is built from. `ref.chapter` is the catalogue
-                        // template the rest of the app names a chapter with — a template,
-                        // not a separator, because a language may not put the book first.
                         display: i18n::t(
                             i18n::active(),
                             "ref.chapter",
@@ -230,25 +166,11 @@ fn running_state(
     w
 }
 
-/// Total chapters in the corpus — the concept study's scope denominator (whole canon).
 fn canon_chapter_total(words: &ChapterWords) -> usize {
     canon::book_ids().map(|b| words.chapters(b) as usize).sum()
 }
 
 impl PlumblineEngine {
-    /// A full pass of a chapter landed on `date` (`YYYY-MM-DD`): close the
-    /// plan-day it completes, if any, in every schedule plan — the stamp
-    /// `plan::done_today` reads. Every reading write that can complete a chapter
-    /// calls this (the tick, `reading_record_json`, `reading_mark_read`).
-    ///
-    /// A plan that counts every read is stamped only by a chapter's FIRST pass:
-    /// a re-read closes nothing there. A run begun again counts reads from its
-    /// own first day (`Plan::count_from`), and every chapter of it is a
-    /// re-read, so any pass may close one of its days.
-    ///
-    /// Best effort, after a reading write that already succeeded: a plan file
-    /// that cannot be written leaves the chip asking — the older behaviour, not
-    /// a lost read. Paused plans are stamped too; they hold their days.
     pub(crate) fn note_read(&self, book: &str, chapter: u16, date: &str, first_pass: bool) {
         let Some(home) = self.home.as_ref() else { return };
         let words = self.reading_words();
@@ -267,13 +189,6 @@ impl PlumblineEngine {
     }
 }
 
-/// Every running plan with derived state, plus the builtin catalogue for the
-/// picker, as `{running:[…], builtins:[…]}`. Never null on a live engine.
-/// `now` is what dates each schedule's `doneToday`; null reads as "no day",
-/// so the flag is simply false everywhere.
-///
-/// # Safety
-/// `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plans_json(
     engine: *const PlumblineEngine,
@@ -289,9 +204,6 @@ pub unsafe extern "C" fn plumbline_engine_plans_json(
         let running = plans.iter().map(|p| running_state(p, words, &store, home, &today)).collect();
         let builtins = plan::builtins()
             .into_iter()
-            // A table plan is offered only where its table loads: every offered row must
-            // start into a non-empty schedule, and a home without the file would start
-            // one that reads instantly "finished".
             .filter(|b| b.table.is_none_or(|id| home.is_some_and(|h| plan::load_table(h, id).is_some())))
             .map(|b| WireBuiltin {
                 id: b.id.to_string(),
@@ -310,13 +222,6 @@ pub unsafe extern "C" fn plumbline_engine_plans_json(
     })
 }
 
-/// Start a built-in schedule plan by its `id` (see `plumbline_engine_plans_json`
-/// `builtins`). Starting a plan whose class is already occupied replaces the
-/// running one — the shell confirms first — and passing an already-running id
-/// re-seeds it from scratch. Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_start(
     engine: *mut PlumblineEngine,
@@ -334,14 +239,11 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
         let Some(b) = plan::builtins().into_iter().find(|b| b.id == id) else {
             return out_string(format!("unknown plan: {id}"));
         };
-        // A table plan without its table must refuse to start, not start "finished".
-        // The picker hides it for the same reason, but a stale shell could still ask.
         if let Some(table) = b.table {
             if plan::load_table(&home, table).is_none() {
                 return out_string(format!("plan table missing: {table}"));
             }
         }
-        // Replace the class occupant, if any and not this same id.
         let existing = plan::load_plans(&home).0;
         if let Some(conflict) = plan::class_conflict(&existing, b.class) {
             if conflict.id != b.id {
@@ -378,14 +280,6 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
     })
 }
 
-/// Start a custom schedule over `spans` — a JSON array of `[book, first, last]`
-/// runs, `[["Isa",1,39],["Ps",1,150]]` — cut into `days`. No class: it runs
-/// beside anything. Returns the new plan's id, or an error string prefixed with
-/// `!` (which no plan id can start with). A scope naming no chapter the corpus
-/// has, or zero days, is refused rather than started finished.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_start_custom(
     engine: *mut PlumblineEngine,
@@ -417,17 +311,6 @@ pub unsafe extern "C" fn plumbline_engine_plan_start_custom(
     })
 }
 
-/// Start (or resume) a concept study for `tag`, returning the run's plan id —
-/// what the shell writes into `config.conceptStudy` to enter the mode. The id is
-/// derived from the tag (`run-<slug>`), so re-starting a concept already being
-/// swept resumes it with coverage intact rather than forking a second run. The
-/// tag itself need not exist yet; the first tap-to-tag creates it.
-///
-/// Returns the id on success, or an error string prefixed with `!` (which no
-/// plan id can start with) so the one out-parameter carries both.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_concept_study_start(
     engine: *mut PlumblineEngine,
@@ -446,7 +329,6 @@ pub unsafe extern "C" fn plumbline_engine_concept_study_start(
             return out_string("!a concept study needs a tag to file under".into());
         }
         let id = format!("run-{}", store::slug(tag, "run"));
-        // Resume an existing run for this tag rather than clobber its coverage.
         if let Some(found) = plan::load_plans(&home).0.into_iter().find(|p| p.id == id) {
             return out_string(found.id);
         }
@@ -477,12 +359,6 @@ pub unsafe extern "C" fn plumbline_engine_concept_study_start(
     })
 }
 
-/// Mark a chapter swept in a concept study (generous: no dwell, any order), and
-/// persist. A non-concept-study id, or a chapter already swept, is a harmless no-op.
-/// Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_concept_study_sweep(
     engine: *mut PlumblineEngine,
@@ -502,7 +378,7 @@ pub unsafe extern "C" fn plumbline_engine_concept_study_sweep(
             return out_string(format!("unknown book: {book}"));
         }
         let Some(mut run) = plan::load_plans(&home).0.into_iter().find(|p| p.id == id) else {
-            return ptr::null_mut(); // no such run: nothing to sweep, not an error
+            return ptr::null_mut();
         };
         if run.kind != plan::Kind::ConceptStudy {
             return ptr::null_mut();
@@ -516,12 +392,6 @@ pub unsafe extern "C" fn plumbline_engine_concept_study_sweep(
     })
 }
 
-/// Stop a plan — remove its file. Ending a concept study leaves its tag and every
-/// verse gathered untouched (the point of the sweep). An absent id is a no-op.
-/// Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; `id` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_stop(engine: *mut PlumblineEngine, id: *const c_char) -> *mut c_char {
     guard_err(|| {
@@ -542,14 +412,6 @@ pub unsafe extern "C" fn plumbline_engine_plan_stop(engine: *mut PlumblineEngine
     })
 }
 
-/// Pause or resume a plan: its file, progress and class stay put, and shells
-/// stop asking for its today (no chip, no card) while `paused`. A concept study
-/// can pause too. An absent id is an error — pausing a plan that is not running
-/// means the shell's list is stale, and saying so beats a silent no-op. Null on
-/// success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; `id` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_set_paused(
     engine: *mut PlumblineEngine,
@@ -566,7 +428,7 @@ pub unsafe extern "C" fn plumbline_engine_plan_set_paused(
             return out_string(format!("no running plan: {id}"));
         };
         if found.paused == paused {
-            return ptr::null_mut(); // already there: a double-tap is not an error
+            return ptr::null_mut();
         }
         found.paused = paused;
         match plan::write_plan(&home, &found) {
@@ -576,15 +438,6 @@ pub unsafe extern "C" fn plumbline_engine_plan_set_paused(
     })
 }
 
-/// Set a plan's icon and colour (`plumbline_engine_plans_json` lists the
-/// vocabularies as `icons` and `colors`). Null or empty clears either to its
-/// default — the built-in's own icon or the flag, the theme's gold. A token
-/// outside the vocabulary is refused whole, so a plan file never names a glyph
-/// no shell draws. An absent id is an error, as for pause. Null on success,
-/// else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_set_appearance(
     engine: *mut PlumblineEngine,
@@ -611,13 +464,6 @@ pub unsafe extern "C" fn plumbline_engine_plan_set_appearance(
     })
 }
 
-/// Name a plan, or clear its name with null or a blank string: a built-in then
-/// shows its catalogue name again and a custom plan the description of its
-/// scope. A long name is cut at `plan::NAME_MAX` characters. An absent id is an
-/// error, as for pause. Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_set_name(
     engine: *mut PlumblineEngine,
@@ -641,15 +487,6 @@ pub unsafe extern "C" fn plumbline_engine_plan_set_name(
     })
 }
 
-/// Start a schedule again from day 1 (`plan::restart`): its name, look, scope
-/// and class stay, its days done are cleared, and reading counts from the
-/// reader's day of `now`, since every chapter of a finished plan has been read
-/// already. A run that was finished adds one to `timesFinished`. A concept
-/// study is refused; an absent id is an error, as for pause. Null on success,
-/// else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_plan_restart(
     engine: *mut PlumblineEngine,
@@ -679,25 +516,18 @@ pub unsafe extern "C" fn plumbline_engine_plan_restart(
     })
 }
 
-/// Whether a schedule has days and every one of them is done.
 fn every_day_done(engine: &PlumblineEngine, home: &std::path::Path, p: &Plan) -> bool {
     let sched = schedule_of(p, engine.reading_words(), Some(home));
     let store = reading::load(home).0;
     !sched.is_empty() && plan::next_day(p, &sched, |b, c| chapter_read(p, &store, b, c)).is_none()
 }
 
-/// A plan started over chapters that have all been read already would start
-/// finished. It counts reading from today instead (`Plan::count_from`).
 fn count_from_today_if_read(engine: &PlumblineEngine, home: &std::path::Path, p: &mut Plan, now: &str) {
     if every_day_done(engine, home, p) {
         p.count_from = Some(reading::day_of(now));
     }
 }
 
-/// The provenance stamp for a new plan file: the process's active language, the
-/// same `i18n::stamp` source every other authored file records at create. `None`
-/// on the source language's default — absent means "unknown", the migration
-/// signal the field exists for.
 fn lang_stamp() -> Option<String> {
     let code = i18n::stamp();
     (!code.is_empty()).then_some(code)

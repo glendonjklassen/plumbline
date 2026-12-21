@@ -49,7 +49,6 @@ FLAG_DIVINE = 2
 FLAG_TITLE = 4
 FLAG_PARA = 8
 
-
 class Spec:
     """One language's row: everything that differs between the two builds."""
 
@@ -60,7 +59,6 @@ class Spec:
         self.label = label
         self.divine = divine
         self.source = source
-
 
 LANGS = {
     "pa": Spec(
@@ -81,53 +79,23 @@ LANGS = {
     ),
 }
 
-# The two verse splits, merged back to KJV addressing (refKeys are frozen KJV
-# addresses). The direction differs, and getting it wrong reorders a verse:
-#
-#   3 John 1:15 -> 1:14, APPENDED.   It is the tail of the KJV's v14.
-#   Rev 12:18   -> 13:1, PREPENDED.  "And he stood upon the sand of the sea" is
-#                                     the HEAD of the KJV's 13:1.
 MERGES = {
     ("3John", 1, 15): ("3John", 1, 14, "append"),
     ("Rev", 12, 18): ("Rev", 13, 1, "prepend"),
 }
 
-# Punctuation that belongs beside a word rather than being a word of its own.
-# The hyphen is deliberately absent (unlike `build-svd.py`'s list): these
-# languages hyphenate reduplications word-internally, and peeling it would break
-# the words that legitimately end in one.
 POST = ".,;:!?)]»\u201d\u2019\u0964\u0965\u2013\u2014"
 PRE = "([«\u201c\u201e\u2018"
 
-
-# Markers whose text is NOT scripture, cut span and all. See the header.
 SPANS = re.compile(r"\\\+?f\s.*?\\\+?f\*|\\\+?bdit\b.*?\\\+?bdit\*", re.S)
-# Any remaining marker, including USFM's nested `\+wj` form. The text around it
-# is kept.
 MARKER = re.compile(r"\\\+?[a-z]+\d*\*?\s?")
 
 ID = re.compile(r"\\id\s+(\S+)")
 CHAPTER = re.compile(r"\\c\s+(\d+)")
-# Verse markers are not always at the start of a line ("\p \v 1 …"), so split on
-# the marker anywhere.
 VERSE = re.compile(r"\\v\s+(\d+)\s")
-# `\d` (psalm superscription) and `\qa` (Psalm 119's acrostic stanza headings)
-# are the same thing to this token model, as they are in `kjv.jsonl`: both fold
-# into the verse that follows and both carry FLAG_TITLE. Only the Punjabi source
-# marks the acrostic headings; that is not an error.
 TITLE = re.compile(r"\\(?:d|qa)\s+(.*)", re.S)
-# Prose paragraph openings. `\q` is neither one of these nor skippable: it is a
-# poetry line, one per line of verse, so treating it as a paragraph over-marks
-# the Psalms and skipping it drops half of nearly every verse in them. It falls
-# through to the continuation branch, which keeps the text and marks nothing.
 PARA = re.compile(r"\\(p|m|pi\d?|nb|pc|pr)\b")
-# NOT VERSE TEXT, and it must be named here because the fallback branch keeps
-# whatever text a line carries (that is how a verse continued after a `\p`
-# survives). Includes the publisher's book introductions (`\is`, `\ip`,
-# `\iot`/`\io1`), which sit between `\id` and the first `\c` where nothing else
-# would drop them.
 SKIP = re.compile(r"\\(id|ide|h|toc\d?|mt\d?|ms\d?|mr|s\d?|sr|r|sp|cl|cp|rem|is\d?|ip[a-z]*|io\d?|iot|ib|b)\b")
-
 
 def osis_order(kjv: Path) -> list[str]:
     """The 66 OSIS ids in canon order, taken from the KJV corpus itself.
@@ -145,10 +113,8 @@ def osis_order(kjv: Path) -> list[str]:
                 order.append(b)
     return order
 
-
 def has_letter(s: str) -> bool:
     return any(unicodedata.category(c).startswith("L") for c in s)
-
 
 def tokenize(text: str, spec: Spec, lead_flags: int, title: bool) -> list:
     """Verse text → `[pre, word, post, [strongs], flags]` tokens.
@@ -175,11 +141,6 @@ def tokenize(text: str, spec: Spec, lead_flags: int, title: bool) -> list:
             post = word[-1] + post
             word = word[:-1]
         if not has_letter(word):
-            # Punctuation standing alone between two spaces is never a token of
-            # its own: an empty `word` is a tap target that leads nowhere and an
-            # index entry no search can match. Carried FORWARD, not hung on the
-            # token behind — an opening quote belongs to the word it opens, and
-            # at the head of a verse there is nothing behind it anyway.
             carry = pre + word + post
             continue
         flags = 0
@@ -192,14 +153,11 @@ def tokenize(text: str, spec: Spec, lead_flags: int, title: bool) -> list:
             flags |= FLAG_DIVINE
         tokens.append([pre, word, post, [], flags])
     if carry:
-        # Trailing punctuation with no word after it. Now there IS something
-        # behind it, so the verse still reassembles character for character.
         if tokens:
             tokens[-1][2] += carry
         else:
             tokens.append(["", carry, "", [], lead_flags])
     return tokens
-
 
 def parse_book(body: str) -> dict[tuple[int, int], tuple[str, bool, str]]:
     """One book's USFM → `(chapter, verse) → (text, starts_paragraph, title)`.
@@ -227,9 +185,6 @@ def parse_book(body: str) -> dict[tuple[int, int], tuple[str, bool, str]]:
     for line in body.splitlines():
         parts = VERSE.split(line)
         head = parts[0]
-        # Everything before the line's first `\v` belongs to whatever came
-        # before it: a chapter change, a paragraph mark, a superscription, a
-        # skipped heading, or the continuation of the open verse.
         if m := CHAPTER.search(head):
             flush()
             buf, verse, para, title = [], 0, False, ""
@@ -237,17 +192,10 @@ def parse_book(body: str) -> dict[tuple[int, int], tuple[str, bool, str]]:
             pending_para = False
             pending_title = ""
         elif m := TITLE.match(head.strip()):
-            # `\d` sits between `\c` and `\v 1` and belongs to the verse that
-            # follows, the way `kjv.jsonl` carries superscriptions. Appended
-            # rather than assigned: a superscription can run to several lines.
             pending_title = (pending_title + " " + MARKER.sub(" ", m.group(1))).strip()
         elif SKIP.match(head.strip()):
             pass
         elif PARA.match(head.strip()):
-            # Before a verse it marks that verse as opening a paragraph; inside
-            # one it is a mid-verse break this token model has no place for, and
-            # the text continues. Either way the rest of the line is verse text
-            # — dropping it loses a clause from every verse that rides a `\p`.
             rest = MARKER.sub(" ", head).strip()
             if verse:
                 buf.append(rest if rest else "")
@@ -267,7 +215,6 @@ def parse_book(body: str) -> dict[tuple[int, int], tuple[str, bool, str]]:
     flush()
     return out
 
-
 def read_source(src: str) -> list[tuple[str, str]]:
     """`(name, text)` for the 66 USFM files, in filename order.
 
@@ -285,7 +232,6 @@ def read_source(src: str) -> list[tuple[str, str]]:
     with zipfile.ZipFile(src) as z:
         names = sorted(n for n in z.namelist() if n.lower().endswith((".usfm", ".sfm")))
         return [(n, z.read(n).decode("utf-8")) for n in names]
-
 
 def main(code: str, src: str) -> int:
     spec = LANGS.get(code)
@@ -308,20 +254,15 @@ def main(code: str, src: str) -> int:
     for i, (name, raw) in enumerate(books):
         osis = order[i]
         verses = parse_book(raw)
-        # Tokenize first, then move the two splits, so a merge carries real
-        # tokens rather than re-tokenized text at a different flag state.
         prepend: dict[tuple[int, int], list] = {}
         append: dict[tuple[int, int], list] = {}
         rows: list[tuple[int, int, list]] = []
         for (c, v), (text, para, title) in sorted(verses.items()):
             title_tokens = tokenize(title, spec, 0, True) if title else []
-            # A titled verse never also opens a paragraph — no token in
-            # `kjv.jsonl` carries both bits.
             lead = 0 if title_tokens else (FLAG_PARA if para else 0)
             tokens = title_tokens + tokenize(text, spec, lead, False)
             if target := MERGES.get((osis, c, v)):
                 _, tc, tv, how = target
-                # The merged text is a continuation, never its own paragraph.
                 if tokens:
                     tokens[0][4] &= ~FLAG_PARA
                 (prepend if how == "prepend" else append).setdefault((tc, tv), []).extend(tokens)
@@ -331,8 +272,6 @@ def main(code: str, src: str) -> int:
         for c, v, tokens in rows:
             head = prepend.get((c, v), [])
             if head:
-                # The receiving verse's own first token loses the paragraph bit
-                # to the clause that now opens it.
                 if tokens and tokens[0][4] & FLAG_PARA:
                     tokens[0][4] &= ~FLAG_PARA
                     head[0][4] |= FLAG_PARA
@@ -364,7 +303,6 @@ def main(code: str, src: str) -> int:
         f"divine-name tokens {counts['divine']}, split verses merged {counts['merged']}"
     )
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:

@@ -1,29 +1,9 @@
-//! The shared colour palette — the one place a shell's colours are defined.
-//!
-//! A [`Palette`] carries a hex string per semantic role; the reader, chrome and
-//! the study-panel's [`crate::panel::Color`] roles all resolve through it. A
-//! shell fetches it as JSON (`plumbline_theme_palette_json`). Shells own
-//! translucency: a search band, a Strong's underline, a weave connector are all
-//! alpha over `gold` / `pin`, so they follow the theme for free.
-//!
-//! Every role painted as *text* must clear WCAG AA (4.5:1) against every surface
-//! text is painted *on*, in every theme — enforced by
-//! `contrast::every_text_role_clears_aa_on_every_surface`, which is why the
-//! light muted tones are deeper than they look like they should be.
-
 use serde::{Deserialize, Serialize};
 
-/// A concrete, resolved theme (what actually paints).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Light,
     Night,
-    /// Named presets, inspired by well-known editor themes and tuned to clear
-    /// the same WCAG-AA bar the built-ins do. Dark unless noted. (`parse` still
-    /// still accepts the tokens of the presets retired since: see there.)
-    /// Curated 2026-12-09 so no two papers are effectively the same: a slot
-    /// holds one theme, or two when one is loud (Phosphor, Synthwave,
-    /// Blueprint, Scriptorium) and the other quiet.
     SolarizedLight,
     SolarizedDark,
     Gruvbox,
@@ -54,9 +34,6 @@ pub enum Theme {
     MatteBlack,
     OsakaJade,
     Ristretto,
-    /// The house originals. Scriptorium is a medieval manuscript (light);
-    /// Blueprint a cyanotype; Phosphor a green CRT with amber accents;
-    /// HighContrast the deliberate low-vision option (light).
     Scriptorium,
     Blueprint,
     Phosphor,
@@ -105,7 +82,6 @@ impl Theme {
     pub fn parse(t: &str) -> Option<Theme> {
         match t {
             "light" => Some(Theme::Light),
-            // Retired 2026-12-08: the warm brown dark. Nord is the dark theme.
             "dark" => Some(Theme::Nord),
             "night" => Some(Theme::Night),
             "solarized-light" => Some(Theme::SolarizedLight),
@@ -138,9 +114,6 @@ impl Theme {
             "matte-black" => Some(Theme::MatteBlack),
             "osaka-jade" => Some(Theme::OsakaJade),
             "ristretto" => Some(Theme::Ristretto),
-            // Retired 2026-12-09 as effective duplicates of a neighbour (darcula
-            // earlier): a config that stored one opens on the theme that took
-            // its place.
             "darcula" => Some(Theme::Nord),
             "one-dark" => Some(Theme::Nord),
             "catppuccin-mocha" => Some(Theme::TokyoNight),
@@ -150,13 +123,10 @@ impl Theme {
             "blueprint" => Some(Theme::Blueprint),
             "phosphor" => Some(Theme::Phosphor),
             "high-contrast" => Some(Theme::Newsprint),
-            // Retired 2026-12-12: black, white ink and a yellow accent, which is
-            // Revelation without the glow.
             "signal" => Some(Theme::Revelation),
             _ => None,
         }
     }
-    /// Whether the system chrome (scrollbars, dialogs) should be dark.
     pub fn is_dark(self) -> bool {
         !matches!(
             self,
@@ -179,9 +149,6 @@ impl Theme {
     }
 }
 
-/// What the *user* chose. `System` follows the OS light/dark preference; the
-/// shell resolves it to a concrete [`Theme`] (choosing `Nord`, not `Night`, for
-/// a dark system — night is an explicit opt-in).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThemeChoice {
     #[default]
@@ -268,7 +235,6 @@ impl ThemeChoice {
         match t {
             "system" => Some(ThemeChoice::System),
             "light" => Some(ThemeChoice::Light),
-            // Retired; see `Theme::parse`.
             "dark" => Some(ThemeChoice::Nord),
             "night" => Some(ThemeChoice::Night),
             "solarized-light" => Some(ThemeChoice::SolarizedLight),
@@ -301,9 +267,6 @@ impl ThemeChoice {
             "matte-black" => Some(ThemeChoice::MatteBlack),
             "osaka-jade" => Some(ThemeChoice::OsakaJade),
             "ristretto" => Some(ThemeChoice::Ristretto),
-            // Retired 2026-12-09 as effective duplicates of a neighbour (darcula
-            // earlier): a config that stored one opens on the theme that took
-            // its place.
             "darcula" => Some(ThemeChoice::Nord),
             "one-dark" => Some(ThemeChoice::Nord),
             "catppuccin-mocha" => Some(ThemeChoice::TokyoNight),
@@ -313,14 +276,10 @@ impl ThemeChoice {
             "blueprint" => Some(ThemeChoice::Blueprint),
             "phosphor" => Some(ThemeChoice::Phosphor),
             "high-contrast" => Some(ThemeChoice::Newsprint),
-            // Retired 2026-12-12: black, white ink and a yellow accent, which is
-            // Revelation without the glow.
             "signal" => Some(ThemeChoice::Revelation),
             _ => None,
         }
     }
-    /// Resolve to a concrete theme; `System` uses `system_dark`. The named
-    /// presets are already concrete — they map straight through.
     pub fn resolve(self, system_dark: bool) -> Theme {
         match self {
             ThemeChoice::Light => Theme::Light,
@@ -367,9 +326,6 @@ impl ThemeChoice {
             }
         }
     }
-    /// The next choice when cycling the header toggle (Nord Light → Nord → night →
-    /// system → light). The named presets are Settings-only and sit outside the
-    /// cycle — cycling out of one returns to `System`.
     pub fn next(self) -> ThemeChoice {
         match self {
             ThemeChoice::NordLight => ThemeChoice::Nord,
@@ -379,7 +335,6 @@ impl ThemeChoice {
             _ => ThemeChoice::System,
         }
     }
-    /// A short human label for the toggle button.
     pub fn label(self) -> &'static str {
         match self {
             ThemeChoice::System => "Theme: system",
@@ -422,69 +377,34 @@ impl ThemeChoice {
     }
 }
 
-/// Every themed colour, as a `#rrggbb` hex string. Serialized camelCase to the
-/// shell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Palette {
-    /// Whether this is a dark-ish theme (drives system-chrome choice).
     pub dark: bool,
-    /// Whether text glows: a halo of its own colour, drawn by the shell. The
-    /// loud themes set it (Phosphor, Synthwave, Revelation).
     pub glow: bool,
-    /// Reader canvas background (warm paper).
     pub paper: String,
-    /// Primary body ink.
     pub ink: String,
-    /// Muted secondary text (panel `Faded`).
     pub faded: String,
-    /// Translator-supplied (italic) words in the reader.
     pub added: String,
-    /// The divine name.
     pub divine: String,
-    /// Psalm-superscription ink.
     pub title_ink: String,
-    /// The gold accent (verse numbers, links, connectors, bands — via alpha).
     pub gold: String,
-    /// A section header (spaced muted gold).
     pub section: String,
-    /// Authority tiers.
     pub tier_god: String,
     pub tier_human: String,
     pub tier_machine: String,
     pub tier_research: String,
-    /// Neutral grey (pronunciations, kind labels).
     pub mono: String,
-    /// Morphology gloss tint.
     pub morph: String,
-    /// A lemma shown small beside a chip.
     pub lemma: String,
-    /// A horizontal rule / hairline.
     pub rule: String,
-    /// Popup / study-panel paper.
     pub popup_paper: String,
-    /// Pane-nav strip background.
     pub pane_nav_bg: String,
-    /// The canon-overview strip background.
     pub strip_bg: String,
-    /// Weave-authoring pin selection (blue base; drawn with alpha).
     pub pin: String,
-    /// The reading map's three hues (see `crate::reading::Standing`), painting
-    /// the navigator's book/chapter tiles. A shell owns the bloom: the glow is
-    /// these same colours at rising alpha and spread.
-    ///
-    /// A chapter never read — gold, and glowing, so unopened scripture reads as
-    /// treasure rather than as a gap in a checklist.
     pub read_unread: String,
-    /// A chapter partway through — copper, clearly darker than the unread gold.
     pub read_partial: String,
-    /// A chapter read all the way through — sage.
     pub read_done: String,
-    /// The six colours a reading plan may wear (`plan::COLORS`, same order),
-    /// each tuned to this theme: text-grade (WCAG AA) on every surface, so a
-    /// plan's icon and chip read on paper, popup and nav strip alike. Six, not
-    /// a wheel: a few that are guaranteed to sit well on this paper beat a
-    /// picker that lets a reader choose one that does not.
     pub plan_rose: String,
     pub plan_amber: String,
     pub plan_moss: String,
@@ -494,8 +414,6 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// A panel [`crate::panel::Color`] → this palette's hex, or `None` for
-    /// `Ink` (the shell inherits the panel's themed body ink).
     pub fn panel_color(&self, c: crate::panel::Color) -> Option<&str> {
         use crate::panel::Color::*;
         Some(match c {
@@ -509,7 +427,6 @@ impl Palette {
     }
 }
 
-/// The palette for a concrete theme.
 pub fn palette(theme: Theme) -> Palette {
     match theme {
         Theme::Light => Palette {
@@ -525,8 +442,6 @@ pub fn palette(theme: Theme) -> Palette {
             section: "#776537".into(),
             tier_god: "#7d632c".into(),
             tier_human: "#556d51".into(),
-            // #666666 is the lightest neutral grey clearing AA on `strip_bg`, so
-            // both grey roles land there; the tier is told apart by position.
             tier_machine: "#666666".into(),
             tier_research: "#aa4838".into(),
             mono: "#666666".into(),
@@ -547,14 +462,13 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1f61ad".into(),
             plan_violet: "#8c26d5".into(),
         },
-        // True-black night (OLED): pure-black paper, everything else tuned for it.
         Theme::Night => Palette {
             dark: true,
             glow: false,
             paper: "#000000".into(),
             ink: "#d8d2c6".into(),
             faded: "#8a857a".into(),
-            added: "#c8c1b0".into(), // see Dark — italics carry the distinction
+            added: "#c8c1b0".into(),
 
             divine: "#d0ac86".into(),
             title_ink: "#a89e88".into(),
@@ -582,15 +496,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#4184d0".into(),
             plan_violet: "#a763d8".into(),
         },
-        // ── named presets ─────────────────────────────────────────────────────
-        // Muted roles are pushed lighter (dark themes) or darker (light) than
-        // the originals, whose comment/base tones do not clear AA. The `read_*`
-        // tiles reuse each theme's own gold/divine/tier_human so the navigator
-        // belongs to the active theme rather than a fixed gold/copper/sage.
-        //
-        // Scriptorium: parchment and iron-gall ink, with the accent rubricated —
-        // verse numbers, links and connectors in the scribe's red.
-        // `tier_research` is plum so it cannot be read as the rubric.
         Theme::Scriptorium => Palette {
             dark: false,
             glow: false,
@@ -624,8 +529,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1a5394".into(),
             plan_violet: "#7921b8".into(),
         },
-        // A cyanotype: Prussian-blue paper, pale chalk ink, drafting lines in
-        // lighter blue. Gold stays for the divine name and the God tier.
         Theme::Blueprint => Palette {
             dark: true,
             glow: false,
@@ -659,9 +562,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#8fb6e3".into(),
             plan_violet: "#cba3e8".into(),
         },
-        // A green-phosphor CRT with the amber second phosphor as the accent, so
-        // links glow amber against green body text. Near-black paper with a
-        // green cast — pure black is Night's.
         Theme::Phosphor => Palette {
             dark: true,
             glow: true,
@@ -827,9 +727,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#79a8de".into(),
             plan_violet: "#c191e3".into(),
         },
-        // Nord on its own Snow Storm ground (2026-12-08): what a light device
-        // gets, as Nord is what a dark one gets. Polar Night for ink, the
-        // Aurora hues darkened to clear AA on every surface.
         Theme::NordLight => Palette {
             dark: false,
             glow: false,
@@ -863,7 +760,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1b579c".into(),
             plan_violet: "#7f22c2".into(),
         },
-        // A warm-paper light theme for long reading.
         Theme::Sepia => Palette {
             dark: false,
             glow: false,
@@ -897,7 +793,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5ba3".into(),
             plan_violet: "#8424ca".into(),
         },
-        // "Tokyo Night": deep indigo ground, orange/yellow/green/blue accents.
         Theme::TokyoNight => Palette {
             dark: true,
             glow: false,
@@ -931,8 +826,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5b94d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // "Rosé Pine": muted rose/pine on a soft-black ground; `read_done`
-        // borrows the foam cyan, clearly apart from the gold and rose.
         Theme::RosePine => Palette {
             dark: true,
             glow: false,
@@ -966,7 +859,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Synthwave: deep indigo-violet night sky, amber for the divine name.
         Theme::Synthwave => Palette {
             dark: true,
             glow: true,
@@ -976,9 +868,6 @@ pub fn palette(theme: Theme) -> Palette {
             added: "#d0a8e8".into(),
             divine: "#ffd75e".into(),
             title_ink: "#c4b4ee".into(),
-            // Cyan, not the genre's hot pink: this role paints verse numbers,
-            // every link, the connectors and the search band, and pink at that
-            // volume reads as a highlighter over the text.
             gold: "#4fd6ff".into(),
             section: "#86c9ee".into(),
             tier_god: "#ffcf6b".into(),
@@ -986,16 +875,12 @@ pub fn palette(theme: Theme) -> Palette {
             tier_machine: "#b4b0d8".into(),
             tier_research: "#ff7d92".into(),
             mono: "#b2aed2".into(),
-            // Violet and pink, not blues: against a cyan accent, a blue gloss or
-            // lemma reads as a link.
             morph: "#c49cff".into(),
             lemma: "#ff9fe0".into(),
             rule: "#45307a".into(),
             popup_paper: "#221443".into(),
             pane_nav_bg: "#271950".into(),
             strip_bg: "#2d1d5c".into(),
-            // Magenta, same reason: a cyan band under cyan links is one signal
-            // painted twice.
             pin: "#ff5fd2".into(),
             read_unread: "#ffc94d".into(),
             read_partial: "#ff9e64".into(),
@@ -1007,7 +892,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#659bd8".into(),
             plan_violet: "#b881df".into(),
         },
-        // Gruvbox on its cream ground: the faded (dark) accents of the original.
         Theme::GruvboxLight => Palette {
             dark: false,
             glow: false,
@@ -1041,7 +925,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // "Rosé Pine Dawn": the Rosé Pine family on warm off-white; `read_done` keeps the pine.
         Theme::RosePineDawn => Palette {
             dark: false,
             glow: false,
@@ -1075,7 +958,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Plain Light: white paper and near-black ink with no warmth in either; the accent is a restrained blue. Not High Contrast: the paper is a soft white and the muted tones stay muted.
         Theme::PlainLight => Palette {
             dark: false,
             glow: false,
@@ -1109,7 +991,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Plain Dark: a neutral near-black (Night is the true black) with soft white ink and the same blue accent, lifted.
         Theme::PlainDark => Palette {
             dark: true,
             glow: false,
@@ -1143,7 +1024,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Sage: a pale green paper with green-black ink and a leaf-green accent. The light green the list had none of.
         Theme::Sage => Palette {
             dark: false,
             glow: false,
@@ -1177,7 +1057,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Blush: a pale rose paper with a deep rose accent.
         Theme::Blush => Palette {
             dark: false,
             glow: false,
@@ -1211,7 +1090,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Lilac: a pale lavender paper with a violet accent.
         Theme::Lilac => Palette {
             dark: false,
             glow: false,
@@ -1245,7 +1123,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Mulberry: a dark burgundy ground with a rose accent; the warm dark the list had none of.
         Theme::Mulberry => Palette {
             dark: true,
             glow: false,
@@ -1279,7 +1156,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Amber: the other monochrome terminal, amber on black; the warm sibling of Phosphor.
         Theme::Amber => Palette {
             dark: true,
             glow: false,
@@ -1313,7 +1189,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Ember: a near-black with a red-brown cast and hot orange for the accent, like coals. The loud partner to Mulberry.
         Theme::Ember => Palette {
             dark: true,
             glow: false,
@@ -1347,7 +1222,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Lagoon: a deep teal-black with bright aqua for the accent and coral for the divine name. The loud partner to Solarized Dark.
         Theme::Lagoon => Palette {
             dark: true,
             glow: false,
@@ -1381,7 +1255,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // Legal Pad: yellow ruled paper, blue ballpoint ink, and the red of the margin line for the accent. The rule is the pale blue of the pad.
         Theme::LegalPad => Palette {
             dark: false,
             glow: false,
@@ -1415,7 +1288,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Riso: a risograph print, blue ink and fluorescent pink on cream stock. The loud partner to Blush.
         Theme::Riso => Palette {
             dark: false,
             glow: false,
@@ -1449,7 +1321,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Newsprint: stark white, black ink and one red. Also the low-vision option, as High Contrast was: pure white, pure black, and every muted role pulled far past AA.
         Theme::Newsprint => Palette {
             dark: false,
             glow: false,
@@ -1483,7 +1354,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Mint: a green screen in daylight, dark green ink on pale green. The loud partner to Sage.
         Theme::Mint => Palette {
             dark: false,
             glow: false,
@@ -1517,11 +1387,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#1d5da6".into(),
             plan_violet: "#8724ce".into(),
         },
-        // Revelation: the loud partner to Night. True black, white-hot ink, a
-        // fiery orange for the accent (it was yellow until 2026-12-12; orange,
-        // not red), the divine name in molten gold, a sea-of-glass cyan and
-        // a lightning violet; and it glows (`glow`), as the loud themes do: the shell
-        // draws a halo of each text's own colour around it.
         Theme::Revelation => Palette {
             dark: true,
             glow: true,
@@ -1555,7 +1420,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // "Everforest": a soft green-grey forest ground, warm cream ink.
         Theme::Everforest => Palette {
             dark: true,
             glow: false,
@@ -1589,7 +1453,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#81addf".into(),
             plan_violet: "#c598e6".into(),
         },
-        // "Kanagawa": ink-wash night after Hokusai; carp yellow accent, wave blue for the pin.
         Theme::Kanagawa => Palette {
             dark: true,
             glow: false,
@@ -1623,7 +1486,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#6098d7".into(),
             plan_violet: "#b57bdf".into(),
         },
-        // "Matte Black": a soft charcoal with grey ink and one amber accent.
         Theme::MatteBlack => Palette {
             dark: true,
             glow: false,
@@ -1657,7 +1519,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // "Osaka Jade": a deep green-black with pale olive ink and jade for the accent. The dark green of the list.
         Theme::OsakaJade => Palette {
             dark: true,
             glow: false,
@@ -1691,7 +1552,6 @@ pub fn palette(theme: Theme) -> Palette {
             plan_sky: "#5c95d6".into(),
             plan_violet: "#b479de".into(),
         },
-        // "Ristretto": espresso brown-black with rose ink tones, after Monokai Pro Ristretto. The warm brown dark.
         Theme::Ristretto => Palette {
             dark: true,
             glow: false,
@@ -1732,8 +1592,6 @@ pub fn palette(theme: Theme) -> Palette {
 mod tests {
     use super::*;
 
-    /// Every concrete theme — one list shared by the roundtrip and contrast
-    /// tests, so a theme added to `palette()` cannot skip either check.
     pub(super) const ALL_THEMES: [Theme; 35] = [
         Theme::Light,
         Theme::NordLight,
@@ -1817,8 +1675,6 @@ mod tests {
             assert_eq!(ThemeChoice::parse(c.token()), Some(c));
         }
         assert_eq!(Theme::parse("nope"), None);
-        // Retired but aliased, so a config that stored darcula opens on its
-        // nearest neighbour instead of snapping to System.
         assert_eq!(Theme::parse("darcula"), Some(Theme::Nord));
         assert_eq!(ThemeChoice::parse("darcula"), Some(ThemeChoice::Nord));
         assert_eq!(Theme::parse("signal"), Some(Theme::Revelation));
@@ -1829,11 +1685,9 @@ mod tests {
     fn system_resolves_and_cycle_visits_all() {
         assert_eq!(ThemeChoice::System.resolve(false), Theme::NordLight);
         assert_eq!(ThemeChoice::System.resolve(true), Theme::Nord);
-        // The retired brown dark reads as Nord wherever it was stored.
         assert_eq!(ThemeChoice::parse("dark"), Some(ThemeChoice::Nord));
         assert_eq!(Theme::parse("dark"), Some(Theme::Nord));
         assert_eq!(ThemeChoice::Night.resolve(false), Theme::Night);
-        // Cycling touches every choice.
         let mut seen = std::collections::HashSet::new();
         let mut c = ThemeChoice::NordLight;
         for _ in 0..4 {
@@ -1841,12 +1695,9 @@ mod tests {
             c = c.next();
         }
         assert_eq!(seen.len(), 4);
-        assert_eq!(c, ThemeChoice::NordLight); // back to start
+        assert_eq!(c, ThemeChoice::NordLight);
     }
 
-    /// The light anchors that must not drift: paper and ink, the tier-God/gold
-    /// identity the panel relies on, and the unread gold. Everything else is
-    /// governed by the contrast test below, not by a pinned hex.
     #[test]
     fn light_anchors_hold() {
         let p = palette(Theme::Light);
@@ -1857,12 +1708,6 @@ mod tests {
         assert_eq!(p.read_unread, "#c9a227");
     }
 
-    /// The body ink is near neutral in every theme (maintainer, 2026-12-09).
-    /// A theme's colour belongs to its paper, its accent and its chrome: with
-    /// verse numbers off a page is ink and nothing else, and Phosphor's was a
-    /// solid sheet of green (0.46 by this measure; Amber, Riso and Legal Pad
-    /// were drawn the same way and were over it too). The measure is the
-    /// spread between the ink's strongest and weakest channel.
     #[test]
     fn body_ink_is_near_neutral_in_every_theme() {
         const MOST: f64 = 0.25;
@@ -1889,18 +1734,12 @@ mod tests {
     }
 }
 
-/// The palette's accessibility floor, measured rather than eyeballed — the
-/// guard that stops a palette tweak reintroducing an unreadable muted tone.
 #[cfg(test)]
 mod contrast {
     use super::*;
 
-    /// WCAG AA for body text. Nothing in the palette is large-text-only (`faded`
-    /// paints 11 px canon-strip labels, `mono` and `lemma` the panel's smallest
-    /// type), so no role gets the 3:1 large-text threshold.
     const AA_BODY: f64 = 4.5;
 
-    /// One sRGB channel → linear light (WCAG relative-luminance, step 1).
     fn linear(c: u8) -> f64 {
         let c = f64::from(c) / 255.0;
         if c <= 0.03928 {
@@ -1910,7 +1749,6 @@ mod contrast {
         }
     }
 
-    /// `#rrggbb` → WCAG relative luminance.
     fn luminance(hex: &str) -> f64 {
         let h = hex.strip_prefix('#').unwrap_or_else(|| panic!("{hex} is not #rrggbb"));
         assert_eq!(h.len(), 6, "{hex} is not #rrggbb");
@@ -1918,14 +1756,11 @@ mod contrast {
         0.2126 * linear(byte(0)) + 0.7152 * linear(byte(2)) + 0.0722 * linear(byte(4))
     }
 
-    /// The WCAG contrast ratio between two colours (order does not matter).
     fn ratio(a: &str, b: &str) -> f64 {
         let (x, y) = (luminance(a), luminance(b));
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
     }
 
-    /// Every role a shell paints as text, paired with its wire name so a failure
-    /// says which field to edit.
     fn text_roles(p: &Palette) -> Vec<(&'static str, &str)> {
         vec![
             ("ink", &p.ink),
@@ -1942,8 +1777,6 @@ mod contrast {
             ("mono", &p.mono),
             ("morph", &p.morph),
             ("lemma", &p.lemma),
-            // A reading plan's icon and chip accent — glyph-sized, but held to
-            // body text's bar on purpose: a colour a reader picked must read.
             ("planRose", &p.plan_rose),
             ("planAmber", &p.plan_amber),
             ("planMoss", &p.plan_moss),
@@ -1953,8 +1786,6 @@ mod contrast {
         ]
     }
 
-    /// Every surface a shell paints text on. Checked exhaustively rather than
-    /// reasoning about which role lands where.
     fn surfaces(p: &Palette) -> Vec<(&'static str, &str)> {
         vec![
             ("paper", &p.paper),
@@ -1964,18 +1795,11 @@ mod contrast {
         ]
     }
 
-    /// Roles that carry no text, with the reason, so the exhaustiveness test
-    /// below can prove nothing slipped past a contrast decision.
     const NOT_TEXT: &[(&str, &str)] = &[
         ("dark", "a flag, not a colour"),
         ("glow", "a flag, not a colour"),
         ("pin", "the weave-authoring selection band; shells draw it with alpha"),
-        // 1.5:1 on paper, deliberately: a 3:1 hairline would turn every divider
-        // into a hard line. Every control that draws it as a border carries its
-        // own label — a text field, whose border is its only affordance, would not.
         ("rule", "a decorative hairline, never an only-affordance boundary"),
-        // Composited at ≤0.30 alpha (fill) and ≤0.80 (border), so the raw hex
-        // never reaches the screen; each tile also states its standing in a tooltip.
         ("readUnread", "reading-map tile paint, composited with alpha"),
         ("readPartial", "reading-map tile paint, composited with alpha"),
         ("readDone", "reading-map tile paint, composited with alpha"),
@@ -1999,8 +1823,6 @@ mod contrast {
         }
     }
 
-    /// A new palette field must declare itself: either it carries text (and the
-    /// test above holds it to AA) or it says why it does not.
     #[test]
     fn no_role_escapes_the_contrast_decision() {
         let p = palette(Theme::Light);
@@ -2025,14 +1847,11 @@ mod contrast {
         );
     }
 
-    /// The maths itself, against ratios the spec fixes — a broken `linear()`
-    /// would otherwise pass everything above.
     #[test]
     fn ratio_matches_the_spec_extremes() {
         assert!((ratio("#000000", "#ffffff") - 21.0).abs() < 0.001);
         assert!((ratio("#ffffff", "#000000") - 21.0).abs() < 0.001);
         assert!((ratio("#777777", "#777777") - 1.0).abs() < 0.001);
-        // The canonical AA-boundary grey: #767676 on white is 4.54:1.
         assert!((ratio("#767676", "#ffffff") - 4.54).abs() < 0.01);
     }
 }

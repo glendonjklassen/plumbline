@@ -1,16 +1,3 @@
-//! The shipped stock study set has to be loadable by the build that ships it.
-//!
-//! These fail against a stock file with a bad refKey, a stale tokenization stamp
-//! or an unrecognised format tag — defects that otherwise surface only at seed
-//! time on a reader's device, as a study aid that quietly is not there. Every
-//! file is parsed through the core's own `Deserialize` impls, as the shell does,
-//! so "valid JSON" is not enough to pass.
-//!
-//! Limit: refs are checked structurally (a real book id, sane chapter and verse),
-//! not against the corpus — the canon table carries no chapter counts and loading
-//! `data/kjv.jsonl` would put a 19 MB parse on every `cargo test`. `Jude 1:99`
-//! passes here and fails on a device.
-
 use std::path::{Path, PathBuf};
 
 use plumbline_core::canon::{book_by_id, TOKENIZATION_VERSION};
@@ -20,7 +7,6 @@ fn stock() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock")
 }
 
-/// Every `*.json` under `dir`, recursively (weaves has a `suggested/` subtree).
 fn json_files(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir(dir) else { return out };
@@ -36,7 +22,6 @@ fn json_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// A refKey names one of the 66 books, with a sane chapter and verse.
 fn check_ref(key: &str, at: &Path) {
     let r = VRef::parse_ref_key(key)
         .unwrap_or_else(|| panic!("{}: `{key}` is not a refKey the core can parse", at.display()));
@@ -53,8 +38,6 @@ fn check_ref(key: &str, at: &Path) {
 fn every_stock_tag_loads() {
     let dir = stock().join("tags");
     let files = json_files(&dir);
-    // Not merely "whatever is there parses": a stock tag has to ship. They ship
-    // empty: "Favorite Verses" is the reader's to fill.
     assert!(!files.is_empty(), "no stock tag ships in {}", dir.display());
     for f in &files {
         let bytes = std::fs::read(f).unwrap();
@@ -91,8 +74,6 @@ fn every_stock_thread_loads() {
 #[test]
 fn every_stock_weave_loads() {
     let files = json_files(&stock().join("weaves"));
-    // The count is deliberately not asserted, only that the set is not empty and
-    // every member of it loads.
     assert!(!files.is_empty(), "no stock weaves ship");
     for f in &files {
         let bytes = std::fs::read(f).unwrap();
@@ -109,9 +90,6 @@ fn every_stock_weave_loads() {
 
 #[test]
 fn a_stock_file_lands_where_its_shell_will_look_for_it() {
-    // The shell seeds by copying the file, and the core then finds a tag again by
-    // slugging its name. A stock file whose name does not slug to its filename is
-    // seeded once and then invisible to every later save, forking it in two.
     for f in json_files(&stock().join("tags")) {
         let bytes = std::fs::read(&f).unwrap();
         let tag: plumbline_core::tag::Tag = serde_json::from_slice(&bytes).unwrap();

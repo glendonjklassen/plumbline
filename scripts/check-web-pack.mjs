@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// Validate apps/web/public/pack against what the web loader expects.
-//
-//   node scripts/check-web-pack.mjs
-//
-// The producer (scripts/build-web-pack.mjs) sits outside apps/web's tsconfig, so
-// `npm run check` type-checks the loader's PackManifest interface without ever
-// seeing the code that writes the JSON. A mismatch — a stage the loader doesn't
-// switch on, an entry with no hash, a file no stage claims — otherwise shows up
-// only as an e2e boot timeout with no diagnostic.
-//
-// It also verifies integrity: every entry's hash is re-derived from the bytes on
-// disk, which is what makes the hash trustworthy enough to key URLs on.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -22,9 +10,7 @@ const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 const packRoot = join(repo, "apps/web/public/pack");
 const manifestPath = join(packRoot, "manifest.json");
 
-/** The roles the loader understands: two fixed ones, plus a per-language corpus
- *  and dictionary keyed by code (`crates/core/src/i18n.rs` composes them). */
-const ROLE_OK = /^(corpusCache|suggestedWeaves|(corpus|lexicon):[a-z]{2,3})$/;
+const ROLE_OK = /^(corpusCache|suggestedWeaves|corpus:[a-z]{2,3})$/;
 const STAGES = new Set(["text", "study", "corpus", "optional"]);
 const SEED_DIRS = new Set(["threads", "tags", "weaves"]);
 const problems = [];
@@ -35,8 +21,6 @@ if (!existsSync(manifestPath)) {
   process.exit(2);
 }
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-
-// ── shape ────────────────────────────────────────────────────────────────────
 
 if (manifest.formatVersion !== 2) {
   fail(`formatVersion is ${JSON.stringify(manifest.formatVersion)}, expected 2`);
@@ -66,22 +50,14 @@ for (const f of manifest.files) {
   if (f.role !== undefined && !ROLE_OK.test(f.role)) {
     fail(`${at}: unknown role ${JSON.stringify(f.role)}`);
   }
-  // The retired v1 tier flags. Loud, because a half-migrated producer is worse
-  // than an old one: the loader would mis-tier the file silently.
   for (const dead of ["stock", "rnd", "cache"]) {
     if (dead in f) fail(`${at}: carries retired v1 flag \`${dead}\` — use stage/seedOnce/role`);
   }
 }
 
-// ── the invariants the loader depends on ─────────────────────────────────────
-
-/** Every per-language role in this manifest, grouped. `corpus:<code>` and
- *  `lexicon:<code>` are composed from the language registry in
- *  `crates/core/src/i18n.rs`; this checker does not need to know which codes
- *  exist, only that each behaves. */
 const byRole = new Map();
 for (const f of manifest.files) {
-  if (f.role && (f.role.startsWith("corpus:") || f.role.startsWith("lexicon:"))) {
+  if (f.role && f.role.startsWith("corpus:")) {
     byRole.set(f.role, [...(byRole.get(f.role) ?? []), f]);
   }
 }
@@ -93,40 +69,19 @@ if (roles.length !== 1) {
   fail(`the corpusCache is stage ${roles[0].stage}; it must be "text" or the reader waits for it`);
 }
 
-// Every other language's corpus, checked per code rather than by name so a
-// language added to the registry is checked by having been added. Two things to
-// get wrong:
-//
-//   the role  — none of them may claim `corpusCache`, which is how the loader
-//               finds the text to open at boot; a second claimant would make
-//               which language opens depend on manifest order.
-//   the stage — a Bible on `text` makes every reader wait behind ~9 MB of
-//               corpora to see a word of the one they opened; a Bible on
-//               `optional` shows an Arabic device the English KJV, its own
-//               Bible gated behind a Settings screen. A dictionary anywhere but
-//               `optional` downloads machine-translated lexicography for
-//               everyone, when `strongs_for` already serves the English
-//               definitions.
 for (const [role, entries] of byRole) {
   const code = role.slice(role.indexOf(":") + 1);
-  const corpus = role.startsWith("corpus:");
-  const kind = corpus ? "corpus" : "lexicon";
-  const want = corpus ? "corpus" : "optional";
   if (entries.length > 1) {
     fail(`expected at most one role:"${role}" entry, found ${entries.length}`);
     continue;
   }
-  if (entries[0].stage !== want) {
+  if (entries[0].stage !== "corpus") {
     fail(
-      corpus
-        ? `the ${code} corpus is stage ${entries[0].stage}; it must be "corpus" — on "optional" an ${code} device opens the English KJV, on "text" every reader waits for a Bible they did not open`
-        : `the ${code} lexicon is stage ${entries[0].stage}; it must be "optional" — nobody should download machine-translated definitions they did not ask for`,
+      `the ${code} corpus is stage ${entries[0].stage}; it must be "corpus" — on "optional" an ${code} device opens the English KJV, on "text" every reader waits for a Bible they did not open`,
     );
   }
 }
 
-// The suggested-weave bundle is found by role, like the corpus cache, and must
-// stay off the automatic path: a stage slip puts 110 KB back on boot.
 const sugg = manifest.files.filter((f) => f.role === "suggestedWeaves");
 if (sugg.length > 1) {
   fail(`expected at most one role:"suggestedWeaves" entry, found ${sugg.length}`);
@@ -139,36 +94,23 @@ if (sugg.length > 1) {
   }
 }
 
-// The raw JSONL must NOT ship: with a corpus cache present nothing fetches it,
-// and if it ever reached the home the engine would parse 19 MB and write a
-// 37 MB cache back (see the note in build-web-pack.mjs).
 for (const raw of ["data/kjv.jsonl", "data/luther1912.jsonl"]) {
   if (seen.has(raw)) {
     fail(`${raw} is in the pack — it is superseded by its corpus cache and is unsafe in the home`);
   }
 }
 
-// The concept embedding must NOT ship either: nothing in the engine reads it,
-// so any entry here is 3.08 MB of download that will never be opened.
 for (const p of seen) {
   if (p.startsWith("data/concept-vectors.")) {
     fail(`${p} is in the pack — the concept embedding was removed 2026-07-30 and has no reader`);
   }
 }
 
-// Every stage must be non-empty: an empty "text" stage means nothing to boot on.
-// Except `corpus`, which is legitimately empty — each non-English Bible is built
-// by its own data-prep pipeline and the pack builder skips one whose source
-// JSONL is absent, so failing here would make every other check unreachable for
-// a tree that has only run the KJV pipeline.
 for (const st of STAGES) {
   if (st === "corpus") continue;
   if (!manifest.files.some((f) => f.stage === st)) fail(`no files in stage "${st}"`);
 }
 
-// ── every file on disk is described, and every description is true ───────────
-
-/** Every `*.gz` actually written under pack/, as dir/name (no .gz). */
 function onDisk(dir = "") {
   const here = join(packRoot, dir);
   const out = [];
@@ -182,10 +124,9 @@ const disk = new Set(onDisk());
 for (const p of disk) if (!seen.has(p)) fail(`${p}: on disk but not in the manifest — nothing will fetch it`);
 for (const p of seen) if (!disk.has(p)) fail(`${p}: in the manifest but not on disk — the loader will 404`);
 
-// Integrity: the hash and the sizes must describe the bytes that shipped.
 for (const f of manifest.files) {
   const gzPath = join(packRoot, `${f.path}.gz`);
-  if (!existsSync(gzPath)) continue; // already reported above
+  if (!existsSync(gzPath)) continue;
   const gz = readFileSync(gzPath);
   if (gz.length !== f.gzBytes) fail(`${f.path}: gzBytes says ${f.gzBytes}, file is ${gz.length}`);
   const raw = gunzipSync(gz);
@@ -193,8 +134,6 @@ for (const f of manifest.files) {
   const got = createHash("sha256").update(raw).digest("hex").slice(0, 16);
   if (got !== f.hash) fail(`${f.path}: hash says ${f.hash}, content is ${got}`);
 }
-
-// ── report ───────────────────────────────────────────────────────────────────
 
 if (problems.length) {
   console.error(`pack ${manifest.version} FAILED ${problems.length} check(s):`);

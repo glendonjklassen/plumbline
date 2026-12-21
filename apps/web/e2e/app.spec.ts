@@ -1,19 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { settleBackground } from "./settle";
 
-// Boot to the reader. There is no first run — the reader IS the first screen.
 async function boot(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page).toHaveTitle("Plumbline Bible");
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 }
 
-
-/// Wait until the device actually holds every file its pin names — a different
-/// barrier from `settleBackground`, which waits only for what the boot trace
-/// narrates. The gap between them is where a test reads "prune deleted a pinned
-/// file" for a file that had simply not arrived yet. Expressed against the pin
-/// rather than filenames, so each language's ~9 MB corpus is covered by being added.
 async function settleDepot(page: Page): Promise<void> {
   await expect
     .poll(
@@ -55,36 +48,19 @@ test("boots to the reader with the stock set seeded", async ({ page }) => {
   });
   expect(counts.weaves).toBeGreaterThan(20);
   expect(counts.threads).toBeGreaterThanOrEqual(1);
-  // Two stock tags ship, both empty ("Things I Don't Understand Yet", "Favorite
-  // Verses"). An exact count rather than a floor, because what this guards is
-  // stray authoring leftovers in the stock set — a shipped highlight once
-  // painted John 3:7 on every fresh install — so a third tag must fail here.
   expect(counts.tags).toBe(2);
 });
 
 test("a shared link carries the church, and says so", async ({ page }) => {
-  // One QR hands over the Bible and the people who sent it. The welcome used to
-  // name them; with it gone the toast is the only sign a link brought a church,
-  // which is why it is asserted rather than merely the stored value.
   await page.goto("/?church=Grace+Bible+Church&churchService=600&churchUrl=https%3A%2F%2Fexample.org");
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("Grace Bible Church")).toBeVisible();
 
-  // The address bar is left clean: a bookmark of this is the app, not a link
-  // about somebody's church.
   expect(await page.evaluate(() => location.search)).toBe("");
 
   const church = await page.evaluate(() => (window as any).__plumbline.church);
-  // `service` reads off `config.sundayService`, which the link just set — one
-  // stored number, not a second copy on the church.
   expect(church).toEqual({ name: "Grace Bible Church", service: 600, url: "https://example.org" });
 
-  // And it survives a relaunch. Waiting on the worker first, not because the app
-  // is slow to save — the link's church is flushed, not left to the 300 ms
-  // debounce — but because "flushed" means the save is POSTED, and the write
-  // itself lands in the worker. Reloading without waiting races the thing this
-  // assertion is about, which is how it failed under parallel load while passing
-  // alone.
   await page.evaluate(() => (window as any).__plumbline.rpc.flush());
   await page.reload();
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
@@ -92,10 +68,6 @@ test("a shared link carries the church, and says so", async ({ page }) => {
   expect(after).toBe("Grace Bible Church");
 });
 
-// A study that genuinely cannot be answered yet must not look frozen: it has to
-// say it is loading. The null refKey is load-bearing —
-// it leaves the read unanswered for real, and an earlier version that asserted
-// straight away passed with the guard removed.
 test("a study that cannot answer yet says so, and never looks frozen", async ({ page }) => {
   await boot(page);
   await page.evaluate(() => {
@@ -105,42 +77,15 @@ test("a study that cannot answer yet says so, and never looks frozen", async ({ 
   await page.waitForTimeout(1200);
   await expect(page.locator(".loading")).toBeVisible();
 
-  // And nothing promises how long it takes, or that it will not happen again.
   await expect(page.getByText(/takes a few seconds/i)).toHaveCount(0);
   await expect(page.getByText(/every look after this/i)).toHaveCount(0);
 });
 
-// The relaunch complaint: close the tab, reopen, click a word, and the engine
-// thinks all over again. The settle wait belongs on the FIRST visit only — after
-// the reload it would wait out precisely the interval this test measures, which is
-// how an earlier version passed green against the live bug. Two assertions, because
-// either alone is cheatable:
-//   - FAST, against a budget derived from this machine's own settled click rather
-//     than a constant;
-//   - and the SAME ANSWER as the settled engine gave, because an engine that replies
-//     before Strong's and the occurrence index are in returns a thinner study, and
-//     "instant but hollow" must not read as warm.
 test("after a relaunch, the first word study is already warm", { tag: "@perf" }, async ({ page }) => {
-  // KNOWN FAILING, DELIBERATELY. `test.fail()` means "this MUST fail": Playwright
-  // errors the run if it ever passes, so the open bug stays visible and the marker
-  // clears itself the moment the work lands.
-  //
-  // The tap is fast now; the answer is thin. A relaunch rebuilds every index from
-  // scratch because nothing an engine builds survives the tab, so a study opened
-  // mid-warm returns only the sections whose indexes exist and fills in at
-  // `warmReady`. The fix is to persist them the way `kjv.jsonl.idxcache` already
-  // spares the corpus. Until then this fails on the ANSWER, not the clock.
-  //
-  // The answer itself is compared, not its length (2026-12-20). A study without
-  // the dictionary says "(not in the dictionary)" where the settled one names
-  // the original word: one block either way since the card stopped showing
-  // definitions, so a count called the hollow answer warm and this marker
-  // "passed" with the bug still open.
   test.fail();
   await boot(page);
   await settleBackground(page);
 
-  // The reference: what a fully warm engine answers, and how quickly.
   const settled = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const t = performance.now();
@@ -152,7 +97,6 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
   await page.reload();
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
 
-  // Nothing between text appearing and the click. This is the reader.
   const relaunch = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const t = performance.now();
@@ -160,9 +104,6 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
     return { ms: performance.now() - t, blocks: b?.blocks?.length ?? 0, study: JSON.stringify(b?.blocks ?? []) };
   });
 
-  // Derived from the settled click on this same machine, so a loaded CI box moves
-  // both sides together; a constant ceiling is part of how the old version stayed
-  // green against the live bug.
   const budget = Math.max(250, settled.ms * 5);
   expect(
     relaunch.ms,
@@ -177,9 +118,6 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
   ).toBe(settled.study);
 });
 
-// The AKJV overlay: modern wording laid over the KJV's own tokens, off until
-// asked. It is a reading aid — the text stays the KJV, and nothing outside the
-// reader may notice it exists.
 test("the AKJV overlay re-words the reader, and only the reader", async ({ page }) => {
   await boot(page);
   await page.waitForFunction(() => (window as any).__plumbline.akjvAvailable === true, null, {
@@ -190,8 +128,6 @@ test("the AKJV overlay re-words the reader, and only the reader", async ({ page 
 
   await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(true));
 
-  // A multi-token run answers from any word inside it: "Verily, verily" is one
-  // re-rendering, so tapping either half must explain the same thing.
   const spans = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const out: any[] = [];
@@ -203,9 +139,6 @@ test("the AKJV overlay re-words the reader, and only the reader", async ({ page 
   expect(spans[2]).toEqual(spans[1]);
   expect(await page.evaluate(() => (window as any).__plumbline.engine.akjvToken("John 3:3", 0))).toBeNull();
 
-  // The overlay is applied on the way into layout and nowhere else, so everything
-  // that leaves the reader is still the KJV. A modernised word on a memory card or
-  // in a hand-off would make this a second translation.
   const kept = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     return {
@@ -224,15 +157,11 @@ test("the AKJV overlay re-words the reader, and only the reader", async ({ page 
   expect(await page.evaluate(() => (window as any).__plumbline.config.akjvOverlay)).toBe(false);
 });
 
-// The toggle must change the page, not just the setting: the pane's layout effect
-// has its own trigger and does not track the config, so without the layout epoch
-// the old words stay on screen until a resize or chapter turn re-lays the chapter.
 test("flipping the overlay re-lays the page immediately", async ({ page }) => {
   await boot(page);
   await page.waitForFunction(() => (window as any).__plumbline.akjvAvailable === true, null, {
     timeout: 90_000,
   });
-  // What the reader can actually see: the words in the display list.
   const wordsOnScreen = async () =>
     page.evaluate(async () => {
       const s = (window as any).__plumbline;
@@ -251,7 +180,6 @@ test("flipping the overlay re-lays the page immediately", async ({ page }) => {
   await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(false));
   expect(await wordsOnScreen()).toContain("Verily");
 
-  // The above proves the engine re-lays; this proves the reader asks it to.
   const layouts = await page.evaluate(() => {
     const s = (window as any).__plumbline;
     (window as any).__layoutCalls = 0;
@@ -271,8 +199,6 @@ test("flipping the overlay re-lays the page immediately", async ({ page }) => {
 
 test("menus open promptly after boot (freeze regression)", { tag: "@perf" }, async ({ page }) => {
   await boot(page);
-  // The analytics warm-up must happen behind the splash — if it leaks past
-  // boot, this click stalls for seconds and the assertion times out.
   const t0 = Date.now();
   await page.getByLabel("Menu").click();
   await expect(page.getByRole("button", { name: "Settings" })).toBeVisible({ timeout: 2_000 });
@@ -286,7 +212,6 @@ test("destinations are exclusive (memorize does not linger)", async ({ page }) =
   await expect(page.getByText("Review due")).toBeVisible();
   await page.getByRole("button", { name: "Study", exact: true }).click();
   await expect(page.getByText("Review due")).toBeHidden();
-  // The Visualizations card is the hub's "we're back on Study" landmark.
   await expect(page.getByText("Visualizations")).toBeVisible();
 });
 
@@ -294,14 +219,11 @@ test("word study opens from a single click", async ({ page }) => {
   await boot(page);
   const canvas = page.locator("canvas").first();
   const box = (await canvas.boundingBox())!;
-  // Walk the first text line until a word hit opens the panel: a single click
-  // opens the word study, with no pin/＋link step.
   for (const x of [0.3, 0.35, 0.4, 0.45, 0.5]) {
     await canvas.click({ position: { x: box.width * x, y: 46 } });
     if (await page.locator("aside.panel").isVisible().catch(() => false)) break;
   }
   await expect(page.locator("aside.panel")).toBeVisible();
-  // The reader's own actions on the usage card are one row of three.
   const panel = page.locator("aside.panel");
   await expect(panel.getByText("＋ add note", { exact: true }).first()).toBeVisible();
   await expect(panel.getByText("＋ tag verse", { exact: true }).first()).toBeVisible();
@@ -312,8 +234,6 @@ test("live search shows results, and Escape steps back out", async ({ page }) =>
   await page.getByLabel("Open search").click();
   await page.getByRole("searchbox").fill("in the beginning");
   await expect(page.locator('[data-surface="search results"]')).toContainText("result");
-  // Escape on a field with a query in it empties the field; a second press
-  // leaves the screen.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await page.keyboard.press("Escape");
@@ -326,11 +246,7 @@ test("settings switch the theme", async ({ page }) => {
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator('[data-settings-open="appearance"]').click();
-  // The themes are folded under the current one's name.
   await page.locator('[data-surface="theme-open"]').click();
-  // The themes are cards, each a small reader in its own colours: Night's
-  // card has Night's ink and its accent on the verse numbers before it is
-  // picked, where a card painted in the app's colours has Nord Light's.
   const night = page.getByRole("radio", { name: "Night (true black)" });
   await expect(night).toHaveCSS("color", "rgb(216, 210, 198)");
   await expect(night.locator(".num").first()).toHaveCSS("color", "rgb(201, 162, 78)");
@@ -346,7 +262,6 @@ test("phones keep ONE pane (no split; weaves navigate instead)", async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await boot(page);
   await expect(page.locator(".nav button[title='Split pane']")).toHaveCount(0);
-  // A weave open must navigate the single pane, not split it.
   await page.locator(".bottom-nav").getByRole("button", { name: "Study", exact: true }).click();
   await page.locator(".ex-card", { hasText: /^Weaves/ }).click();
   await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
@@ -357,15 +272,12 @@ test("phones keep ONE pane (no split; weaves navigate instead)", async ({ page }
 });
 
 test("phones clamp a restored multi-pane session to one pane", async ({ page }) => {
-  // A wide session saves a split; reopening on a phone must restore one pane. The
-  // narrow rule guards addPane, but the restore path has to clamp too — a phone
-  // once booted into two panes of John 3.
   await boot(page);
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     s.addPane(0);
     s.flushConfig();
-    await s.engine.toc(); // FIFO worker queue: the configSave ahead has landed
+    await s.engine.toc();
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
@@ -376,16 +288,10 @@ test("phones clamp a restored multi-pane session to one pane", async ({ page }) 
 });
 
 test("passage navigator is two taps, book then chapter, with no waiting", async ({ page }) => {
-  // Every grid comes from the boot-prefetched TOC, so a book's chapter list is on
-  // screen immediately. There is no verse step — it laid out a whole chapter just
-  // to count verses.
   await boot(page);
   await page.locator(".nav .passage").first().click();
-  // The navigator lists one testament and opens on the one the reader is in (a
-  // fresh profile is at John 3, i.e. the NT), so Joel needs the OT tab first.
   await page.locator('.dialog [data-testament="ot"]').click();
   await page.getByRole("button", { name: "Joel", exact: true }).click();
-  // Joel's three chapters render synchronously — no round trip to the engine.
   await expect(page.locator(".grid.nums button")).toHaveCount(3, { timeout: 1_000 });
   await page.getByRole("button", { name: "3", exact: true }).click();
   await expect(page.locator(".subtitle")).toContainText("Joel 3");
@@ -395,13 +301,10 @@ test("opening a weave splits to its passages; verse clicks stay responsive (free
   page,
 }) => {
   await boot(page);
-  // Weaves is a door inside the hub: card → Weaves page → Browse raises the
-  // library panel. There is no header browse row.
   await page.getByRole("button", { name: "Study", exact: true }).click();
   await page.locator(".ex-card", { hasText: /^Weaves/ }).click();
   await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
   await expect(page.locator("aside.panel")).toBeVisible();
-  // Open the first weave: both endpoint passages must come up on their own.
   await page.locator("aside.panel button.link").first().click();
   await expect(page.locator(".pane canvas")).toHaveCount(2);
   const targets = await page.evaluate(() =>
@@ -416,8 +319,6 @@ test("opening a weave splits to its passages; verse clicks stay responsive (free
   expect(targets[1].verse).not.toBeNull();
   expect(`${targets[0].book} ${targets[0].chapter}`).not.toBe(`${targets[1].book} ${targets[1].chapter}`);
 
-  // Clicking a card's verse links used to spiral the layout effect into an
-  // effect_update_depth_exceeded freeze (~10s) that killed reactivity.
   const verseLink = page.locator("aside.panel button.link", { hasText: /\d+:\d+/ });
   for (const i of [0, 1]) {
     const t0 = Date.now();
@@ -446,8 +347,6 @@ test("backup round-trips through a zip", async ({ page, browser }, testInfo) => 
     const s = (window as any).__plumbline;
     await s.engine.userNoteAdd("John 3:16", "backup probe", "2026-07-25T00:00:00Z");
   });
-  // Backup is its own item in the ≡ menu. This test is about the plain zip,
-  // which is "Backup"; encrypted-backup.spec.ts covers the other.
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Backup", exact: true }).click();
   await page.locator('[data-surface="backup"]').getByRole("button", { name: "Backup", exact: true }).click();
@@ -458,20 +357,14 @@ test("backup round-trips through a zip", async ({ page, browser }, testInfo) => 
   const zipPath = testInfo.outputPath("backup.zip");
   await download.saveAs(zipPath);
 
-  // Restore merges into a device, so it is restored onto ANOTHER one: a fresh
-  // context with storage of its own and no notes.
   const ctx = await browser.newContext({ baseURL: (testInfo.project.use as any).baseURL });
   const other = await ctx.newPage();
   await boot(other);
   await other.getByLabel("Menu").click();
   await other.getByRole("button", { name: "Backup", exact: true }).click();
-  // Mark the current document, then wait until the restore's reload has
-  // actually replaced it (waitForLoadState resolves against the old page).
   await other.evaluate(() => ((window as any).__preRestore = true));
   await other.locator('input[type="file"]').setInputFiles(zipPath);
   await expect
-    // A poll tick landing inside the reload throws "context destroyed" and fails
-    // the poll rather than retrying it.
     .poll(
       async () => other.evaluate(() => (window as any).__preRestore ?? null).catch(() => "navigating"),
       {
@@ -489,22 +382,8 @@ test("backup round-trips through a zip", async ({ page, browser }, testInfo) => 
   await ctx.close();
 });
 
-// ── boot resilience ───────────────────────────────────────────────────────────
-
 test("a warm boot never asks the network for the pack or the engine", async ({ page }) => {
-  // An offline test cannot tell depot-served from service-worker-served: it passes
-  // either way, so it goes green against a boot that still depends on the SW being
-  // in its path. The sharp observable is the REQUEST, not the response — a bare
-  // fetch the SW answers from its cache still issues a request, while bytes the
-  // depot holds are read from storage and no request is made at all. So counting
-  // requests on a warm boot separates the two, with the SW left registered.
-  //
-  // page.on("request") is deliberate: it reports requests made inside the engine
-  // worker, where this happens. CDP does not — a dedicated worker is another target.
   await boot(page);
-  // Let the background stages finish on the first visit, so their bytes are in the
-  // depot before the warm boot being measured. `stage2 load` in the trace is the
-  // signal that stage 2 landed, rather than a guessed sleep.
   await expect
     .poll(
       async () =>
@@ -516,16 +395,11 @@ test("a warm boot never asks the network for the pack or the engine", async ({ p
       { timeout: 90_000 },
     )
     .toBe(true);
-  await page.waitForTimeout(1_500); // the shell precache runs at the next idle
+  await page.waitForTimeout(1_500);
 
   const asked: string[] = [];
   const listener = (r: { url: () => string }) => {
     const u = new URL(r.url());
-    // Nothing is exempt, the manifest included: it is the one pack file with no
-    // version in its URL, so boot had to ask the network for it and a stalled radio
-    // cost the SW's 3.5 s timebox before the app opened. The pin replaced it. The
-    // live manifest is still fetched once per session by the reconciler, but off the
-    // boot path — which is why this measures only up to the point there is text.
     if (u.pathname.includes("/pack/") || u.pathname.endsWith(".wasm")) asked.push(u.pathname);
   };
   page.on("request", listener);
@@ -534,11 +408,7 @@ test("a warm boot never asks the network for the pack or the engine", async ({ p
     await page.reload();
     await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/);
-    // Snapshot here: text is on screen, so everything to this point came from
-    // storage. What the reconciler fetches afterwards is off the critical path.
     untilText = [...asked];
-    // The background stages must be depot hits too, or the reader pays for
-    // Strong's and the cross-references again on every launch.
     await expect
       .poll(
         async () =>
@@ -568,15 +438,6 @@ test("a warm boot never asks the network for the pack or the engine", async ({ p
 });
 
 test("read pack files are freed, and the reader can still author afterwards", async ({ page }) => {
-  // The WASI shim's File constructor copies what it is handed, so the in-memory
-  // home kept a second copy of every pack byte (~37 MB for the corpus cache alone).
-  // Files whose single reader has finished are dropped.
-  //
-  // Eviction is restricted to data/ because `persistUserData` derives deletions by
-  // diffing the home against IndexedDB: anything evicted from a user directory is
-  // permanently deleted from the reader's storage on their next authoring write.
-  // data/kjv-notes.jsonl must survive too, since `load_study` re-reads it on every
-  // one of those writes.
   await boot(page);
   await expect
     .poll(
@@ -594,22 +455,17 @@ test("read pack files are freed, and the reader can still author afterwards", as
     const trace: [string, number][] = await (window as any).__plumbline.rpc.bootTrace();
     return trace.filter(([l]) => l.startsWith("home evict")).reduce((s, [, kb]) => s + kb, 0);
   });
-  // The corpus cache alone is ~36 MB; Strong's and the overlay add ~3.7 MB.
   expect(freedKb, "eviction freed suspiciously little — is it finding the nodes at all?").toBeGreaterThan(
     30_000,
   );
 
   const after = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
-    // Authoring makes load_study rebuild all study data from the home — the moment
-    // an over-eager eviction shows up.
     await s.engine.userNoteAdd("Gen 1:1", "eviction probe", "2026-07-28T00:00:00Z");
     const [weaves, threads, mine, margin] = await Promise.all([
       s.engine.weaves(),
       s.engine.threads(),
       s.engine.userNotes(),
-      // The margin notes come from data/kjv-notes.jsonl, which eviction must never
-      // touch. Gen 1:4 has one.
       s.engine.verseNotes("Gen 1:4"),
     ]);
     return {
@@ -624,21 +480,12 @@ test("read pack files are freed, and the reader can still author afterwards", as
   expect(after.mine, "the reader's own note did not survive the study reload").toContain("eviction probe");
   expect(after.margin, "the 1769 margin notes are gone — data/kjv-notes.jsonl was evicted").toContain("Heb.");
 
-  // And the text still pages: the corpus decodes out of wasm memory, not the node
-  // that was dropped.
   await page.evaluate(() => (window as any).__plumbline.navigate(0, "Rev", 22));
   await expect(page.locator(".subtitle")).toHaveText(/Revelation 22/, { timeout: 30_000 });
 });
 
 test("checking for an update cannot poison the cached shell", async ({ page }) => {
-  // The bug: the update check fetched index.html as data and the SW's network-first
-  // branch cached every ok response, so merely asking whether an update existed
-  // wrote a newer shell whose /assets/* were absent, and the next offline launch
-  // white-screened. Two rules now hold — no-store responses are never cached, and
-  // index.html is cached only for a real navigation, recognised by PATHNAME (keyed
-  // on the full URL, `?as-data-probe` sailed past).
   await boot(page);
-  // The refusals only mean anything if the worker is in the request path at all.
   await expect
     .poll(async () => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 })
     .toBe(true);
@@ -646,7 +493,6 @@ test("checking for an update cannot poison the cached shell", async ({ page }) =
   const { controlMs, noStoreCached, dataDocCached } = await page.evaluate(async () => {
     const cache = await caches.open("plumbline-v1");
     const seen = (u: string) => cache.match(u, { ignoreVary: true }).then((h) => !!h);
-    /** Wait up to `ms` for `u` to appear; the wait it actually took, or null. */
     const settle = async (u: string, ms: number): Promise<number | null> => {
       const t0 = performance.now();
       for (;;) {
@@ -656,21 +502,13 @@ test("checking for an update cannot poison the cached shell", async ({ page }) =
       }
     };
 
-    // Do not read the cache straight after the fetch: the SW's cache.put is
-    // fire-and-forget, so an immediate cache.match measures the race and not the
-    // rule — that is how this passed on chromium against the live bug. The window is
-    // derived from this machine, not a constant: a response the worker IS supposed
-    // to cache is timed on its way in, then a refused one gets ten times that long
-    // to show up anyway.
     const control = new URL("icon.svg?control-probe", location.href).href;
     await fetch(control).catch(() => {});
     const controlMs = await settle(control, 20_000);
     const grace = Math.max(1_000, (controlMs ?? 1_000) * 10);
 
-    // A no-store request for something not otherwise stored.
     const probe = new URL("icon.svg?no-store-probe", location.href).href;
     await fetch(probe, { cache: "no-store" }).catch(() => {});
-    // index.html asked for as data, the exact shape the update check used.
     const asData = new URL("index.html?as-data-probe", location.href).href;
     await fetch(asData).catch(() => {});
     return {
@@ -691,14 +529,6 @@ test("checking for an update cannot poison the cached shell", async ({ page }) =
 });
 
 test("a shared deep link does not strand its own copy of the shell", async ({ page }) => {
-  // Navigations were cached under the URL requested, so every distinct deep link
-  // accumulated its own index.html that the sweep never touched (un-versioned
-  // entries are exempt). Offline, that stale copy named a bundle since pruned: a
-  // white screen for shared links only, while the plain app worked.
-  //
-  // Boot first. On a first visit the SW is not controlling the page, so the
-  // navigation never reaches its fetch handler and no entry is written whatever the
-  // key logic does — the test would prove nothing.
   await boot(page);
   await expect
     .poll(async () => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 })
@@ -716,19 +546,8 @@ test("a shared deep link does not strand its own copy of the shell", async ({ pa
 });
 
 test("the whole shell is stored after one visit, not just what this page loaded", async ({ page }) => {
-  // A precache driven by this page's resource timeline stored whatever happened to
-  // load, so a chunk imported lazily for a screen the reader had not opened was
-  // simply missing offline. The build emits the shell's exact file list instead,
-  // and this asserts the depot holds all of it.
   await boot(page);
 
-  // The precache runs at the first idle — which on WebKit, with no
-  // `requestIdleCallback`, is a 1.2 s timer, and then a dozen fetches on a CI
-  // runner busy with three other workers. So poll for the files rather than
-  // sleep a fixed 1.5 s and look once: that was the fixed-ceiling trap
-  // (CLAUDE.md), and it went red twice in a row on a loaded runner, 2026-09-11.
-  // The property is unchanged — a chunk the manifest does not list is never
-  // fetched at all, so the poll never sees it arrive and the test still fails.
   const total = await page.evaluate(
     async () => ((await (await fetch("shell-manifest.json")).json()).files as string[]).length,
   );
@@ -752,11 +571,6 @@ test("the whole shell is stored after one visit, not just what this page loaded"
 });
 
 test("the engine worker measures with the real reader font, not a fallback", async ({ page }) => {
-  // Layout is measured in the worker over an OffscreenCanvas, so it needs the real
-  // EB Garamond in its own FontFaceSet: with a fallback face it measures different
-  // advance widths than the main thread paints, and lines wrap where they are not
-  // drawn. That failure is silent by design, which is why it needs a test. Also
-  // pins that the worker's FontFace path accepts woff2 at all.
   await boot(page);
   const faces = await page.evaluate(async () => {
     const trace: [string, number][] = await (window as any).__plumbline.rpc.bootTrace();
@@ -766,10 +580,6 @@ test("the engine worker measures with the real reader font, not a fallback", asy
 });
 
 test("a first visit never parses the corpus — the pack ships the cache", async ({ page }) => {
-  // Every test starts on empty storage, so this is a first visit. Parsing ~19 MB of
-  // JSONL here cost 8.4 s on a real phone; the pack ships a prebuilt idxcache
-  // instead (hydrate `web-cache`, stamped mtime 0 as the browser WASI shim reports).
-  // If it stops shipping or stops validating, the label flips and this fails.
   await boot(page);
   const label = await page.evaluate(async () => {
     const trace: [string, number][] = await (window as any).__plumbline.rpc.bootTrace();
@@ -779,14 +589,10 @@ test("a first visit never parses the corpus — the pack ships the cache", async
 });
 
 test("background loading never starves the reader (worker-thread scheduling)", { tag: "@perf" }, async ({ page }) => {
-  // Stage-2 data and the analytics warm-up run on the one thread that also answers
-  // layout, so they must stay chunked with yields. Unchunked, a pane re-layout
-  // queued behind seconds of work and left the reader half-width after a split.
   await boot(page);
   const { worst, chunk } = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     let worst = 0;
-    // Cover the window where stage-2 + the warm steps are running.
     for (let i = 0; i < 24; i++) {
       const t0 = performance.now();
       await s.rpc.layout("John", 3, { font: 18, width: 600 + (i % 5), lineSpacing: 1.35, versePerLine: false });
@@ -797,29 +603,15 @@ test("background loading never starves the reader (worker-thread scheduling)", {
     const steps = trace.filter(([label]) => label.startsWith("warm step")).map(([, ms]) => ms);
     return { worst, chunk: Math.max(0, ...steps) };
   });
-  // Self-calibrating: a queued layout may wait out one background chunk, never the
-  // whole sequence, so the budget follows this machine's own chunk cost and a slow
-  // CI box moves both sides together. A fixed millisecond ceiling does NOT work
-  // here — 1500 ms sat comfortably above a deliberately un-chunked warm.
   expect(worst).toBeLessThan(Math.max(400, chunk * 2.5));
 });
 
-// The companion to the test above, and the reason it needed one: that test derives
-// its budget from the WORST chunk, so a phase that is not sliced at all raises its
-// own ceiling and can never fail it (a 54,859 ms chunk on a phone set that budget
-// to 137 s). This one derives from the MEDIAN instead — one chunk many times the
-// typical one is not a slice but a block, and while it runs the thread answers no
-// layout, no tap and no word study. The floor keeps it from flaking on a GC spike.
-// It is the only guard left against an unsliced background phase, and catches the
-// next one on whatever hardware runs it, without needing a slow device.
 test("no single background chunk may monopolise the engine worker", { tag: "@perf" }, async ({ page }) => {
   await boot(page);
   await settleBackground(page);
 
   const { worst, worstLabel, median, count } = await page.evaluate(async () => {
     const trace: [string, number][] = await (window as any).__plumbline.rpc.bootTrace();
-    // Only the stages that claim to be sliced. The stage-2 Strong's parse is one
-    // synchronous block by construction and is a separate question.
     const chunks = trace.filter(
       ([l]) => l.startsWith("warm step"),
     );
@@ -846,34 +638,23 @@ test("no single background chunk may monopolise the engine worker", { tag: "@per
 });
 
 test("the reader scrolls natively, and the pane follows both ways", async ({ page }) => {
-  // Scrolling is the browser's (a spacer sized to the chapter, canvas sticky on
-  // top), which is where momentum and fling come from on a phone. Guard the wiring:
-  // real scroll range, and scrollTop <-> pane.scrollY tracking both ways.
   await boot(page);
   const scroller = page.locator(".pane .scroll").first();
   await expect
     .poll(async () => scroller.evaluate((el) => el.scrollHeight - el.clientHeight))
     .toBeGreaterThan(100);
 
-  // Native scroll → the pane's state.
   await scroller.evaluate((el) => el.scrollTo(0, 320));
   await expect
     .poll(() => page.evaluate(() => Math.round((window as any).__plumbline.panes[0].scrollY)))
     .toBe(320);
 
-  // The pane's state (keyboard, navigation, verse targeting) → native scroll.
   await page.evaluate(() => ((window as any).__plumbline.panes[0].scrollY = 40));
   await expect.poll(async () => scroller.evaluate((el) => Math.round(el.scrollTop))).toBe(40);
 });
 
 test("a chapter turn never shows the old text under the new name", async ({ page }) => {
-  // The nav strip and header change the instant the reader taps, but the display
-  // list arrives from the worker — holding the previous chapter on the canvas
-  // meanwhile put John's text under a header reading Acts. Slowing the layout makes
-  // that in-between state observable; the verse geometry is what the canvas paints.
   await boot(page);
-  // The first chapter must be on screen before navigating away, or the assertion
-  // below passes vacuously against the bug.
   await expect
     .poll(() => page.evaluate(() => (window as any).__plumbline.paneVerseGeom[0]?.size ?? 0), {
       timeout: 30_000,
@@ -886,42 +667,25 @@ test("a chapter turn never shows the old text under the new name", async ({ page
     s.rpc.layout = (...a: unknown[]) =>
       new Promise((res) => setTimeout(() => orig(...a).then(res), 1_500));
     s.navigate(0, "Rev", 7);
-    await new Promise((r) => setTimeout(r, 500)); // inside the slow window
+    await new Promise((r) => setTimeout(r, 500));
     const staleVerses = s.paneVerseGeom[0]?.size ?? 0;
     s.rpc.layout = orig;
     return { pane: `${s.panes[0].book} ${s.panes[0].chapter}`, staleVerses };
   });
   expect(during.pane).toBe("Rev 7");
-  expect(during.staleVerses).toBe(0); // nothing of the previous chapter left
-  // …and the header shows the book's name, never its OSIS id ("Rev 7").
+  expect(during.staleVerses).toBe(0);
   await expect(page.locator(".subtitle")).toHaveText("Revelation 7", { timeout: 30_000 });
 });
 
 test("Settings can make the app completely offline, and says when it is", async ({ page }) => {
-  // Verifies every pack file is really in the offline cache and fetches whatever is
-  // not: a failed download or an eviction otherwise goes unnoticed until the reader
-  // has no connection.
   await boot(page);
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Settings" }).click();
-  // Offline is a page of Settings.
   await page.locator('[data-settings-open="downloads"]').click();
   const download = page.getByRole("button", { name: "Download everything" });
   if (await download.isVisible().catch(() => false)) await download.click();
   await expect(page.getByText("Everything is on this device")).toBeVisible({ timeout: 120_000 });
 
-  // Not just a label: every file the app actually reads must be on the device.
-  // Checked against the URLs the app itself uses — read from the manifest and keyed
-  // the way the loader keys them (per-file content hash). A test that rebuilds the
-  // URL scheme independently only asserts that two copies of the scheme agree.
-  //
-  // The `optional` files are the other way round: a dictionary or the suggested
-  // weaves this fresh profile never asked for. They are not this device's, so
-  // the survey must not count them and the button must not fetch them. It did
-  // both, and since the prune reclaims a file nobody asked for, Settings asked
-  // for the same 0.7 MB again at every visit (maintainer, 2026-12-12). Can it
-  // fail? Under that code the click above stores them, and `declined` is empty
-  // where every optional path is expected.
   const { missing, declined, optional, rawJsonlShipped } = await page.evaluate(async () => {
     const manifest = await (await fetch("pack/manifest.json")).json();
     const cache = await caches.open("plumbline-v1");
@@ -948,26 +712,17 @@ test("Settings can make the app completely offline, and says when it is", async 
   expect(missing, "these pack files are not on the device").toEqual([]);
   expect(optional.length, "the pack ships optional files").toBeGreaterThan(0);
   expect(declined, "files this device never asked for were downloaded").toEqual(optional);
-  // The raw JSONL left the pack: the corpus cache supersedes it, and with the
-  // JSONL in the home the engine would parse 19 MB and write a 37 MB cache back.
   expect(rawJsonlShipped, "data/kjv.jsonl is back in the pack").toBe(false);
 });
 
 test("the share QR encodes the church, not just the app", async ({ page }) => {
-  // One scan hands over both. The QR is generated at render time, so setting a
-  // church must change what it encodes — a longer payload needs a bigger symbol.
   await boot(page);
-  // Desktop puts the roles bar in the header, phones at the bottom — the
-  // navigation landmark covers both.
   await page.getByRole("navigation").getByRole("button", { name: "Share", exact: true }).click();
   const card = page.locator('[data-surface="share app"]');
   await expect(card).toBeVisible();
   const modulesFor = async () =>
-    // The code, which follows the gear glyph in the card.
     card.locator("svg").last().getAttribute("viewBox").then((v) => Number(v!.split(" ")[2]));
   const plain = await modulesFor();
-  // The card shows the host, never the full link — with a church attached the URL
-  // runs off a phone screen.
   await expect(card).toContainText("plumblinebible.org");
 
   await page.evaluate(() =>
@@ -981,35 +736,26 @@ test("the share QR encodes the church, not just the app", async ({ page }) => {
   expect(await modulesFor()).toBeGreaterThan(plain);
 });
 
-// Sharing a passage is a QR carrying the passage, not a share sheet carrying a wall
-// of text: what the person in front of you scans must land in the reader at the verse.
 test("Present shares the passage as a QR whose link opens at the first verse", async ({ page }) => {
   await boot(page);
-  // Through the Share screen, which is where Present is raised now that the
-  // welcome's "Sharing the gospel" path is gone.
   await page.getByRole("navigation").getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "The Gospel", exact: true }).click();
-  // The gospel default for an English reader (per-language since v0.69.0).
   await expect(page.locator(".present .title")).toContainText("How to Be Saved");
 
-  // Record what the copy button hands over, without needing clipboard perms.
   await page.evaluate(() => {
     (window as any).__copied = [];
     navigator.clipboard.writeText = async (t: string) => void (window as any).__copied.push(t);
   });
 
-  // Present's own Share, not the header's.
   await page.locator(".present .sharebtn").click();
   await expect(page.locator(".sharesheet svg")).toBeVisible();
   await page.getByRole("button", { name: "Copy the passages" }).click();
 
   const copied: string = await page.evaluate(() => (window as any).__copied[0]);
-  // The link carries the thread's first verse, url-encoded ("Rom 3:23").
   expect(copied).toMatch(/[?&]at=Rom\+3%3A23/);
   expect(copied).toContain("For all have sinned");
 });
 
-// The receiving half of that QR: the link must actually land on the verse.
 test("a shared passage link opens the reader at its verse", async ({ page }) => {
   await page.goto("/?at=Ps+23%3A1");
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
@@ -1020,36 +766,23 @@ test("a shared passage link opens the reader at its verse", async ({ page }) => 
   });
   expect(where[0].book).toBe("Ps");
   expect(where[0].chapter).toBe(23);
-  // And the address bar is left clean, like every other shared parameter.
   expect(await page.evaluate(() => location.search)).toBe("");
 });
 
-// Every versioned URL is content-addressed, so an update adds an entry beside the
-// old one; with nothing removing the old, three data updates stranded three whole
-// ~12 MB packs on the device.
 test("updating sweeps the versions this build no longer uses", async ({ page }) => {
   await boot(page);
-  // The pin names every file in the manifest and is written the moment the engine
-  // opens, long before stage 2, the analysis pack and the other languages' corpora
-  // have finished downloading. Without both settles the last assertion here ("every
-  // file the pin names survived the sweep") reports prune for a file that had simply
-  // not arrived yet.
   await settleBackground(page);
   await settleDepot(page);
-  // Let the real boot-time sweep finish first, so this test's seeding isn't
-  // racing it and the counts below are its own doing.
   await page.evaluate(() => (window as any).__plumbline.sweepCaches());
 
   const before = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const c = await caches.open("plumbline-v1");
     const put = (u: string) => c.put(new Request(u), new Response("x"));
-    // A whole previous pack, a previous wasm, and a superseded hashed bundle.
     await put(location.origin + "/pack/data/kjv.jsonl.gz?v=OLDPACK");
     await put(location.origin + "/pack/manifest.json?v=OLDPACK");
     await put(location.origin + "/plumbline_ffi.wasm?v=OLDBUILD");
     await put(location.origin + "/assets/index-DEADBEEF.js");
-    // Entries that must survive: the un-versioned shell.
     await put(location.origin + "/index.html");
     void s;
     return (await c.keys()).map((r: Request) => r.url.replace(location.origin, ""));
@@ -1063,42 +796,28 @@ test("updating sweeps the versions this build no longer uses", async ({ page }) 
     const c = await caches.open("plumbline-v1");
     return (await c.keys()).map((r: Request) => r.url.replace(location.origin, ""));
   });
-  // Superseded versions gone...
   expect(after).not.toContain("/pack/data/kjv.jsonl.gz?v=OLDPACK");
   expect(after).not.toContain("/pack/manifest.json?v=OLDPACK");
   expect(after).not.toContain("/plumbline_ffi.wasm?v=OLDBUILD");
   expect(after).not.toContain("/assets/index-DEADBEEF.js");
-  // ...and nothing else was collateral: the shell and every file the pin names must
-  // survive, or the next launch is broken or offline-dead. The keep-set is the pin
-  // plus the shell manifest, which is what lets per-file hashes work and reclaims a
-  // file dropped from the pack entirely.
   expect(after).toContain("/index.html");
   const pinned = await page.evaluate(async () => {
     const hit = await caches.match(new URL("__depot/pack-pin.json", location.href).href, {
       ignoreVary: true,
     });
     const pin = hit ? await hit.json() : null;
-    // Only the files the pin names. An `optional` file the reader never asked for
-    // is listed without a url — the pin saying the device does not have it — and
-    // prune is right not to keep it.
     return (pin?.files ?? [])
       .filter((f: { url?: string }) => f.url)
       .map((f: { url: string }) => "/" + f.url);
   });
-  // A floor, not a count: this only asserts a pin exists and names the whole pack —
-  // the loop below is the real check. Kept well under the true file count so that
-  // dropping an artifact does not fail here for no reason.
   expect(pinned.length, "there should be a pin naming the pack after a boot").toBeGreaterThan(30);
   for (const u of pinned) expect(after, `prune deleted a pinned pack file: ${u}`).toContain(u);
-  // The bundle this page is actually running must still be cached.
   const running = await page.evaluate(
     () => document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')!.src,
   );
   expect(after).toContain(new URL(running).pathname);
 });
 
-// A deploy landed while this session stayed open. Driven through the real checker
-// with a stubbed manifest, so it exercises the build comparison, not just the flag.
 test("a new deploy offers an update, and only when the build really changed", async ({ page }) => {
   await boot(page);
   const realFetch = "__realFetch";
@@ -1106,10 +825,6 @@ test("a new deploy offers an update, and only when the build really changed", as
     (window as any)[k] = window.fetch.bind(window);
   }, realFetch);
 
-  // Same build deployed → no toast; a checker that always fires nags every reader on
-  // every resume. The signal is the shell manifest's `buildId`, not a regex over
-  // index.html — scraping the document made the SW cache a newer shell whose bundles
-  // did not exist yet.
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const live = await (await (window as any).__realFetch("shell-manifest.json")).json();
@@ -1118,7 +833,6 @@ test("a new deploy offers an update, and only when the build really changed", as
   });
   await expect(page.locator(".toast.update")).toHaveCount(0);
 
-  // A different build id → the offer appears.
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     window.fetch = async () => new Response(JSON.stringify({ buildId: "NEWBUILD", files: [] }));
@@ -1126,12 +840,6 @@ test("a new deploy offers an update, and only when the build really changed", as
   });
   await expect(page.locator(".toast.update")).toBeVisible();
   await expect(page.locator(".toast.update")).toContainText("A new version is ready");
-  // On a phone the offer is one line beside its button (a folded Pixel showed
-  // it squeezed, 2026-12-05). Can it fail? The toast was fixed at `left: 50%`
-  // and shifted back, which gives a shrink-to-fit box half the screen: 195px
-  // of 390, less than the sentence, the button and the close mark need, so the
-  // sentence broke over lines and its box was two or three lines tall.
-  // Centred between both edges it has the whole width and stays on one.
   const was = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
   const words = page.locator(".toast.update span");
@@ -1141,11 +849,9 @@ test("a new deploy offers an update, and only when the build really changed", as
   expect(Math.abs(box.x + box.width / 2 - 195), "and the toast is centred").toBeLessThan(2);
   await page.setViewportSize(was);
 
-  // Dismissing leaves the reader where they were — no reload.
   await page.locator(".toast.update .dismiss").click();
   await expect(page.locator(".toast.update")).toHaveCount(0);
 
-  // Taking it reloads.
   await page.evaluate(() => (window as any).__plumbline.checkForUpdate(true));
   await expect(page.locator(".toast.update")).toBeVisible();
   await Promise.all([
@@ -1155,32 +861,21 @@ test("a new deploy offers an update, and only when the build really changed", as
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
 });
 
-// A stranger's query string is untrusted input: a nonsense `at` must be rejected
-// outright. Staying on John proves little on its own, since the link dispatcher
-// discards an unparseable ref anyway — the signal is the address bar, because the
-// shell strips the query only once it has consumed something from it.
 test("a bogus at= parameter is rejected, not merely survived", async ({ page }) => {
   await page.goto("/?at=javascript%3Aalert(1)");
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 
   const book = await page.evaluate(() => (window as any).__plumbline.panes[0].book);
-  expect(book).toBe("John"); // the default landing, untouched
+  expect(book).toBe("John");
   expect(await page.evaluate(() => location.search)).toContain("at=");
 });
 
 test("the phone top bar stays on one row, search behind a glass", async ({ page }) => {
-  // Welcome + Church + Share + Search + ≡ wrapped onto a second row on a phone.
-  // Search is an icon and a door to its own screen, so it never takes the row.
   await page.setViewportSize({ width: 390, height: 844 });
   await boot(page);
   await page.evaluate(() =>
     (window as any).__plumbline.setChurch({ name: "Grace Bible Church", info: "", url: "https://example.org" }),
   );
-  // "One row" means the visible children share a row as each other, compared among
-  // themselves: measuring against the header's own top also asserts a bar height,
-  // and goes red the moment the bar is deliberately made taller. display:none
-  // children are skipped — their all-zero rects would drag the spread to the full
-  // bar height whatever the layout did.
   const oneRow = () =>
     page.locator("header").evaluate((h) => {
       const tops = [...h.children]
@@ -1190,8 +885,6 @@ test("the phone top bar stays on one row, search behind a glass", async ({ page 
     });
   await expect.poll(oneRow).toBe(true);
 
-  // The bar carries no field: the glass is a door to the search screen. What matters
-  // here is that it is reachable on a phone and leaves the one-row promise intact.
   await expect(page.locator("header").getByRole("searchbox")).toHaveCount(0);
   await page.getByLabel("Open search").click();
   await expect(page.getByRole("searchbox")).toBeFocused();
@@ -1199,10 +892,6 @@ test("the phone top bar stays on one row, search behind a glass", async ({ page 
   await expect(page.locator('[data-surface="search results"]')).toContainText("result");
 });
 
-// The Check button once read the engine through `session.engine`, the console/e2e
-// proxy, which returns a promise — so `score.accuracy` was undefined and every
-// check reported "0% recalled", even a verbatim copy. Drives the real UI, so a
-// regression in either the wiring or the scoring fails here.
 test("checking a typed recall scores it (a perfect copy is 100%)", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
@@ -1223,21 +912,11 @@ test("checking a typed recall scores it (a perfect copy is 100%)", async ({ page
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.locator(".accuracy")).toHaveText("100% recalled");
 
-  // A second check must rescore, not leave the first score on screen. Pinned to the
-  // exact figure because `not.toHaveText("100% recalled")` also passes when
-  // `.accuracy` is missing, greeting a silently cleared score as a success. This
-  // answer shares one of John 3:16's 25 words: 4%.
   await page.locator("textarea").fill("nothing like the verse at all");
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.locator(".accuracy")).toHaveText("4% recalled");
 });
 
-// A reader who pauses to think must not lose their work. `nowStamp()` is
-// second-granularity and lands in the read-through cache key, so the due-list read
-// minted a fresh key every second, fell back to [], and re-ran the reset effect —
-// clearing the textarea and dropping the mode back to "First letters" about once a
-// second. The 2.5 s dwell is not a performance budget but a span that must straddle
-// the one-second boundary that churn ran on.
 test("a typed recall survives a pause and a background study refresh", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
@@ -1260,8 +939,6 @@ test("a typed recall survives a pause and a background study refresh", async ({ 
   await expect(page.locator(".modes button", { hasText: "Type it" })).toHaveClass(/checked/);
   await expect(page.locator(".pos")).toHaveText("1 / 1");
 
-  // Authoring landing mid-drill drops every cached study read. The drill must
-  // keep its place, its mode and its text through that too.
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     await s.engine.memoryAdd("Ps 1:1", new Date().toISOString());
@@ -1269,15 +946,10 @@ test("a typed recall survives a pause and a background study refresh", async ({ 
   await expect(page.locator("textarea")).toHaveValue(drilled);
   await expect(page.locator(".pos")).toHaveText("1 / 1");
 
-  // Still live, not merely frozen: it scores.
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.locator(".accuracy")).toHaveText("100% recalled");
 });
 
-// Through the picker, not the engine: commit() read `start`/`throughRef` after
-// close() had nulled the state they derive from, so every attempt toasted "null or
-// invalid argument" with no card written. The test below, which seeds via
-// memoryAddPassage directly, sails straight past that.
 test("the passage picker actually files the card it names", async ({ page }) => {
   await boot(page);
   await page.evaluate(() => {
@@ -1285,13 +957,9 @@ test("the passage picker actually files the card it names", async ({ page }) => 
   });
   await expect(page.getByText("Tap the verse this passage ends on.")).toBeVisible();
   await page.locator(".sheet .grid button", { hasText: /^3$/ }).click();
-  // The button and the toast say the book's name, as the verse menu's Memorize
-  // does (e2e/display-names.spec.ts); the card below keeps the refKey.
   await page.getByRole("button", { name: "Memorize Psalms 23:1–3" }).click();
 
-  // The toast names the passage rather than reporting an engine error...
   await expect(page.locator(".toast")).toHaveText("Memorizing Psalms 23:1–3");
-  // ...and the card is really on disk, spanning the range that was picked.
   const cards = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const cov = await s.engine.memoryCoverage(new Date().toISOString());
@@ -1300,14 +968,8 @@ test("the passage picker actually files the card it names", async ({ page }) => 
   expect(cards).toEqual(["Ps 23:1–3"]);
 });
 
-// Copy passage…: the same picker, ending a run of verses that lands on the
-// clipboard in the reader's copy shape. Driven through the menu and the picker,
-// not the engine, so the copy mode's own commit path is what runs. Also the
-// place that checks a copied reference carries no edition in brackets — the
-// `(KJV)` suffix was dropped on 2026-11-03.
 test("Copy passage… puts the run on the clipboard, with no edition after the reference", async ({ page }) => {
   await boot(page);
-  // Record what the copy hands over, without needing clipboard perms.
   await page.evaluate(() => {
     (window as any).__copied = [];
     navigator.clipboard.writeText = async (t: string) => void (window as any).__copied.push(t);
@@ -1319,19 +981,14 @@ test("Copy passage… puts the run on the clipboard, with no edition after the r
   await page.getByRole("button", { name: "Copy Psalms 23:1–3" }).click();
   await expect(page.locator(".toast")).toHaveText("Copied");
 
-  // Waited on the recorder, not the toast: the toast is written AFTER the
-  // clipboard, and the second copy below would otherwise read a toast the first
-  // copy left on screen and look at the clipboard before anything was written.
   const copies = () => page.evaluate(() => (window as any).__copied.length as number);
   await expect.poll(copies).toBe(1);
   const copied: string = await page.evaluate(() => (window as any).__copied[0]);
-  // One paragraph, first verse to last, the passage reference after it.
   expect(copied).toContain("The LORD is my shepherd");
   expect(copied).toContain("He restoreth my soul");
   expect(copied).toMatch(/ — Psalms 23:1–3$/);
   expect(copied).not.toContain("(KJV)");
 
-  // And the single-verse copy from the same menu, which shares the shape.
   await page.evaluate(() => {
     (window as any).__plumbline.contextMenu = { x: 40, y: 180, refKey: "Ps 23:1" };
   });
@@ -1341,4 +998,3 @@ test("Copy passage… puts the run on the clipboard, with no edition after the r
   expect(one).toMatch(/ — Psalms 23:1$/);
 });
 
-// A passage in the hub and its drill: e2e/memorize-passage.spec.ts.

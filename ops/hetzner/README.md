@@ -71,7 +71,7 @@ the other's IPv4 there, and a box can get its certificates before DNS names
 it at all: every challenge lands on the box DNS does name and is forwarded.
 `journalctl -u caddy -f` shows the four names being obtained.
 
-**The first copy.** A box in DNS with nothing in `/srv/plumbline` serves 404s
+A box in DNS with nothing in `/srv/plumbline` serves 404s
 to half the readers, so a new box is filled before its records go in, by hand
 from the live one (the release user cannot read the site back, so this goes
 through `deploy` both ways):
@@ -184,7 +184,7 @@ ops/hetzner/caddyfile.sh <other box IPv4> | ssh deploy@<host> 'sudo cp /etc/cadd
 BACKEND=<host> ops/hetzner/check-site.sh https://plumblinebible.org   # headers, DNS, availability
 ```
 
-on each box. [caddyfile.sh](caddyfile.sh) prints the `content:` block of
+Run it on each box. [caddyfile.sh](caddyfile.sh) prints the `content:` block of
 cloud-init.yaml with `:80` replaced by the four hostnames and the challenge
 forward pointed at the other box, which is exactly what a live box runs. The
 inline scripts in `apps/web/index.html` (the
@@ -195,7 +195,7 @@ policy; edit either and its hash must follow (the spec prints the new one).
 
 `.github/workflows/site-check.yml` runs the same check every morning (07:17
 UTC, after the boxes' unattended upgrade), once per box, and can be run by
-hand from the Actions tab. GitHub emails a failure. It checks the .org only:
+hand from the Actions tab. A failure is emailed by GitHub. It checks the .org only:
 the .ch is the same boxes and files under another name, so the .org passing
 covers it. It fails when:
 

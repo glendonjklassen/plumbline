@@ -1,15 +1,3 @@
-//! `plumbline-hydrate` — assemble and verify the Plumbline data pack into a home.
-//!
-//! The reader needs only `kjv.jsonl` + `strongs.json` (+ optional notes and the
-//! Strong's derivation families). The offline
-//! pipeline (`data-prep/README.md`) produces them; this tool places them into a
-//! home and verifies each by loading it through the same code the app uses,
-//! rather than guessing from file presence.
-//!
-//! Usage:
-//!   plumbline-hydrate check [--home <dir>]        # inspect a home (default: resolved)
-//!   plumbline-hydrate copy  --from <dir> [--to <dir>]   # copy the pack, then verify
-
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -17,17 +5,8 @@ use plumbline_core::canon::TOKENIZATION_VERSION;
 use plumbline_core::i18n::Lang;
 use plumbline_core::{akjv, corpus, home, notes, strongs};
 
-/// The pack files that belong to no particular language, relative to a home.
-/// The per-language ones come from the registry — see [`language_files`].
-const CORE_FILES: &[(&str, bool)] = &[("data/kjv-notes.jsonl", false)];
+const CORE_FILES: &[(&str, bool)] = &[("data/strongs.json", true), ("data/kjv-notes.jsonl", false)];
 
-/// Every file a language's row names: its corpus, its Strong's dictionary, its
-/// modernization. The bool is "the reader is broken without it".
-///
-/// Derived from the registry rather than hand-written, so a language added to the
-/// core cannot be silently left out of a hydrated home. Only English's files are
-/// required — without another language's text the engine falls back to the KJV,
-/// exactly as it does for a web reader who has not downloaded it.
 fn language_files() -> Vec<(String, bool)> {
     let mut out = Vec::new();
     for lang in Lang::ALL {
@@ -36,28 +15,14 @@ fn language_files() -> Vec<(String, bool)> {
         if let Some(c) = &spec.corpus {
             out.push((format!("data/{}", c.file), required));
         }
-        if let Some(l) = spec.lexicon {
-            out.push((format!("data/{}", l.file), required));
-        }
         if let Some(m) = spec.modernization {
-            // Never required: it is a toggle. The packed sibling comes too — the
-            // loader prefers it (`akjv::akjvb_path`) and falls back to the JSONL,
-            // so copying only one of the two is a silent parse on every launch.
             out.push((format!("data/{m}"), false));
             out.push((format!("data/{}", akjv::akjvb_path(Path::new(m)).display()), false));
         }
     }
     out
 }
-/// Optional study data, copied when the source home has it.
-const STUDY_FILES: &[&str] = &[
-    // Strong's derivation families, decided offline (data-prep/strongs/).
-    "data/derivation-families.json",
-];
-/// Authored / seed content copied as whole directories: the user's weaves,
-/// threads, tags and the suggested-weave review queue, so a fresh home opens with
-/// the stock study aids instead of an empty reader. Not the whole user subtree —
-/// notes, memory and reading are the reader's alone and are never seeded.
+const STUDY_FILES: &[&str] = &["data/derivation-families.json"];
 const USER_DIRS: &[&str] = &["weaves", "suggested", "threads", "tags"];
 
 fn main() -> ExitCode {
@@ -86,10 +51,6 @@ fn main() -> ExitCode {
                 }
             }
         }
-        // The language registry as one JSON object on stdout, for the build
-        // scripts: `scripts/build-web-pack.mjs` needs per-language files and
-        // roles, and Node cannot read a Rust static, so it asks rather than
-        // duplicating the table. No generated file to drift.
         "languages" => {
             println!("{}", plumbline_core::i18n::registry_json());
             ExitCode::SUCCESS
@@ -104,9 +65,6 @@ fn main() -> ExitCode {
                 s.push(".idxcache");
                 PathBuf::from(s)
             });
-            // Stamped mtime 0: the browser WASI shim reports 0 for every file, so
-            // the cache validates on the web's first boot (native runtimes see a
-            // real mtime and correctly ignore it).
             match corpus::build_cache_stamped(&data, &out, 0) {
                 Ok(()) => {
                     println!("wrote {} (web-stamped idxcache)", out.display());
@@ -119,8 +77,6 @@ fn main() -> ExitCode {
             }
         }
         "akjvb" => {
-            // Pack the plain-English overlay: 46k spans over only ~3k distinct
-            // replacement phrases, so interned each is three small integers.
             let Some(from) = flag("--from") else {
                 eprintln!("akjvb needs --from <akjv.jsonl> [--out <file>]");
                 return ExitCode::from(2);
@@ -202,15 +158,8 @@ fn resolve_home() -> PathBuf {
     }
 }
 
-/// Copy every pack file that exists under `from` into `to`, creating `to/data`.
-///
-/// Pack files land atomically (temp sibling → rename) so a crash mid-copy cannot
-/// leave a truncated file. The authored dirs are seeded without ever overwriting
-/// an existing file — those hold the user's own study aids.
 fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to.join("data"))?;
-    // Refuse to copy a home onto itself — that truncates the source and destroys
-    // the pack. Canonicalize so different spellings of one directory are caught.
     if let (Ok(f), Ok(t)) = (from.canonicalize(), to.canonicalize()) {
         if f == t {
             return Err(std::io::Error::new(
@@ -243,8 +192,6 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
             copied += 1;
         }
     }
-    // Seed the authored-content directories, never clobbering what the user
-    // already has there.
     for dir in USER_DIRS {
         let src = from.join(dir);
         if src.is_dir() {
@@ -262,10 +209,6 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Copy `src` over `dst` atomically: stream into a hidden temp sibling in the
-/// destination directory, fsync, close, then rename into place (a rename within
-/// one directory is atomic), so a crash mid-copy never leaves a truncated pack
-/// file. Returns the number of bytes copied.
 fn copy_atomic(src: &Path, dst: &Path) -> std::io::Result<u64> {
     let name = dst.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "out".to_string());
     let tmp = dst.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
@@ -276,22 +219,16 @@ fn copy_atomic(src: &Path, dst: &Path) -> std::io::Result<u64> {
             let n = std::io::copy(&mut reader, &mut writer)?;
             writer.sync_all()?;
             n
-            // writer drops (closes) here — Windows will not replace a file that
-            // still has an open handle.
         };
         std::fs::rename(&tmp, dst)?;
         Ok(bytes)
     })();
     if result.is_err() {
-        let _ = std::fs::remove_file(&tmp); // best-effort cleanup on failure
+        let _ = std::fs::remove_file(&tmp);
     }
     result
 }
 
-/// Recursively seed `src` into `dst` without ever overwriting an existing file
-/// (these directories hold user-authored content). `rel` is the
-/// destination-relative prefix used for messages. Returns `(copied, skipped)`,
-/// printing each skipped file so nothing is silently left stale.
 fn seed_dir_all(src: &Path, dst: &Path, rel: &str) -> std::io::Result<(usize, usize)> {
     std::fs::create_dir_all(dst)?;
     let (mut copied, mut skipped) = (0, 0);
@@ -317,8 +254,6 @@ fn seed_dir_all(src: &Path, dst: &Path, rel: &str) -> std::io::Result<(usize, us
     Ok((copied, skipped))
 }
 
-/// Load each tier through the real code and report status. Exit FAILURE only if
-/// a required core file is missing or unreadable.
 fn check(home: &Path) -> ExitCode {
     println!("home: {}", home.display());
     println!("tokenization: {TOKENIZATION_VERSION}\n");
@@ -326,9 +261,6 @@ fn check(home: &Path) -> ExitCode {
     let mut core_ok = true;
 
     println!("Reader (core):");
-    // One loop over the registry, so a language added to the core is reported
-    // here by having been added. English is required; every other text is
-    // optional, since a reader without it falls back to the KJV.
     for lang in Lang::ALL {
         let file = lang.corpus().file;
         if !lang.has_own_corpus() && lang != Lang::En {
@@ -369,7 +301,6 @@ fn check(home: &Path) -> ExitCode {
     }
 }
 
-/// Human-readable byte size.
 fn human(bytes: u64) -> String {
     const U: [&str; 4] = ["B", "KB", "MB", "GB"];
     let mut v = bytes as f64;
@@ -390,7 +321,6 @@ mod tests {
     use super::*;
     use std::fs;
 
-    /// A unique-per-process scratch dir under the OS temp dir.
     fn scratch(tag: &str) -> PathBuf {
         std::env::temp_dir().join(format!("plumbline-hydrate-{}-{tag}", std::process::id()))
     }
@@ -404,7 +334,6 @@ mod tests {
         let err = copy(&dir, &dir).unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
 
-        // Different spellings of the same directory are caught too.
         let err = copy(&dir.join("."), &dir).unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
 
@@ -417,13 +346,11 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         let (from, to) = (root.join("from"), root.join("to"));
 
-        // Pack file: should be (atomically) replaced on re-copy.
         fs::create_dir_all(from.join("data")).unwrap();
         fs::write(from.join("data").join("kjv.jsonl"), "new pack").unwrap();
         fs::create_dir_all(to.join("data")).unwrap();
         fs::write(to.join("data").join("kjv.jsonl"), "old pack").unwrap();
 
-        // Authored dir: existing files are the user's — keep them.
         fs::create_dir_all(from.join("weaves")).unwrap();
         fs::write(from.join("weaves").join("a.json"), "seeded").unwrap();
         fs::write(from.join("weaves").join("b.json"), "fresh").unwrap();
@@ -436,7 +363,6 @@ mod tests {
         assert_eq!(fs::read_to_string(to.join("weaves").join("a.json")).unwrap(), "mine");
         assert_eq!(fs::read_to_string(to.join("weaves").join("b.json")).unwrap(), "fresh");
 
-        // No temp files left behind by the atomic copies.
         let leftovers: Vec<_> = fs::read_dir(to.join("data"))
             .unwrap()
             .flatten()

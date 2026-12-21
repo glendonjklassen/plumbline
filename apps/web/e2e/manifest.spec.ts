@@ -3,49 +3,6 @@ import { readFileSync } from "node:fs";
 
 import { launchDestination } from "../src/shell/church";
 
-// The install identity: the webmanifest, the icons it names, and the colour the
-// browser paints its own chrome with.
-//
-// Everything here fails INVISIBLY on this machine. A manifest that names an icon
-// size it does not ship still shows a perfect icon in every previewer, because
-// the previewer reads the file and the launcher reads the declaration. A maskable
-// icon whose mark reaches the edges looks flawless as a square and gets its arms
-// shaved off by the circle Android crops it to. A single `theme-color` looks right
-// in exactly the colour scheme the author happens to be using. So each test below
-// DECODES the bytes the server returns, or reads the HTML the server returns, and
-// checks them against what the declaration claims.
-//
-// Written 2026-07-29 for the pre-release audit item about icons and the manifest.
-//
-// -- WHY `id` IS "/" (the unforgiving one) ------------------------------------
-// `id` is the PWA's permanent install identity. Changing it later does not
-// migrate anything: the old install is orphaned and the app installs again beside
-// it, with the reader's IndexedDB left behind the identity they no longer use.
-//
-// It is resolved against the manifest's ORIGIN, not the manifest's path, so there
-// is no host-agnostic spelling of it the way `start_url: "./"` is host-agnostic.
-// "/" on the one origin this app is shared from is byte-for-byte the identity the
-// app ALREADY had, because a manifest with no `id` takes its identity from
-// `start_url`, and `start_url: "./"` resolves to the origin root. So declaring it
-// changes nothing today — which is the entire point of declaring it now rather
-// than later. `start_url` is about to become interesting (the punch list has an
-// item that mirrors the open chapter into the URL), and the moment `start_url`
-// moves, an undeclared `id` moves with it and every existing install is orphaned.
-// The first test below holds `id` and today's implicit identity equal.
-//
-// -- WHY THERE ARE NO `screenshots` -------------------------------------------
-// A screenshot in the manifest is what a browser's richer install dialog shows.
-// The repo has exactly one product image (`assets/readme/reader-weaves.png`,
-// 1920×1004, a desktop-width reader), and a manifest screenshot wants
-// `form_factor: "narrow"` shots taken on a real phone at a real device pixel
-// ratio — which needs the maintainer and a device, not a resize of a desktop
-// capture. Inventing entries would be worse than having none: a named file that
-// 404s makes some browsers drop the whole richer-install treatment. The field is
-// therefore absent, and the test below is written so that ADDING it is checked
-// rather than blocked — every entry's file must decode at the size it declares.
-
-/** Registered manifest categories (w3c/manifest wiki). Anything else is ignored
- *  by every browser, so an invented one is a silent no-op. */
 const KNOWN_CATEGORIES = [
   "books",
   "business",
@@ -77,11 +34,6 @@ const KNOWN_CATEGORIES = [
   "weather",
 ];
 
-/** The `paper` hex of a theme, read out of the core's palette.
- *
- *  Read rather than hardcoded on purpose: the browser chrome and the page it
- *  frames must be the SAME colour, and the light palette already moved once
- *  (2026-07-29, the WCAG pass). A copied hex would have survived that silently. */
 function corePaper(theme: "Light" | "NordLight" | "Nord" | "Night"): string {
   const src = readFileSync(new URL("../../../crates/core/src/theme.rs", import.meta.url), "utf8");
   const arm = src.split(`Theme::${theme} => Palette {`)[1];
@@ -92,9 +44,6 @@ function corePaper(theme: "Light" | "NordLight" | "Nord" | "Night"): string {
 }
 
 const LIGHT_PAPER = corePaper("Light");
-// What a device that follows its scheme opens in: Nord Light and Nord
-// (`ThemeChoice::System`, 2026-12-08). The icons and the manifest keep the
-// cream of `Theme::Light`, which is the mark's own ground.
 const SYSTEM_LIGHT_PAPER = corePaper("NordLight");
 const DARK_PAPER = corePaper("Nord");
 
@@ -122,12 +71,6 @@ type Manifest = {
   }[];
 };
 
-/** Fetch the manifest the page actually links, and parse it AS JSON.
- *
- *  A webmanifest is parsed by a JSON parser, not a JS one: a trailing comma or a
- *  comment makes the whole file unusable and a browser's only complaint is a
- *  console line nobody reads. Returns the href too, because `id` and `start_url`
- *  are relative to different bases. */
 async function manifest(
   page: import("@playwright/test").Page,
 ): Promise<{ href: string; text: string; json: Manifest }> {
@@ -149,13 +92,6 @@ async function manifest(
   return { href, text, json };
 }
 
-/** Decode an image the manifest names and measure it, in the page so the fetch
- *  goes through the same origin (and service worker) a real install would use.
- *
- *  `markRadius` is the distance from the centre to the farthest pixel that is not
- *  exactly the paper colour — i.e. how far the MARK reaches. That is the only
- *  honest way to check a maskable icon's safe zone: the declaration cannot say it
- *  and the square rendering cannot show it. */
 async function decode(
   page: import("@playwright/test").Page,
   src: string,
@@ -184,10 +120,6 @@ async function decode(
         markRadius: 0,
       };
       if (!res.ok) return blank;
-      // A dev server (and some hosts) answer an unknown path with the SPA shell
-      // at 200 rather than a 404, so "the file is missing" arrives here as HTML
-      // that will not decode. Catch it and say that, instead of throwing
-      // InvalidStateError out of the page.
       let bmp: ImageBitmap;
       try {
         bmp = await createImageBitmap(await res.blob());
@@ -244,8 +176,6 @@ test("the webmanifest parses and declares a complete, permanent identity", async
   await page.goto("/");
   const { href, json } = await manifest(page);
 
-  // Every field an install dialog, a launcher and a task switcher read. A missing
-  // one is not an error anywhere — the browser just guesses.
   for (const key of [
     "id",
     "name",
@@ -263,10 +193,6 @@ test("the webmanifest parses and declares a complete, permanent identity", async
     expect(json[key], `the webmanifest has no \`${key}\``).toBeTruthy();
   }
 
-  // THE ONE THAT CANNOT BE CHANGED LATER. `id` resolves against the ORIGIN;
-  // an absent `id` means the identity IS `start_url`, resolved against the
-  // manifest url. Holding those two equal is what makes this declaration a
-  // freeze of the existing identity rather than a new one — see the header.
   const identity = await page.evaluate(
     ([id, startUrl, manifestHref]) => ({
       declared: new URL(id, location.origin).href,
@@ -279,15 +205,11 @@ test("the webmanifest parses and declares a complete, permanent identity", async
     `\`id\` resolves to ${identity.declared} but this app's identity before \`id\` existed was ${identity.implied} (start_url). Changing it orphans every install that already exists`,
   ).toBe(identity.implied);
 
-  // The rest: values a browser actually acts on.
   expect(json.lang, "manifest lang must match <html lang>").toBe(
     await page.locator("html").getAttribute("lang"),
   );
   expect(["ltr", "rtl", "auto"]).toContain(json.dir ?? "auto");
   expect(json.display, "standalone is what makes it feel installed").toBe("standalone");
-  // The Android shell does not lock rotation (no android:screenOrientation, and
-  // it handles the orientation config change itself), so the web shell must not
-  // either — a reader with a keyboard case or a tablet reads in landscape.
   expect(json.orientation, "the shells do not lock rotation").toBe("any");
   expect(json.categories!.length).toBeGreaterThan(0);
   for (const c of json.categories!) {
@@ -297,22 +219,6 @@ test("the webmanifest parses and declares a complete, permanent identity", async
   }
   expect(json.background_color, "the splash background is the reader's paper").toBe(LIGHT_PAPER);
 
-  // NO `theme_color`, and its absence is a fix, not an omission (2026-08-28).
-  //
-  // The manifest is the ONE surface the running page can never write to. On
-  // Android an installed PWA is a WebAPK, and the manifest's theme_color is
-  // baked into it at install time; when a foldable's open/close re-creates the
-  // activity, Chrome can fall back to that baked value and STOP consulting the
-  // page's meta tags at all — a full reload with correct tags in the DOM still
-  // shows a cream bar over a dark page, and it stays until the reader
-  // uninstalls (which "fixes" it only because reinstalling re-mints the WebAPK).
-  // Every in-page re-assert (session.svelte.ts, chrome-reassert.spec.ts) is
-  // helpless against it, because the UA is no longer reading what they write.
-  //
-  // A static manifest cannot name a colour that is right in both polarities, so
-  // the only correct fallback is NO fallback: with nothing baked in, the page's
-  // media-scoped meta pair — which is right for every theme, and re-asserted at
-  // every moment a UA can re-derive — is the only claim there is.
   expect(
     json.theme_color,
     "theme_color is back in the manifest — a foldable's activity re-creation falls back to this baked, " +
@@ -325,9 +231,6 @@ test("every icon the manifest declares exists at exactly the size it claims", as
   const { json } = await manifest(page);
   const icons = json.icons!;
 
-  // 192 and 512 are not a style choice: Chrome needs a >=144 icon to offer
-  // installation at all and a 512 for the splash screen, and Android crops a
-  // maskable one for the launcher.
   const purposes = icons.map((i) => i.purpose ?? "any");
   const anySizes = icons.filter((_, n) => purposes[n].split(/\s+/).includes("any")).map((i) => i.sizes);
   expect(anySizes, "the install icons must include 192x192 (launcher)").toContain("192x192");
@@ -367,8 +270,6 @@ test("the maskable icon survives being cropped to a circle", async ({ page }) =>
   const [w] = maskable.sizes!.split("x").map(Number);
   const got = await decode(page, maskable.src, LIGHT_PAPER);
 
-  // A launcher fills whatever it does not receive. Transparent corners become
-  // whatever the launcher feels like — often black — behind a cream tile.
   expect(
     got.transparentCorner,
     `${maskable.src} has transparent corners; a launcher composites those on its own colour, not on paper`,
@@ -378,16 +279,11 @@ test("the maskable icon survives being cropped to a circle", async ({ page }) =>
     `${maskable.src} does not bleed the paper colour ${LIGHT_PAPER} to its corners — a maskable icon's background must fill the whole square`,
   ).toBe(true);
 
-  // The safe zone: a circle of 80% of the width (radius 0.4w) is all a maskable
-  // icon is guaranteed to keep. Measured, because nothing about the square
-  // rendering shows it — the shaved arms only appear on a phone.
   const safe = 0.4 * w;
   expect(
     got.markRadius,
     `${maskable.src}'s mark reaches ${got.markRadius.toFixed(1)}px from the centre, past the ${safe}px safe radius (40% of ${w}) — Android's circle/squircle crop will cut it`,
   ).toBeLessThanOrEqual(safe);
-  // And it is not tiny: an icon that passes the line above by being mostly empty
-  // paper is a different bug.
   expect(
     got.markRadius,
     `${maskable.src}'s mark only reaches ${got.markRadius.toFixed(1)}px of ${w} — it will look lost inside the launcher's crop`,
@@ -395,18 +291,12 @@ test("the maskable icon survives being cropped to a circle", async ({ page }) =>
 });
 
 test("the browser chrome follows the reader's colour scheme", async ({ page }) => {
-  // Read the HTML the SERVER sends, not the live DOM: `session.applyTheme()`
-  // rewrites the first theme-color tag's content once the engine's palette
-  // arrives, so the DOM cannot tell us what a browser sees while the page is
-  // still loading — which is the whole window this pair exists to cover.
   const html = await (await page.request.get("/")).text();
   const tags = [...html.matchAll(/<meta\s+name="theme-color"[^>]*>/g)].map((m) => m[0]);
   expect(
     tags.length,
     "one theme-color is one colour: a dark-mode reader gets a cream address bar above a candlelit page",
   ).toBe(2);
-  // Order is load-bearing: a UA takes the FIRST tag whose media matches, so an
-  // unscoped tag anywhere in the pair would swallow the other one.
   expect(tags[0], "the first theme-color must be scoped to the light scheme").toContain(
     'media="(prefers-color-scheme: light)"',
   );
@@ -422,28 +312,10 @@ test("the browser chrome follows the reader's colour scheme", async ({ page }) =
     `the dark theme-color is not theme.rs's Theme::Nord paper (${DARK_PAPER}) — that is what ThemeChoice::System resolves a dark device to`,
   ).toContain(`content="${DARK_PAPER}"`);
 
-  // And they resolve the way the spec says: the first tag whose media matches
-  // wins. Checked in a real browser under both schemes, AFTER the app has
-  // applied its palette — which is also where the live value legitimately parts
-  // company with the static pair above. That pair is the SPLASH's chrome and
-  // the splash paints `paper`; once the palette lands, `Session.chrome` names
-  // the surface actually under the bar, which is the header's `--paneNavBg`.
-  // The two have the same polarity in all eighteen palettes, so the handoff can
-  // move the tint by a shade and can never flip an icon.
-  //
-  // So the live half is stated against the app's OWN answer rather than a hex:
-  // whatever the running session resolved, that is what the tag the UA reads
-  // has to carry, and the polarity has to be the one the device asked for. A
-  // rewrite that inverted either would fail here.
-  //
-  // "Follows the scheme" is a reader who follows the device. One who has never
-  // chosen opens in Nord (`config::DEFAULT_THEME`), dark on either device, so
-  // the choice is set first, the way the app itself remembers it.
   await page.addInitScript(() => {
     try {
       localStorage.setItem("plumbline:themeChoice", "system");
     } catch {
-      /* storage blocked: the polarity check below will say so */
     }
   });
   for (const scheme of ["light", "dark"] as const) {
@@ -454,7 +326,7 @@ test("the browser chrome follows the reader's colour scheme", async ({ page }) =
         () =>
           page.evaluate(() => {
             const s = (window as any).__plumbline;
-            if (!s) return null; // the engine has not handed over yet
+            if (!s) return null;
             let tag: string | null = null;
             for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
               const media = m.getAttribute("media");
@@ -478,12 +350,6 @@ test("the browser chrome follows the reader's colour scheme", async ({ page }) =
 });
 
 test("the install icons are part of the offline shell", async ({ page }) => {
-  // `publicFiles` in vite.config.ts is BOTH the precache set and the depot's
-  // keep-set, and it is maintained by hand — so an icon the manifest names and
-  // that list does not is an icon the sweep deletes, and an install started on a
-  // device with no network then has no icon. (social.spec.ts checks the same
-  // thing for the icons index.html LINKS; these are the ones only the manifest
-  // knows about.)
   await page.goto("/");
   const { json } = await manifest(page);
   const config = readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8");
@@ -497,9 +363,6 @@ test("the install icons are part of the offline shell", async ({ page }) => {
 });
 
 test("any screenshot the manifest names is real and the size it says", async ({ page }) => {
-  // Vacuous today: there are no shipped screenshots (see the header for what
-  // taking them needs). It is here so that adding the field is CHECKED — a
-  // manifest screenshot that 404s costs the richer install dialog entirely.
   await page.goto("/");
   const { json } = await manifest(page);
   for (const shot of json.screenshots ?? []) {
@@ -524,14 +387,6 @@ test("any screenshot the manifest names is real and the size it says", async ({ 
   }
 });
 
-// -- SHORTCUTS -----------------------------------------------------------------
-// A `shortcuts` entry is stored by the LAUNCHER at install time: the long-press
-// menu keeps whatever URL the manifest declared that day, and nothing revalidates
-// it against the app. So the check has to run the other way round — every URL the
-// manifest hands the launcher must be one `launchDestination` (src/shell/church.ts,
-// the app's own whitelist) accepts. Holding the two to each other is what makes a
-// renamed destination fail HERE, instead of shipping a shortcut that boots to the
-// reader as if it had never been tapped.
 test("every launcher shortcut names a destination the app itself routes", async ({ page }) => {
   await page.goto("/");
   const { href, json } = await manifest(page);
@@ -542,7 +397,6 @@ test("every launcher shortcut names a destination the app itself routes", async 
     expect(sc.name, "a shortcut with no name renders as a blank menu row").toBeTruthy();
     expect(sc.url, `shortcut "${sc.name}" has no url`).toBeTruthy();
 
-    // In scope, or the launcher silently drops the entry.
     const u = new URL(sc.url!, href);
     expect(u.origin, `${sc.url} leaves the app's origin`).toBe(new URL(href).origin);
 
@@ -551,8 +405,6 @@ test("every launcher shortcut names a destination the app itself routes", async 
       `${sc.url} names a destination launchDestination() rejects — tapping it would boot to the reader`,
     ).not.toBeNull();
 
-    // Same contract as the install icons: the file must exist and be the size
-    // the declaration claims, because the launcher believes the manifest.
     for (const icon of sc.icons ?? []) {
       expect(icon.sizes, `shortcut icon ${icon.src} declares no sizes`).toMatch(/^\d+x\d+$/);
       const [w, h] = icon.sizes!.split("x").map(Number);

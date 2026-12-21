@@ -1,12 +1,4 @@
 <script lang="ts">
-  // The hymnal, as its own destination — the fifth alongside Read, Explore,
-  // Present and Memorize. Two views in one screen: the index, and one hymn.
-  //
-  // The engine does the work. It hands over stanzas already split into
-  // (chord?, text) parts and already transposed, so nothing here parses a
-  // bracket or knows that G+3 is Bb. What lives here is what a browser knows and
-  // the core does not: which language this reader wants, whether the chords are
-  // showing, and how fast the page should scroll while they sing.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { languages, t } from "../lib/i18n.svelte";
@@ -16,26 +8,15 @@
 
   const index = $derived(s.q("hymnal")?.hymns ?? []);
   const open = $derived(s.hymn);
-  // `qStale`, not `q`: a whole-cache invalidate (the background warm finishing,
-  // any authoring write) would otherwise answer null for a moment, which unmounts
-  // the sing page and puts a scrolling hymn back at its first line.
   const hymn = $derived(open ? s.qStale("hymn", open.id, open.semis) : null);
 
   let filter = $state("");
 
-  /** The chip row's narrowing, on top of the finder: one language the hymn
-   *  must carry a text in, and whether only starred hymns show. Not persisted —
-   *  a filter is for this visit, like the finder's text. */
   let langFilter = $state<string | null>(null);
   let favesOnly = $state(false);
 
-  /** The reader's starred hymns. In the home, not the browser (the backup
-   *  carries them), so they come through the engine like every other read. */
   const favourites = $derived(new Set<string>((s.q("hymnFavourites")?.ids ?? []) as string[]));
 
-  /** Every language the book carries a text in: the app's own languages in
-   *  their central order first, then anything the hymn files carry that the
-   *  app does not ship an interface in. */
   const bookLangs = $derived.by(() => {
     const have = new Set<string>();
     for (const h of index) for (const l of Object.keys(h.titles ?? {})) have.add(l);
@@ -44,18 +25,11 @@
     return [...known, ...rest];
   });
 
-  /** A language chip narrows the list AND picks that language's text: someone
-   *  filtering to German hymns wants to see them in German. "All" only widens
-   *  the list — the text preference stands. */
   function pickLang(code: string | null): void {
     langFilter = code;
     if (code) s.hymnLang = code;
   }
 
-  /** If a search token names a language this hymnal knows — its code ("de"),
-   *  English name ("German") or endonym ("Deutsch") — the code it names, else
-   *  null. Empty before the catalogue lands, which simply recognises no
-   *  language tokens yet. */
   function langToken(tok: string): string | null {
     for (const l of languages()) {
       if (tok === l.code.toLowerCase() || tok === l.endonym.toLowerCase() || tok === l.name.toLowerCase())
@@ -64,12 +38,6 @@
     return null;
   }
 
-  /** Number, title or first line, in any of the hymn's languages — a singer
-   *  looking for "Amazing grace" should not have to know it is number 14, and
-   *  someone who only knows the tune's opening words should find it by those.
-   *  A token that NAMES a language ("de", "German", "Deutsch") narrows the book
-   *  to hymns carrying it, on top of the rest of the query — so "de" is every
-   *  German hymn and "de jesu" the German ones whose text says "jesu". */
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
     const base = index.filter(
@@ -95,9 +63,6 @@
     });
   });
 
-  /** The language to show, given what this hymn actually has. The reader's
-   *  preference is a preference, not a promise: a German-only hymn shows German
-   *  to an English reader rather than showing nothing. */
   function pick(langs: string[], want: string): string {
     return langs.includes(want) ? want : (langs[0] ?? "en");
   }
@@ -106,10 +71,6 @@
   const lang = $derived(pick(langs, s.hymnLang));
   const text = $derived(hymn ? hymn.texts[lang] : null);
 
-  /** A language chip's label. The endonym from the central list — a singer
-   *  looking for the German text is looking for "Deutsch" — and the bare code
-   *  upper-cased only for a language the hymnal has but the app does not ship
-   *  an interface in, which is a thing the hymn files are allowed to do. */
   function endonym(code: string): string {
     return languages().find((l) => l.code === code)?.endonym ?? code.toUpperCase();
   }
@@ -124,21 +85,8 @@
     void s.setHymnFavourite(open.id, !isFavourite);
   }
 
-  // ── the automatic scroll ─────────────────────────────────────────────────
-  //
-  // A CONTINUOUS CREEP, not a jump per line. Singing is continuous, and a page
-  // that steps every few seconds makes everyone find their place again each
-  // time. Speeds are 1–9 with 0 meaning hold still, which is the setting a
-  // player who is also fretting chords actually wants for a short hymn.
-  //
-  // Driven by rAF and scaled by the FRAME'S OWN elapsed time, so the same
-  // setting creeps at the same rate on a 60Hz phone and a 120Hz one. A
-  // per-frame constant would run at double speed on the good screen, which is
-  // exactly the device most likely to be the one held up.
   let scroller = $state<HTMLElement | null>(null);
 
-  /** Pixels per second at speed 1..9. Slow end first: 12 px/s is about a line
-   *  every four seconds at sing-mode type sizes, which is a hymn taken gently. */
   const SPEED_PX = [0, 12, 18, 26, 36, 48, 62, 80, 104, 135];
 
   $effect(() => {
@@ -147,12 +95,9 @@
     if (!el || !s.hymnSinging || speed <= 0) return;
     let raf = 0;
     let last = performance.now();
-    // Fractional pixels accumulate here: at 12 px/s a 120Hz frame is 0.1px, and
-    // assigning that to scrollTop rounds it to zero every frame — the page would
-    // simply never move at the slowest and most useful speeds.
     let carry = 0;
     const step = (now: number): void => {
-      const dt = Math.min(now - last, 250) / 1000; // a backgrounded tab must not lurch
+      const dt = Math.min(now - last, 250) / 1000;
       last = now;
       carry += SPEED_PX[speed] * dt;
       const whole = Math.floor(carry);
@@ -178,8 +123,6 @@
     {#snippet actions()}
       {#if open && hymn}
         {#if langs.length > 1}
-          <!-- One hymn, two texts: the same tune sung in either language. This is
-               the toggle the German release grows out of. -->
           <div class="langs" role="group" aria-label={t("hymnal.language")}>
             {#each langs as l (l)}
               <button class="chip" class:on={l === lang} onclick={() => (s.hymnLang = l)}>
@@ -224,9 +167,6 @@
       />
     </div>
     {#if index.length > 0}
-      <!-- The same chips the search screen narrows by: one per language the
-           book carries, and the reader's stars. A chip is a filter the finder
-           works inside of, not a replacement for it. -->
       <div class="filters" role="group" aria-label={t("hymnal.filterLabel")}>
         <button class="chip" class:on={langFilter === null} onclick={() => pickLang(null)}>{t("hymnal.allLanguages")}</button>
         {#each bookLangs as code (code)}
@@ -263,9 +203,6 @@
   {:else}
     <div class="content hymn">
       {#if lang !== s.hymnLang}
-        <!-- The reader's language is a PREFERENCE, not a promise: a hymn that
-             exists in one language only shows that one. Saying so beats silently
-             handing a German reader an English hymn. -->
         <p class="fellback">
           {t("hymnal.notInYourLanguage", { language: endonym(s.hymnLang), shown: endonym(lang) })}
         </p>
@@ -313,9 +250,6 @@
 </section>
 
 {#if s.hymnSinging && hymn && text}
-  <!-- SING MODE: the same sunlight surface Present uses, for the same reason —
-       a phone held up between two people in a room with the lights on. Fixed
-       light, big type, and the app theme deliberately does not reach it. -->
   <div class="sing-host" use:modal={{ close: () => (s.hymnSinging = false) }} role="dialog" aria-modal="true"
        aria-label={t("hymnal.singing", { title: text.title })}>
     <div class="sbar">
@@ -482,13 +416,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* ── one hymn ─────────────────────────────────────────────────────────── */
   .hymn {
     font-family: "EB Garamond", Georgia, serif;
     max-width: 46rem;
   }
-  /* A note, not a warning: nothing is wrong, this hymn simply exists in one
-     language. Quieter than the credit line under it. */
   .fellback {
     font-size: calc(12.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
@@ -531,9 +462,6 @@
     line-height: 1.5;
     color: var(--ink, #211f1a);
   }
-  /* A chorded line needs headroom for the chord sitting above it, and only a
-     chorded one — otherwise every verse of a lyrics-only hymn is double-spaced
-     for a chord that is not there. */
   .line.chorded {
     line-height: 2.5;
   }
@@ -560,13 +488,9 @@
     color: var(--faded, #8a8276);
     margin-top: 24px;
   }
-  /* ── sing mode ────────────────────────────────────────────────────────── */
   .sing-host {
     position: fixed;
     inset: 0;
-    /* Present's rule (PresentHost.svelte): stop above the destination bar,
-       which carries the inset; where there is no bar, run to the edge and pad
-       by the inset, so the cream is what sits under the home indicator. */
     bottom: var(--bottomNavH, 0px);
     z-index: 60;
     background: #fcf9f4;
@@ -614,8 +538,6 @@
   }
   .sline {
     margin: 0;
-    /* Fluid, so the same hymn is legible on a phone held up across a table and
-       on a laptop propped on a piano. */
     font-size: clamp(22px, 4.2vw, 44px);
     line-height: 2.1;
   }

@@ -1,28 +1,11 @@
 name: CI
 
-# On every PR to `main`, and inside a release whose tree has not passed it:
-# release.yml looks for a green run of this workflow on the same tree (the
-# pull request's head, which a squash merge of an up-to-date branch reproduces
-# byte for byte) and calls this workflow as its `ci` job only when there is
-# none, publishing nothing until every job here is green (2026-09-23 — v0.74.0
-# deployed with a red `web` beside it, because the two workflows used to fire
-# independently). A red run is re-run once, its failed jobs only, by
-# rerun-once.yml.
-#
-# NOT on branch pushes: a push to a PR's branch already runs this through the
-# pull request, and the concurrency group is keyed by ref, so two refs at one
-# commit are two groups and neither cancels the other — the whole suite ran
-# twice over identical code.
 on:
   workflow_call:
   pull_request:
     branches: ["main"]
   workflow_dispatch:
 
-# One run per ref: a new push to a PR branch supersedes the in-flight run for
-# that PR rather than racing it. Called from a release, `github.workflow` is the
-# CALLER's name and the ref is `main`, so a release's copy is its own group
-# (and release.yml runs one release at a time).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -30,40 +13,20 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
-# Read-only for every job, including when release.yml calls this workflow: no
-# job here publishes anything, and a third-party action has no business holding
-# a write token.
 permissions:
   contents: read
 
 jobs:
-  # Build + test the crates: the pure domain core, layout, and the C ABI.
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Test portable crates
         run: cargo test --locked -p plumbline-core -p plumbline-layout -p plumbline-ffi -p plumbline-hydrate
-      # Every shipped corpus against the file that actually ships. `#[ignore]`d
-      # in the default run because they read tens of MB and need a hydrated
-      # checkout; here they are the only thing proving each corpus sits at the
-      # KJV's verse addresses, comes back in its own language, and is not handed
-      # evidence keyed to another text's tokens.
-      #
-      # NO NAME FILTER: a filter is a list of languages by another name, and a
-      # newly-written test would never run here. The whole ignored set is ~20 s.
-      #
-      # --test-threads=1: these tests flip the process-global language and would
-      # race each other's resets in parallel.
       - name: Test every shipped corpus
         run: cargo test --locked -p plumbline-ffi --lib -- --ignored --test-threads=1
-      # The corpus idxcache must be REPRODUCIBLE: it is the biggest file in the
-      # web pack and the manifest hashes it, so a cache that differs run to run
-      # re-mints every URL and makes every reader re-download the whole pack on a
-      # release that changed no data. The unit tests assert this on a fixture;
-      # here it is the real 19 MB corpus that ships.
       - name: The idxcache builds byte-identically
         run: |
           cargo run --release --locked -q -p plumbline-hydrate -- \
@@ -72,15 +35,10 @@ jobs:
             web-cache --data data/kjv.jsonl --out /tmp/idxcache.b
           cmp /tmp/idxcache.a /tmp/idxcache.b
 
-  # Formatting + clippy, both HARD gates: an advisory lint buys nothing, because
-  # nobody reads a green run's warnings.
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # A file tracked against .gitignore's stated intent is a second source of
-      # truth nobody notices, because git keeps honouring an `add` that predates
-      # the rule. `git add -f` still works; this only refuses the accident.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Nothing is tracked against .gitignore
         run: |
           tracked="$(git ls-files -i -c --exclude-standard)"
@@ -90,44 +48,33 @@ jobs:
             echo "$tracked"
             exit 1
           fi
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           components: rustfmt, clippy
-          # For the wasm clippy pass below.
           targets: wasm32-wasip1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: rustfmt
         run: cargo fmt --all --check
-      # `--all-targets` so every test module is linted too, not just the libs;
-      # `--all-features` reaches the bindgen bin.
       - name: clippy
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      # The web engine's own target: `crates/ffi` carries `cfg(target_arch =
-      # "wasm32")` code — the whole `wasm.rs` shim, plus the sliced-warm cluster
-      # only it and the tests call — that a host-target clippy never sees.
       - name: clippy (wasm32-wasip1, the web engine's target)
         run: cargo clippy --locked -p plumbline-ffi --target wasm32-wasip1 --all-targets -- -D warnings
 
-  # The workspace declares rust-version = "1.85"; make sure the portable
-  # crates actually still compile on that toolchain, not just on stable.
   msrv:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@ccc8c1f930153b792217f06c65a38f23a882993a # 1.85
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@ccc8c1f930153b792217f06c65a38f23a882993a
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Check portable crates on the MSRV toolchain
         run: cargo check --locked -p plumbline-core -p plumbline-layout -p plumbline-ffi -p plumbline-hydrate
 
-  # Guard against the C header drifting from the Rust source: regenerate it,
-  # then fail if anything changed. A changed #[no_mangle] surface that was not
-  # regenerated shows up here as a diff.
   bindings:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Regenerate FFI bindings
         run: cargo run --locked -p plumbline-ffi --features bindgen --bin plumbline-bindgen
       - name: Fail on binding drift
@@ -140,80 +87,48 @@ jobs:
             exit 1
           fi
 
-  # Every user-visible string in the shell comes from crates/core/src/i18n.
-  # Known vulnerabilities in what the build pulls in. cargo-audit reads
-  # Cargo.lock against the RustSec database; npm audit reads package-lock.json
-  # against npm's (no install: the lockfile is the tree). Each fails on a
-  # vulnerability. cargo-audit's unmaintained/yanked notices stay warnings — the
-  # answer to those is a migration, not a bump (bincode 1.x, RUSTSEC-2025-0141,
-  # is the one open today). The npm side audits the dev tooling too, since that
-  # is what runs on every release machine; `high` so a moderate advisory in a
-  # build tool prints without holding a release.
   advisories:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: taiki-e/install-action@a4d3f3f761dcd95cce1b72cb61cb6d1963438177 # v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: taiki-e/install-action@a4d3f3f761dcd95cce1b72cb61cb6d1963438177
         with:
           tool: cargo-audit
       - name: Rust dependencies against RustSec
         run: cargo audit
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
       - name: npm dependencies against the npm advisory database
         working-directory: apps/web
         run: npm audit --audit-level=high
 
-  # Its own job rather than a step inside the web build so a stray literal
-  # fails fast rather than after a wasm compile and a browser download.
   i18n:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
       - name: No user-visible strings outside the catalogue
         run: node scripts/check-i18n.mjs
 
-  # Build the web shell end to end and run its Playwright suite — boots the
-  # real engine (wasm) in a real browser: boot, stock seeding, menu
-  # responsiveness (freeze regression), word study, search, themes, the
-  # navigator, and the backup round-trip.
   web:
     runs-on: ubuntu-24.04
-    # Playwright's own container rather than a bare runner: `npx playwright
-    # install --with-deps` was 9m20s of every run, mostly apt-get walking
-    # WebKit's dependency closure. The image ships chromium + webkit and those
-    # system libraries at /ms-playwright.
-    #
-    # THE TAG MUST MATCH the @playwright/test version package-lock.json pins: a
-    # newer npm package looks for browser builds the image does not have, and the
-    # config's executablePath() check fails at load. A Playwright bump is a
-    # two-file change — the lock and this tag.
-    #
-    # `--ipc=host` is Playwright's guidance for chromium in containers; the
-    # Actions default /dev/shm is 64 MB and chromium crashes into it.
     container:
-      # v1.62.0-noble, by digest: a tag can be re-pointed, a digest cannot.
       image: mcr.microsoft.com/playwright:v1.62.0-noble@sha256:baed2032d533817f3dbe6425de795788430ba345e819a1201337009ba17c9d07
       options: --ipc=host
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           targets: wasm32-wasip1
-      # The image ships browsers, not compilers — and rustc needs a host `cc`
-      # to link build scripts and proc macros even for a wasm target.
       - name: Host linker
         run: command -v cc || (apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev)
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
-          # Keyed by the lockfile, so a run that changes no dependency restores
-          # instead of re-downloading the whole tree.
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - name: Install web dependencies
@@ -221,10 +136,6 @@ jobs:
         working-directory: apps/web
       - name: Build the data pack
         run: node scripts/build-web-pack.mjs
-      # The producer lives outside apps/web's tsconfig, so `npm run check`
-      # validates the loader's view of the manifest without seeing the code that
-      # writes it. Without this a producer/consumer mismatch surfaces only as an
-      # e2e boot timeout with no diagnostic.
       - name: Check the data pack against the loader's contract
         run: node scripts/check-web-pack.mjs
       - name: Build the engine (wasm32-wasip1)
@@ -235,15 +146,6 @@ jobs:
           npm run check
           npm run build
         working-directory: apps/web
-      # No browser-install step: the container carries chromium and the webkit
-      # the offline project needs (WebKit is the only engine on iOS, and where
-      # the Cache API and eviction differ). playwright.config.ts fails loudly at
-      # load if webkit is missing, so that coverage cannot vanish into a
-      # chromium-only run.
-      #
-      # Two invocations (see playwright.config.ts): the bulk on 3 workers, then
-      # the @perf-tagged wall-clock budgets serialised, so contention from a
-      # neighbouring engine boot cannot fail a timing measured alone.
       - name: Playwright e2e
         run: npm run test:e2e
         working-directory: apps/web

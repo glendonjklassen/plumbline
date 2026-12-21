@@ -1,6 +1,4 @@
 <script lang="ts">
-  // One Settings dialog: theme, text size / margin /
-  // line-spacing sliders, copy format, bundled stock set.
   import ThemePicker from "./ThemePicker.svelte";
   import { getSession } from "../state/session.svelte";
   import { shippedBase } from "../lib/locale";
@@ -25,27 +23,19 @@
 
   const s = getSession();
 
-  // The colours a glow can take: the six a plan may wear, as the core lists
-  // them (`config::GLOW_COLORS` is `plan::COLORS`).
   const GLOW_COLORS = $derived((s.q("plans", "")?.colors ?? []) as string[]);
-  /** The configured Sunday service start as an `<input type="time">` value —
-   *  "HH:MM", or "" when never set. */
   function serviceTimeValue(): string {
     const m = s.config.sundayService;
     if (typeof m !== "number") return "";
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   }
 
-  /** The daily memorization cap (0 = no limit). Lived on the Plans screen's
-   *  Memorize card until 2026-10-29; a number the reader sets once belongs here. */
   function setMemorizePerDay(e: Event): void {
     s.setMemorizePerDay(Number((e.currentTarget as HTMLInputElement).value));
   }
   function setServiceTime(e: Event): void {
     const v = (e.currentTarget as HTMLInputElement).value;
     if (!v) {
-      // Cleared: back to the before-noon rule. undefined drops the key from the
-      // snapshot, so the file loses it rather than storing a null.
       s.config.sundayService = undefined;
     } else {
       const [h, m] = v.split(":").map(Number);
@@ -54,29 +44,15 @@
     s.saveConfig();
   }
 
-  /** The switch in progress: which language, and how far its Bible has come
-   *  (null fraction = nothing to download). Drives the full-screen overlay at
-   *  the bottom of this file. */
   let switching = $state<{
     endonym: string;
     fraction: number | null;
-    /** The TARGET language's catalogue, falling back to the live one. */
     say: (id: string, args?: Record<string, string | number>) => string;
   } | null>(null);
 
-  /** Choose a language, or `""` to follow the device. Reloads: book names come
-   *  from the TOC, which the engine hands over once on boot and session.svelte.ts
-   *  pins, so a live swap would leave "Genesis" in the passage navigator.
-   *
-   *  Flush, then await, then reload — `flushConfig` only posts the save, and a
-   *  reload in the same tick tears the page down before the worker writes it.
-   *  The overlay goes up before any await (this can take seconds), and speaks the
-   *  TARGET language, so the sentence is fetched from its catalogue up front. */
   async function setLanguage(code: string): Promise<void> {
     if ((s.config.language ?? "") === code) return;
     s.config.language = code;
-    // A CHOICE, which is what lets a later shared link's `?lang=` be declined —
-    // see `langChosen`.
     rememberLangChosen(!!code);
     const target = await s.rpc
       .static("i18nCatalog", code, deviceLocale())
@@ -90,23 +66,13 @@
       say,
     };
 
-    // The splash after the reload seeds itself from this key. It is otherwise
-    // only written when a catalogue arrives — after the boot the splash belongs
-    // to — so without this the reader gets an English splash mid-switch.
     try {
       localStorage.setItem("plumbline.lang", code || shippedBase(navigator.languages?.[0] ?? "en") || "en");
     } catch {
-      // A private window costs one frame of the old language. Not worth failing.
     }
 
     s.flushConfig();
     await s.rpc.flush();
-    // The text too, not just the interface. Failure must not block the switch —
-    // `corpus_for` falls back to the KJV. The gate is `hasOwnBible` (the
-    // catalogue's corpus role), never the DOWNLOAD list, which empties for a
-    // language with no dictionary and let the reload race the very download it
-    // needed. The question is "is that Bible on this device right now", so ask
-    // the depot and install only if it is absent.
     if (hasOwnBible(code)) {
       const state = await s.rpc.langPackState(code).catch(() => null);
       if (state?.available && !state.installed) {
@@ -118,9 +84,6 @@
     location.reload();
   }
 
-  /** No `applyTheme()` here: the choice IS the input, and App.svelte's writer
-   *  effects paint whatever it resolves to. A second caller would be a second
-   *  owner of the same pixels. */
   function setTheme(theme: string): void {
     s.setTheme(theme);
   }
@@ -128,34 +91,26 @@
     s.config[key] = v;
     s.saveConfig();
   }
-  /** The style knobs back to core::config's shipped defaults: size, spacing,
-   *  margins, both faces, theme. Nothing else — reading aids and the reader's
-   *  data are not "style". */
   async function defaultStyle(): Promise<void> {
     setTheme("system");
     setNum("bodySize", 20);
     setNum("sideMargin", 28);
     setNum("lineSpacing", 1.35);
     if ((s.config.chromeFont ?? DEFAULT_FONT) !== DEFAULT_FONT) s.setChromeFont(DEFAULT_FONT);
-    // Last and guarded: the text face relayouts the chapter.
     if ((s.config.textFont ?? DEFAULT_FONT) !== DEFAULT_FONT) await setTextFont(DEFAULT_FONT);
   }
   async function toggleBundled(): Promise<void> {
     await s.rpc.setBundled(!s.bundledOn);
     s.flushConfig();
-    location.reload(); // the engine re-opens with/without the stock set
+    location.reload();
   }
 
-  // The suggested weaves, on request: 194 machine-proposed links, a download
-  // rather than boot payload for a reader who may never open the weave library.
   let suggested = $state<{ available: boolean; installed: boolean; gzBytes: number } | null>(null);
   let installing = $state(false);
   let suggestedError = $state("");
   $effect(() => {
     void s.rpc.suggestedState().then(
       (st) => (suggested = st),
-      // A pack with no bundle answers `available: false` rather than throwing, so
-      // reaching here means the worker is unreachable and the row does not appear.
       () => (suggested = null),
     );
   });
@@ -173,17 +128,11 @@
     }
   }
 
-  // Offline completeness: the answer to "will this work with no signal?", and
-  // the repair when it wouldn't have.
   let offline = $state<OfflineSurvey | null>(null);
   let offlineBusy = $state(false);
   let offlineProgress = $state(0);
   const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
-  // A claim about bytes only, never about whether this session has finished
-  // PREPARING them — otherwise a phone holding every byte is told "still to
-  // download" for as long as the engine is parsing. See `preparingNote`.
   const offlineComplete = $derived(!!offline && offline.missing.length === 0);
-  /** What is still missing, in a sentence — the text itself never is. */
   const offlineSummary = $derived.by(() => {
     const files = offline?.missing.length ?? 0;
     if (files) {
@@ -210,16 +159,10 @@
     }
   }
 
-  // Fresh timings whenever the dialog opens: background stages keep appending to
-  // the boot trace. Read with PERF OFF too — `diagnostics` is not gated, so the
-  // report header is identical in a release build; the numbers come back zeroed
-  // there and `reportMeasurements` refuses to print them.
   let diag = $state<WorkerDiagnostics | null>(null);
   let copied = $state(false);
   $effect(() => {
     if (!s.showSettings) return;
-    // One round trip, so trace, stall total and per-file costs share an instant;
-    // separate reads drift while the background load is still running.
     void s.rpc
       .diagnostics()
       .then((d) => {
@@ -227,37 +170,24 @@
         s.bootTrace = d.trace;
         s.turnTrace = d.turn;
       })
-      // A dead worker rejects every call and this runs in every session. Nothing
-      // in the header needs it, so a failure must not become an unhandled
-      // rejection while the reader is reporting the crash that caused it.
       .catch(() => {});
   });
 
-  /** The trace mixes kilobytes, counts and milliseconds under one label column;
-   *  without this every row is suffixed " ms". */
   function unitOf(label: string): string {
     if (/\(KB\)$/.test(label)) return " KB";
     if (/^(worker font faces|items|wasm→JS)/.test(label)) return "";
     return " ms";
   }
 
-  /** The header of a bug report: which build, which data, what kind of device.
-   *  Not PERF-gated, and no line in here may become so — a release build with
-   *  measurement off must still paste something answerable. */
   function reportHeader(): string[] {
     const nav = navigator as any;
     const c = nav.connection ?? {};
     const L: string[] = [];
     L.push(`Plumbline ${__APP_VERSION__} · build ${__BUILD_ID__} · engine ${s.engineVersion}`);
-    // The pack version off the SESSION (it arrives in BootInfo), not out of the
-    // diagnostics round trip: same `manifest.version`, but still there when the
-    // worker is gone — which is when a report matters most.
     L.push(`data pack ${s.packVersion || "?"}${diag?.fromPin ? " (warm: stage 1 off the device)" : ""}`);
     L.push("");
     L.push("DEVICE");
     L.push(`  ua              ${navigator.userAgent}`);
-    // The browser's OWN estimate — a byte count over a wall clock measures this
-    // thread being busy, not the connection.
     L.push(`  connection      ${c.effectiveType ?? "?"} · downlink ${c.downlink ?? "?"} Mbps · rtt ${c.rtt ?? "?"} ms · saveData ${c.saveData ?? false}`);
     L.push(`  cpu threads     ${navigator.hardwareConcurrency ?? "?"}`);
     L.push(`  device memory   ${nav.deviceMemory ?? "?"} GB`);
@@ -267,9 +197,6 @@
     return L;
   }
 
-  /** The measured half of a report. Missing whole rather than zeroed: with PERF
-   *  off nothing is timed, and `total 0 ms across 0 stalls` reads as a device that
-   *  never stalled rather than one nobody watched. */
   function reportMeasurements(): string[] {
     if (!PERF) return ["", "(this build is not measuring itself — no boot trace, no stall meter)"];
     const L: string[] = [];
@@ -278,8 +205,6 @@
       L.push("ENGINE THREAD UNAVAILABLE");
       L.push(`  total           ${Math.round(diag.stall.totalMs)} ms across ${diag.stall.count} stalls`);
       L.push(`  worst single    ${Math.round(diag.stall.worstMs)} ms`);
-      // Reported, and excluded from the numbers above: a hidden tab has its
-      // timers and downloads frozen, which counts as engine work otherwise.
       L.push(`  page hidden     ${Math.round(diag.stall.hiddenMs)} ms (excluded above)`);
       L.push("  (time this thread could not answer a tap, a layout, OR its own downloads)");
       if (diag.slowCalls.length) {
@@ -309,12 +234,9 @@
     return L;
   }
 
-  /** The whole paste: the facts first, then whatever was measured. */
   function report(): string {
     return [...reportHeader(), ...reportMeasurements()].join("\n");
   }
-  /** Shown as well as copied — the clipboard can be refused, and copying by hand
-   *  needs text on screen. Derived, so what is read is what is copied. */
   const reportText = $derived(report());
 
   async function copyReport(): Promise<void> {
@@ -324,8 +246,6 @@
       copied = true;
       setTimeout(() => (copied = false), 2000);
     } catch {
-      // Clipboard needs a secure context and a user gesture, and some phone
-      // browsers refuse anyway; fall back to the share sheet, then to the toast.
       try {
         await navigator.share?.({ text });
       } catch {
@@ -334,9 +254,6 @@
     }
   }
 
-  // Tokens only: the label is looked up at render, so a language change repaints
-  // the picker. Keep in step with core::theme::ThemeChoice and the worker's
-  // THEME_TOKENS.
   const themes = [
     "system",
     "nord-light",
@@ -413,17 +330,6 @@
     blueprint: "themeBlueprint",
     phosphor: "themePhosphor",
   };
-  // The faces this language can be read in, straight off the generated registry
-  // so a family added to scripts/subset-fonts.mjs appears here with no edit. The
-  // label is the typeface's own name — a proper noun, so not in the catalogue.
-  //
-  // Filtered by SCRIPT (`core::font::Font::offered_for` is the same rule in
-  // Rust): per-glyph fallback would paint Arabic in Amiri whatever was picked,
-  // and since `FONT_SCALE` reads off the SELECTED token, offering Inter to an
-  // Arabic reader would render Amiri at Inter's 0.87 — a mislabelled size slider.
-  //
-  // When exactly one face qualifies the pickers are not rendered at all;
-  // `readerFace` in lib/i18n.svelte.ts resolves applied tokens to the script face.
   const fonts = $derived(
     Object.keys(FONT_CSS_FAMILY).filter((tok) => FONT_SCRIPT[tok] === script()),
   );
@@ -431,9 +337,6 @@
 
   let fontBusy = $state(false);
   async function setTextFont(token: string): Promise<void> {
-    // Awaited with the control disabled: the face must be in both the worker
-    // (which measures) and this thread (which paints) before the relayout, and
-    // on a slow connection that is a real download.
     fontBusy = true;
     try {
       await s.setTextFont(token);
@@ -445,9 +348,6 @@
   const copyOpts = ["verse", "verseRef", "verseMarkdown"] as const;
   const copyLabel = { verse: "copyVerse", verseRef: "copyVerseRef", verseMarkdown: "copyMarkdown" };
 
-  // The pages of Settings, in the order the first screen lists them, each with
-  // the id of its name. `s.settingsPage` is which one is open ("" = the list),
-  // on the session so a link or a test can open Settings at a page.
   const PAGES = ["language", "appearance", "reading", "downloads", "report"] as const;
   type PageId = (typeof PAGES)[number];
   const pageName: Record<PageId, string> = {
@@ -457,9 +357,6 @@
     downloads: "settings.pageDownloads",
     report: "settings.report",
   };
-  /** What each page holds, in a few words under its name: the list has to say
-   *  where a setting is before the reader opens anything (maintainer,
-   *  2026-12-14: names alone did not). Language needs none. */
   const pageDesc: Partial<Record<PageId, string>> = {
     appearance: "settings.pageAppearanceDesc",
     reading: "settings.pageReadingDesc",
@@ -467,8 +364,6 @@
     report: "settings.pageReportDesc",
   };
   const page = $derived(((PAGES as readonly string[]).includes(s.settingsPage) ? s.settingsPage : "") as PageId | "");
-  /** What a row of the list shows beside its name: the current choice, for
-   *  the pages where one word says it. */
   function pageValue(id: PageId): string {
     if (id === "language") {
       const l = languages().find((l) => l.code === s.config.language);
@@ -480,8 +375,6 @@
     }
     return "";
   }
-  // Closed, it opens on the list next time. Moving between the list and a
-  // page puts the keyboard's focus on the way back, or on the row it left.
   let lastPage = "";
   $effect(() => {
     if (!s.showSettings) {
@@ -521,16 +414,6 @@
     </div>
     <div class="content">
       {#if page === ""}
-        <!-- The first screen is a list of pages (maintainer, 2026-12-14). It was
-             one scroll with an "Advanced" fold that had come to hold fifteen
-             unrelated things, and the theme cards competed with all of it. A
-             row says what its page holds, and carries its current value
-             where one word says it. Everything about how the app looks is one
-             page, the glow included: "Glow and marks" beside "Appearance" was
-             two places to look for one thing. Five pages, and no more
-             without a reason a reader would give: daily limits and the Sunday
-             service are how the app is read, so they are on Reading, and
-             Offline with the study sets is Downloads. -->
         <nav class="pages" aria-label={t("settings.title")}>
           {#each PAGES as id (id)}
             <button class="pagerow" data-settings-open={id} onclick={() => (s.settingsPage = id)}>
@@ -544,11 +427,7 @@
           {/each}
         </nav>
       {:else if page === "language"}
-      <!-- First: it decides what the rest of this dialog is written in, and a
-           reader who cannot read the labels must not have to hunt for it. -->
       <p class="desc-note">{t("settings.languageDesc")}</p>
-      <!-- Options are ENDONYMS, always — someone looking for German is looking
-           for "Deutsch", in a dialog they may not be able to read. -->
       <select
         class="dropdown"
         aria-label={t("settings.language")}
@@ -557,9 +436,12 @@
       >
         <option value="">{t("settings.languageDevice")}</option>
         {#each languages() as l (l.code)}
-          <option value={l.code}>{languageLabel(l)}</option>
+          <option value={l.code}>{languageLabel(l)}{l.preview ? ` · ${t("settings.languagePreview")}` : ""}</option>
         {/each}
       </select>
+      {#if languages().some((l) => l.preview)}
+        <p class="desc-note" data-language-preview-note>{t("settings.languagePreviewDesc")}</p>
+      {/if}
       {:else if page === "appearance"}
       <ThemePicker
         {themes}
@@ -623,16 +505,6 @@
       />
       <hr />
       <p class="label">{t("settings.glow")}</p>
-        <!-- Four kinds of glow, each a switch with its own colour under it
-             once it is on (maintainer, 2026-12-13). The theme's own is for
-             the theme on screen: Revelation has it until it is turned off,
-             any other dark theme once it is turned on, and it is not offered
-             on a light theme, where a halo of dark ink is a smudge. The two
-             on the reader's own verses are for every theme. The colour is
-             picked from discs of the colours themselves, as the theme on
-             screen has them: a dropdown of names showed nothing of what was
-             being chosen. They are small, under the shell's 44px floor on
-             purpose: three rows of seven at a thumb's size took the screen. -->
         {#snippet glowRow(kind: string, name: string, desc: string, on: boolean, toggle: () => void)}
           <label class="toggle">
             <span class="body">
@@ -644,7 +516,6 @@
           {#if on}
             {@const chosen = (s.config.glowColors ?? {})[kind] ?? ""}
             <div class="glowcolor" role="group" aria-label={t("settings.glowColor")}>
-              <!-- The ring first: the default, each text's own colour. -->
               <button
                 class="own"
                 class:on={chosen === ""}
@@ -685,9 +556,6 @@
           s.config.glowMemorizedOff = s.config.glowMemorizedOff !== true ? true : undefined;
           s.saveConfig();
         })}
-        <!-- One strength for every glow, ordinary or high (maintainer,
-             2026-12-14). A switch while there are two; the stored value is a
-             token (`glowStrength`), so a third is not a second switch. -->
         <label class="toggle">
           <span class="body">
             <span class="name">{t("settings.glowStrong")}</span>
@@ -710,9 +578,6 @@
       <p class="desc-note">{t("settings.defaultStyleDesc")}</p>
       {:else if page === "reading"}
       {#if s.akjvAvailable}
-        <!-- A choice, not a switch, so each option can say what it costs. Still a
-             reading aid over the SAME text, not a version picker: the words stay
-             the KJV's for memorize, Present, copy and share. -->
         <p class="label">{t("settings.wording")}</p>
         <label class="radio rich">
           <input
@@ -740,9 +605,6 @@
         </label>
       {/if}
       {#if s.akjvAvailable}<hr />{/if}
-      <!-- Both typography switches default ON, so `!== false` is the read: an
-           absent key is a config from before the setting existed, not an opt-out.
-           Numbers are a layout input (the worker re-lays out); italics repaint. -->
       <label class="toggle">
         <span class="body">
           <span class="name">{t("settings.verseNumbers")}</span>
@@ -757,8 +619,6 @@
           }}
         />
       </label>
-      <!-- Only does anything while the numbers are off, so it is disabled —
-           not hidden — while they are on. -->
       <label class="toggle">
         <span class="body">
           <span class="name">{t("settings.verseNumbersSunday")}</span>
@@ -817,8 +677,6 @@
           }}
         />
       </label>
-        <!-- Stored as the opt-out (`weaveDotsOff`), so the dots are on until
-             turned off. -->
         <label class="toggle">
           <span class="body">
             <span class="name">{t("settings.weaveDots")}</span>
@@ -851,13 +709,6 @@
         {/each}
       </select>
       <hr />
-      <!-- Which thread the gospel button opens. The stored value is the thread's
-           NAME, and the empty option means the default rather than "none" —
-           storing "Romans Road" would freeze a name the reader can change.
-
-           The displayed value repeats the resolver's existence check: a deleted
-           thread behaves as the default, so the control must show the default
-           rather than a blank select or a stale name. -->
       <p class="label">{t("settings.gospelThread")}</p>
       <p class="desc-note">{t("settings.gospelThreadDesc")}</p>
       <select
@@ -877,9 +728,6 @@
         {/each}
       </select>
       <hr />
-      <!-- Everyday, not Advanced: the memorization cap is a number a reader
-           sets once and may revisit, and it used to sit on the Plans screen's
-           Memorize card where nobody expected a setting (maintainer, 2026-10-29). -->
       <label class="toggle">
         <span class="body">
           <span class="name">{t("settings.memorizePerDay")}</span>
@@ -920,9 +768,6 @@
         </span>
         <input type="time" class="time" value={serviceTimeValue()} onchange={setServiceTime} />
       </label>
-      <!-- The whole feature, not just its mark: off, every hour is the everyday
-           seating. Stored as the opt-out (`serviceDetectionOff`), so it is on
-           until turned off. The save re-asks the seating, so it takes effect at once. -->
       <label class="toggle">
         <span class="body">
           <span class="name">{t("settings.serviceDetection")}</span>
@@ -958,8 +803,6 @@
               ? ` ${t("settings.offlineUsing", { size: mb(offline.bytesOnDevice) })}`
               : ""}
           </span>
-          <!-- "All downloaded" and "it will still be there" are different claims:
-               browsers evict storage under pressure. Say which one is true. -->
           {#if offline?.persisted === false}
             <span class="off-note">{t("settings.offlineMayClear")}</span>
           {:else if offline?.persisted}
@@ -1001,8 +844,6 @@
         {/if}
       {/if}
       {:else if page === "report"}
-      <!-- Always here, measuring build or not: the app ships with the perf switch
-           off and a bug report still needs something to paste. -->
       <p class="desc-note">{t("settings.reportDesc")}</p>
       <div class="row">
         <button class="action" onclick={copyReport}>{copied ? t("settings.reportCopied") : t("settings.reportCopy")}</button>
@@ -1011,8 +852,7 @@
         <summary>{t("settings.reportShow")}</summary>
         <pre class="report">{reportText}</pre>
       </details>
-      <!-- i18n-ignore-start: PERF-only — renders only in a measuring build, and
-           its contents are stage names out of the engine's own trace. -->
+      <!-- i18n-ignore-start -->
       {#if PERF && s.bootTrace.length}
         <hr />
         <details class="diag">
@@ -1086,9 +926,6 @@
 {/if}
 
 {#if switching}
-  <!-- The language transition: full-screen and above everything, because the
-       change takes the whole app with it (config write, maybe a 2 MB download,
-       reload). Styled like the splash, which it hands straight over to. -->
   <div class="switching" role="status" aria-live="polite">
     <div class="sw-mark" aria-hidden="true">✦</div>
     <p class="sw-what">{switching.say("settings.switchingTo", { language: switching.endonym })}</p>
@@ -1102,14 +939,11 @@
   </div>
 {/if}
 
-
 <style>
-  /* The language transition, in the splash's own look (App.svelte): it is
-     replaced by the splash a moment later. System serif, like the splash. */
   .switching {
     position: fixed;
     inset: 0;
-    z-index: 100; /* above the dialog (40/41) and the failure bar (70) */
+    z-index: 100;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1166,7 +1000,6 @@
     left: 50%;
     transform: translateX(-50%);
     width: min(440px, 94vw);
-    /* Less the destination bar, or the last setting sits under it. */
     max-height: calc(84vh - var(--bottomNavH, 0px));
     display: flex;
     flex-direction: column;
@@ -1176,8 +1009,6 @@
     padding: 18px;
     box-shadow: 0 12px 48px rgba(0, 0, 0, 0.25);
     gap: 10px;
-    /* A floor, so the dialog does not shrink to a strip on a short page and
-       jump back on the way out. */
     min-height: min(420px, calc(84vh - var(--bottomNavH, 0px)));
   }
   .content {
@@ -1187,7 +1018,6 @@
     font-size: calc(17px * var(--uiScale, 1));
     font-weight: 600;
   }
-  /* The title's line: the way back, when a page is open, then the name. */
   .head {
     display: flex;
     align-items: center;
@@ -1200,7 +1030,6 @@
     color: var(--gold, #9e7d38);
     margin-inline-start: -12px;
   }
-  /* The list of pages: a row each, its name, its value, a chevron. */
   .pages {
     display: flex;
     flex-direction: column;
@@ -1302,14 +1131,11 @@
     font-variant-numeric: tabular-nums;
     color: var(--ink, #211f1a);
   }
-  /* The fallback when the clipboard is refused, so it has to be selectable. */
   .report {
     margin-top: 6px;
     max-height: 38vh;
     overflow: auto;
     white-space: pre-wrap;
-    /* The user-agent string is one ~130-character unbroken token; without this it
-       widens the dialog past the edge of a phone. */
     overflow-wrap: anywhere;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: calc(11px * var(--uiScale, 1));
@@ -1353,9 +1179,6 @@
     width: 17px;
     height: 17px;
   }
-  /* The time input is text-shaped, not a 17px checkbox square. `--popupPaper`,
-     not `--popup`: the latter is not a palette variable, so it silently takes
-     the light-cream fallback and vanishes on every dark theme. */
   .toggle input.time,
   .toggle input.num {
     width: auto;
@@ -1372,9 +1195,6 @@
     width: 5.5em;
     font-variant-numeric: tabular-nums;
   }
-  /* A glow's colour, under its switch: a row of small discs, each the colour
-     itself, the chosen one ringed. The button is wider and taller than its
-     disc so a finger still lands on it. */
   .glowcolor {
     display: flex;
     align-items: center;
@@ -1402,7 +1222,6 @@
     border-radius: 999px;
     background: currentColor;
   }
-  /* The default is each text's own colour, so it is a ring with no fill. */
   .glowcolor button.own::before {
     background: none;
     border: 2px solid var(--faded, #8a8276);
@@ -1437,7 +1256,6 @@
     cursor: pointer;
     padding: 2px 0;
   }
-  /* A radio with a description under its name. */
   .rich {
     align-items: flex-start;
   }
@@ -1485,9 +1303,6 @@
     border-radius: 7px;
     cursor: pointer;
     font-size: calc(14px * var(--uiScale, 1));
-    /* Restore is a `<label>` wrapping a file input, so app.css's 44px tap floor
-       does not reach it — it stretches to the row height beside a button that
-       the floor DID reach, and a label does not centre its own text. */
     align-content: center;
   }
   .action:hover {

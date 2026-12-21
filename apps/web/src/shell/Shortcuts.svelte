@@ -1,17 +1,10 @@
 <script lang="ts">
-  // Keyboard shortcuts overlay (?/F1) — shell-native, mirroring the web
-  // bindings (manifest §Keyboard + wheel).
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { t } from "../lib/i18n.svelte";
 
   const s = getSession();
 
-  /** BOTH COLUMNS come from the catalogue, keys included. It is tempting to
-   *  treat a key combination as language-neutral and leave it a literal, but
-   *  "Space", "wheel", "Click a word" and "long-press" are English words that
-   *  happen to sit next to a symbol — a German reader needs "Leertaste" and
-   *  "Mausrad" as much as they need the row's description. */
   const rows = [
     "scrollLine",
     "scrollPage",

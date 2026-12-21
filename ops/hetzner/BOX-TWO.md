@@ -27,7 +27,7 @@ grep -c "plumbline release\|77.42.10.193" /tmp/box2.yaml   # must print 2
 In the Infomaniak Manager: Public Cloud, create a project in a Swiss region,
 then:
 
-- Security group: inbound TCP 22, 80, 443; outbound all.
+- The security group allows inbound TCP 22, 80, 443 and all outbound.
 - Key pair: not needed, the user-data carries the keys.
 - Instance: image **Debian 13**, the smallest flavour, a network with a
   **public IPv4 and IPv6**, the security group above, and the contents of
@@ -70,7 +70,7 @@ The last line must end `OK https://plumblinebible.org via B2V4: ...`.
 
 ## 5. DNS: both zones
 
-**Cloudflare**, plumblinebible.org, DNS, Records. Add four, all with proxy
+Go to plumblinebible.org, DNS, Records in **Cloudflare**. Add four, all with proxy
 status **DNS only** (grey cloud) and TTL **1 min**:
 
 | Type | Name | Content |
@@ -83,8 +83,8 @@ status **DNS only** (grey cloud) and TTL **1 min**:
 Edit the four existing records (box one's) to TTL 1 min as well. DNSSEC
 stays on.
 
-**Infomaniak**, Domains, plumblinebible.ch, DNS zone. The same four records,
-TTL 60, and the existing four to TTL 60.
+Go to Domains, plumblinebible.ch, DNS zone in **Infomaniak**. Add the same
+four records with TTL 60, and set the existing four to TTL 60.
 
 Verify, a minute later:
 
@@ -118,7 +118,7 @@ plan). Then:
   `Host: plumblinebible.org`, interval 60 s.
 - **Pool**: name `boxes`, origins `77.42.10.193` and `B2V4`, that monitor.
 - **Load balancer**: hostname `plumblinebible.org`, pool `boxes`,
-  **proxy off**, steering random. A second one for `www.plumblinebible.org`.
+  **proxy off**, steering random. Make a second one for `www.plumblinebible.org`.
 
 Delete the plain A and AAAA records for those two names afterwards; the load
 balancer answers for them with whichever addresses are healthy. Leave the .ch
@@ -126,5 +126,5 @@ alone: it fails differently, which is the point.
 
 ## 8. The three logins
 
-Two-factor with a hardware key on Cloudflare, Infomaniak and Hetzner. Those
+Turn on two-factor with a hardware key on Cloudflare, Infomaniak and Hetzner. Those
 accounts are the only thing that can take both names away at once.

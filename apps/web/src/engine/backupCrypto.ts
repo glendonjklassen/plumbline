@@ -1,42 +1,25 @@
-// The encrypted backup's engine calls: seal a zip under the phrase, open one, make
-// a phrase. Runs in the engine worker, where the wasm instance lives, and where
-// `crypto.getRandomValues` supplies the entropy the core asks for — the core
-// generates none itself, so what it is fed is decided here and nowhere else.
-//
-// The file is age (age-encryption.org/v1): a reader with the `age` command and
-// their phrase can open it without Plumbline. The format and the phrase live in
-// crates/core/src/backup.rs; this is the byte-passing.
-
 import type { WasmEngine } from "./engine";
 
 export type BackupErrorKind = "entropy" | "notEncrypted" | "wrongPhrase" | "damaged";
 
-/** Why a seal or open failed — `wrongPhrase` is the one to ask again on. */
 export interface BackupFailure {
   kind: BackupErrorKind;
   message: string;
 }
 
-/** The engine's answer, as a value rather than a throw: a rejection crossing the
- *  worker boundary keeps only its message, and the shell needs the kind. */
 export type BackupResult = { bytes: Uint8Array; error?: undefined } | { bytes?: undefined; error: BackupFailure };
 
-/** What `plumbline_backup_encrypt` / `plumbline_backup_phrase` need from the CSPRNG. */
 const ENTROPY_LEN = 48;
 const PHRASE_ENTROPY_LEN = 8;
 
-/** The first bytes of every age file. */
 const AGE_MAGIC = new TextEncoder().encode("age-encryption.org/v1\n");
 
-/** Whether `bytes` are an encrypted backup rather than a plain zip. */
 export function isEncryptedBackup(bytes: Uint8Array): boolean {
   if (bytes.length < AGE_MAGIC.length) return false;
   for (let i = 0; i < AGE_MAGIC.length; i++) if (bytes[i] !== AGE_MAGIC[i]) return false;
   return true;
 }
 
-// Views are made per access: a growth detaches earlier buffers, and copying a
-// zip in can grow the memory.
 function alloc(w: WasmEngine, n: number): number {
   return n === 0 ? 0 : ((w.exports.plumbline_web_alloc as (n: number) => number)(n) as number);
 }
@@ -48,15 +31,12 @@ function putBytes(w: WasmEngine, data: Uint8Array): number {
 function dropBytes(w: WasmEngine, p: number, n: number): void {
   if (p) (w.exports.plumbline_web_free as (p: number, n: number) => void)(p, n);
 }
-/** Copy a returned buffer out and free the engine's. */
 function takeBytes(w: WasmEngine, p: number, n: number): Uint8Array {
   const out = new Uint8Array(w.exports.memory.buffer, p, n).slice();
   (w.exports.plumbline_bytes_free as (p: number, n: number) => void)(p, n);
   return out;
 }
 
-/** Run one of the byte-returning calls: `f` gets the `out_len` and `out_err`
- *  slots and answers the buffer pointer. */
 function call(w: WasmEngine, f: (lenSlot: number, errSlot: number) => number): BackupResult {
   const lenSlot = alloc(w, 4);
   try {
@@ -77,8 +57,6 @@ function call(w: WasmEngine, f: (lenSlot: number, errSlot: number) => number): B
   }
 }
 
-/** Seal `zip` under `phrase`. Fresh entropy every call — the file key and the
- *  nonce must never repeat. */
 export function backupSeal(w: WasmEngine, zip: Uint8Array, phrase: string): BackupResult {
   const entropy = crypto.getRandomValues(new Uint8Array(ENTROPY_LEN));
   const d = putBytes(w, zip);
@@ -95,7 +73,6 @@ export function backupSeal(w: WasmEngine, zip: Uint8Array, phrase: string): Back
   }
 }
 
-/** Open `file` with `phrase`: the zip inside, or why not. */
 export function backupOpen(w: WasmEngine, file: Uint8Array, phrase: string): BackupResult {
   const d = putBytes(w, file);
   const p = w.inStr(phrase);
@@ -109,10 +86,6 @@ export function backupOpen(w: WasmEngine, file: Uint8Array, phrase: string): Bac
   }
 }
 
-/** Merge a backup's files into the device's (core `merge`). Both sides cross as
- *  text: every file under the user dirs is JSON. Answers what to write over the
- *  device and what to delete from it. Throws when the engine refuses the
- *  request, which leaves the device untouched. */
 export function backupMerge(
   w: WasmEngine,
   local: Map<string, Uint8Array>,
@@ -132,7 +105,6 @@ export function backupMerge(
   }
 }
 
-/** Five words for a new phrase. */
 export function backupPhrase(w: WasmEngine): string {
   const entropy = crypto.getRandomValues(new Uint8Array(PHRASE_ENTROPY_LEN));
   const e = putBytes(w, entropy);

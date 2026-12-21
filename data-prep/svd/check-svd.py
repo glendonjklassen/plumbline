@@ -65,12 +65,10 @@ FLAG_PARA = 8
 
 fails: list[str] = []
 
-
 def check(ok: bool, msg: str) -> None:
     print(("  ok   " if ok else "  FAIL ") + msg)
     if not ok:
         fails.append(msg)
-
 
 def load(path: Path) -> tuple[dict, dict]:
     rows = {}
@@ -80,7 +78,6 @@ def load(path: Path) -> tuple[dict, dict]:
             v = json.loads(line)
             rows[(v["b"], v["c"], v["v"])] = v["t"]
     return header, rows
-
 
 def letters(s: str) -> str:
     """Letters and their marks — no punctuation, no whitespace.
@@ -96,7 +93,6 @@ def letters(s: str) -> str:
     """
     return "".join(c for c in s if unicodedata.category(c)[0] in ("L", "M"))
 
-
 def skeleton(s: str) -> str:
     """Consonants only — the word with its vowelling removed.
 
@@ -106,7 +102,6 @@ def skeleton(s: str) -> str:
     the corpus passes. The vowelling is proved present in bulk by check 6.
     """
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
-
 
 def main(src: str | None) -> int:
     header, svd = load(SVD)
@@ -193,11 +188,6 @@ def main(src: str | None) -> int:
         VERSE = re.compile(r"\\v\s+(\d+)\s*(.*)", re.S)
         CHAPTER = re.compile(r"\\c\s+(\d+)")
         MARKER = re.compile(r"\\\S+\s*")
-        # Not verse text: the book's names and running heads, the chapter
-        # labels, and \s1 — 1,998 section headings that are a modern publisher's
-        # apparatus rather than the 1865 text. The build drops all of these, and
-        # this list is written out here so that claim is checked against a
-        # second statement of it rather than against itself.
         SKIP = re.compile(r"\\(id|ide|h|toc\d?|mt\d?|ms\d?|s\d?|sr|r|sp|cl|cp|rem|ip)\b")
         order: list[str] = []
         with KJV.open() as f:
@@ -215,15 +205,6 @@ def main(src: str | None) -> int:
                 verse = 0
                 buf: list[str] = []
                 pending: list[str] = []
-                # DELIBERATELY NAIVE, and not a second copy of `parse_book`.
-                # One short list of markers that are definitionally NOT verse
-                # text — the book's own names, the editorial section headings,
-                # the chapter labels — and then everything else contributes
-                # whatever text it carries to the verse in progress, including
-                # the `\d` superscription and the text riding on `\p` lines,
-                # which is the pair of things the build has to get right.
-                # Sharing the builder's parser would make this check agree with
-                # the build by construction and prove nothing.
                 for line in unicodedata.normalize("NFC", z.read(n).decode("utf-8")).splitlines():
                     if SKIP.match(line):
                         continue
@@ -238,13 +219,9 @@ def main(src: str | None) -> int:
                     elif verse:
                         buf.append(" " + MARKER.sub("", line))
                     else:
-                        # Before verse 1: a superscription, or a paragraph
-                        # marker carrying text. Held for the verse it belongs to
-                        # rather than dropped — `\d` is folded into verse 1.
                         pending.append(" " + MARKER.sub("", line))
                 if verse:
                     source[(osis, chapter, verse)] = "".join(buf)
-        # Fold the source's two split verses the way the build does.
         for extra, target in ((("1Tim", 6, 22), ("1Tim", 6, 21)), (("3John", 1, 15), ("3John", 1, 14))):
             if extra in source:
                 source[target] = source.get(target, "") + " " + source.pop(extra)
@@ -267,7 +244,6 @@ def main(src: str | None) -> int:
         return 1
     print("all checks passed")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1] if len(sys.argv) > 1 else None))

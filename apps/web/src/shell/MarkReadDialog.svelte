@@ -1,15 +1,4 @@
 <script lang="ts">
-  // Set the date a chapter was last read — the by-hand entry for reading done in
-  // a paper Bible. The Android twin is MarkReadDialog in ui/VerseActions.kt.
-  //
-  // A native <input type="date"> rather than a hand-built calendar: it is the
-  // control every phone and desktop already knows how to show, it is keyboard
-  // and screen-reader accessible for free, and `max` closes off the future
-  // (nobody read anything tomorrow). Shortcuts cover the answers people actually
-  // give — "today", "yesterday", "last week" — so the common case is one tap.
-  //
-  // Clearing lives here too, because this dialog is the only way back out of a
-  // date set by mistake.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { localDay } from "../engine/StudyEngine";
@@ -18,8 +7,6 @@
   const s = getSession();
 
   const target = $derived(s.markReadFor);
-  // The reader's own day, and the days before it counted on their calendar:
-  // the UTC date is tomorrow all evening west of Greenwich.
   const today = localDay();
   let date = $state(today);
 
@@ -40,7 +27,6 @@
   }
 
   async function set(when: string): Promise<void> {
-    // `at`, not `t`: the catalogue lookup is called `t` and this shadowed it.
     const at = target;
     close();
     if (!at) return;
@@ -108,8 +94,6 @@
     left: 50%;
     transform: translateX(-50%);
     width: min(420px, 94vw);
-    /* Auto height, but never past the destination bar — the Set/Clear/Cancel row
-       lives at the bottom and has to stay tappable. */
     max-height: calc(86vh - var(--bottomNavH, 0px));
     overflow-y: auto;
     padding: 18px 20px 14px;

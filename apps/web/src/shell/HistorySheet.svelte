@@ -1,35 +1,25 @@
 <script lang="ts">
-  // Reading history (the shared config's recents, most-recent-first).
+  import { dayLabel, daysBetween } from "../lib/day";
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { historySpans, spanLabel } from "./historySpans";
   import { SEATING_ICONS, SEATING_LABEL_KEY } from "./seatingIcons";
-  import { dateLocale, t } from "../lib/i18n.svelte";
+  import { t } from "../lib/i18n.svelte";
   import { localDay } from "../engine/StudyEngine";
 
   const s = getSession();
   const history = $derived((s.config.history ?? []) as { book: string; chapter: number; slot?: string; day?: string }[]);
 
-  /** "Today", "Yesterday", or "24 Nov" (with the year once it is another
-   *  one) from an entry's `YYYY-MM-DD`. Parsed by parts: `new Date("2026-11-24")`
-   *  is UTC midnight, the 23rd in the Americas. */
   function when(day: string): string {
-    const [y, m, d] = day.split("-").map(Number);
-    if (!y || !m || !d) return "";
-    const [ty, tm, td] = localDay().split("-").map(Number);
-    const ago = Math.round((new Date(ty, tm - 1, td).getTime() - new Date(y, m - 1, d).getTime()) / 86_400_000);
+    const today = localDay();
+    const ago = daysBetween(day, today);
+    if (ago === null) return "";
     if (ago === 0) return t("markRead.today");
     if (ago === 1) return t("markRead.yesterday");
-    return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", ...(y === ty ? {} : { year: "numeric" }) });
+    return dayLabel(day, day.slice(0, 4) !== today.slice(0, 4));
   }
-  /** The named seating the reader is in now, if any. While in one, what was
-   *  read in that seating leads the sheet as its own short list — the app has
-   *  just reopened last week's place, and stepping away from it to check a
-   *  reference must not bury the way back (maintainer, 2026-11-22). */
   const seating = $derived(s.slot && SEATING_LABEL_KEY[s.slot] ? s.slot : null);
   const SEATING_LINES = 4;
-  /** One line per RUN, not per chapter: an evening in Genesis 1–3 is one thing
-   *  the reader did, and three lines of it pushed everything else off the sheet. */
   const seatSpans = $derived(
     seating ? historySpans(history.filter((h) => h.slot === seating)).slice(0, SEATING_LINES) : [],
   );
@@ -74,12 +64,6 @@
           <span>{spanLabel(sp, (b) => s.bookName(b))}</span>
           {#if sp.day}<span class="when">{when(sp.day)}</span>{/if}
           {#if sp.slot && SEATING_ICONS[sp.slot]}
-            <!-- WHERE it was read: a named seating's icon, trailing so the
-                 passages stay in one column. This is the seating's only
-                 surface now that the bookmarks row no longer carries it
-                 (maintainer, 2026-09-21: an icon on the history entries is
-                 fine). role="img" with the seating's name, so a screen reader
-                 hears "Sunday morning" where a sighted reader sees the sun. -->
             <svg
               class="seat"
               viewBox="0 0 24 24"
@@ -147,7 +131,6 @@
     padding: 5px 8px;
     border-radius: 5px;
   }
-  /* When it was read, trailing and quiet; a seating's icon follows it. */
   .when {
     flex: none;
     margin-inline-start: auto;

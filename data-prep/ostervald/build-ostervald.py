@@ -83,36 +83,21 @@ NUMBERING = ROOT / "crates" / "core" / "src" / "versification" / "ostervald-numb
 FLAG_DIVINE = 2
 FLAG_TITLE = 4
 
-# Ostervald renders the Tetragrammaton "l'Éternel" where the KJV sets LORD —
-# 6,921 occurrences, plus the one place the name itself is the point (the
-# "Jéhovah" of Exod 6:3's tradition). The bare name only, after elision peel.
 DIVINE = {"Éternel", "ÉTERNEL", "Jéhovah"}
 
-# Whitespace-split, then punctuation peeled off each end. The straight double
-# quote is this text's only quotation mark and it faces both ways, so it sits
-# in both sets and position decides. No apostrophe in either set (elision is
-# handled separately) and no hyphen (French compounds and inversion).
 POST = '.,;:!?)]"…'
 PRE = '(["'
 
-# The closed elision list — peeled into `pre` with the apostrophe, longest
-# first so "jusqu'" wins over "qu'".
 ELISION = ("jusqu'", "lorsqu'", "puisqu'", "quoiqu'", "qu'", "l'", "d'", "j'", "n'", "s'", "t'", "c'", "m'")
 
 VERSE = re.compile(r"<verse osisID='([A-Za-z0-9]+)\.(\d+)\.(\d+)'\s*>(.*?)</verse>", re.S)
 
-# One source verse that holds two KJV verses: source address → the exact text
-# the FIRST KJV verse ends with. Asserted present, so an upstream edit fails
-# the build rather than moving the cut.
 SPLITS = {
     ("Luke", 10, 41): "tu te mets en peine et tu t'agites pour beaucoup de choses;",
     ("Acts", 19, 40): "n'ayant aucune raison pour justifier ce rassemblement.",
     ("2Cor", 13, 12): "Saluez vous les uns les autres par un saint baiser.",
 }
 
-# Two source verses that hold one KJV verse: the KJV address → how many source
-# verses it consumes. Rev 13:1 consumes 12:18 ("Et je me tins debout sur le
-# sable de la mer") and 13:1 — the same prepend `build-indic.py` documents.
 MERGES = {
     ("1Sam", 20, 42): 2,
     ("1Kgs", 22, 43): 2,
@@ -122,11 +107,7 @@ MERGES = {
     ("Rev", 13, 1): 2,
 }
 
-# The five psalms whose superscription spans two source verses; every other
-# title psalm is derived from the counts (source max = KJV max + 1, Psalms
-# only) and asserted against this expectation in numbers.
 TWO_VERSE_TITLES = {30, 51, 52, 54, 60}
-
 
 def kjv_shape(kjv: Path) -> tuple[list[str], dict]:
     """Canon order and per-chapter last verse, from the KJV corpus itself.
@@ -146,7 +127,6 @@ def kjv_shape(kjv: Path) -> tuple[list[str], dict]:
             shape[r["b"]][r["c"]] = max(r["v"], shape[r["b"]].get(r["c"], 0))
     return order, shape
 
-
 def read_source(src: str) -> dict:
     """(book, chapter, verse) → verse text, NFC-normalized (a no-op here —
     asserted, since a normalizing read that changed letters would break the
@@ -162,11 +142,10 @@ def read_source(src: str) -> dict:
         verses[key] = " ".join(m.group(4).split())
     return verses
 
-
 def tokenize(text: str, flags: int = 0) -> list:
     """Whitespace-split, punctuation peeled, elision into `pre`."""
     tokens: list = []
-    pending = ""  # a letterless chunk (a dialogue dash) rides the next word's pre
+    pending = ""
     for raw in text.split():
         if not any(ch.isalpha() for ch in raw):
             pending += raw
@@ -191,10 +170,8 @@ def tokenize(text: str, flags: int = 0) -> list:
             f |= FLAG_DIVINE
         tokens.append([pre, word, post, [], f])
     if pending and tokens:
-        # A letterless chunk at the very end hangs on the last token instead.
         tokens[-1][2] += pending
     return tokens
-
 
 def main(src: str) -> int:
     order, shape = kjv_shape(ROOT / "data" / "kjv.jsonl")
@@ -217,11 +194,9 @@ def main(src: str) -> int:
     titles_folded = 0
 
     for book in order:
-        # The source's verses for this book, in its own printed order — canon
-        # order in both texts, which is what lets the walk below be sequential.
         queue = [(c, v) for c in sorted(src_shape[book]) for v in range(1, src_shape[book][c] + 1)]
         qi = 0
-        carry: str | None = None  # tail of a split verse, waiting for the next KJV address
+        carry: str | None = None
 
         def take() -> tuple[tuple[int, int], str]:
             nonlocal qi
@@ -234,7 +209,6 @@ def main(src: str) -> int:
                 tokens: list = []
                 printed: tuple[int, int]
                 if carry is not None:
-                    # The rest of a split source verse IS this KJV verse.
                     tokens = tokenize(carry)
                     printed = queue[qi - 1]
                     carry = None
@@ -310,7 +284,6 @@ def main(src: str) -> int:
     NUMBERING.write_text("\n".join(tsv) + "\n", encoding="utf-8")
     print(f"wrote {NUMBERING.relative_to(ROOT)}: {len(numbering)} disagreeing addresses")
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

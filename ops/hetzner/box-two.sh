@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Adds box two, interactively: the steps of BOX-TWO.md, each explained, shown
-# as the exact command, run on a yes, and checked. Asks for the two values
-# that are yours (box two's IPv4 and IPv6) and nothing else.
-#
-#   ops/hetzner/box-two.sh            # from the top
-#   ops/hetzner/box-two.sh --from 5   # resume at a step (after the console or DNS work)
-#
-# Needs: ssh to deploy@ on both boxes, rsync, gh (logged in), git.
 set -euo pipefail
 
 B1V4=77.42.10.193
@@ -18,14 +10,11 @@ CADDY_APPLY='sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak 2>/dev/null; 
 from=1
 [ "${1:-}" = "--from" ] && from=${2:?--from needs a step number}
 
-# ── talking ──
 say()  { printf '\n%s\n' "$*"; }
 step() { printf '\n\033[1m== %s ==\033[0m\n' "$*"; }
 die()  { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 ok()   { printf '\033[32m  ok: %s\033[0m\n' "$*"; }
-# The prompt goes to stderr: the answer is what $(ask ...) captures.
 ask()  { local a; printf '%s ' "$1" >&2; read -r a; printf '%s' "$a"; }
-# Show the command, ask, run it. "s" skips (already done), anything else but y/Y/Enter stops.
 run() {
   printf '\n  $ %s\n' "$1"
   local a; printf '  run it? [Y/n/s(kip)] '; read -r a
@@ -36,11 +25,9 @@ run() {
   esac
 }
 pause() { printf '\n%s\n  [Enter when done] ' "$1"; read -r _; }
-# A command that fails under set -e lands here: say where to pick up.
 trap 'printf "\n\033[31mfailed in step %s; fix it and resume with: %s --from %s\033[0m\n" "$STEP" "$0" "$STEP" >&2' ERR
 STEP=0
 
-# ── the two values ──
 say "Box one is $B1V4 / $B1V6 (Hetzner). Box two is the Infomaniak instance."
 B2V4=$(ask "Box two IPv4 (empty if it is not built yet):")
 if [ -n "$B2V4" ]; then

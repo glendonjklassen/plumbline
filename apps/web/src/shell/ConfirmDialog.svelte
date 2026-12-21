@@ -1,10 +1,4 @@
 <script lang="ts">
-  // The one confirmation. Every destructive action goes through `s.askConfirm`
-  // and lands here, so whether something asks before destroying it is a property
-  // of the action rather than of whoever wrote its button.
-  //
-  // It sits above the destination bar like every other surface, and Escape is a
-  // "no" — a confirmation the reader cannot back out of is not a confirmation.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { t } from "../lib/i18n.svelte";
@@ -24,19 +18,7 @@
 
 {#if req}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-  <!-- Dismissed on POINTERDOWN, not click: a touch tap that OPENED this dialog
-       (a verse tap in concept-study mode) is re-delivered by the browser as a
-       synthesized click a few milliseconds later, hit-tested against the page
-       as it is then — this backdrop. A click handler answered "no" to a
-       question the reader never saw. A pointerdown can only come from a NEW
-       press, which really is the reader dismissing it. -->
   <div class="backdrop" onpointerdown={no}></div>
-  <!-- Escape comes from `use:modal` rather than a `svelte:window` listener, so
-       it answers from inside a field too, and — since a confirmation is asked
-       FROM another surface — it closes this and not the surface underneath.
-       No `data-modal-focus`: focus lands on the dialog, which reads the question
-       out, and the first Tab reaches Cancel. Handing a keyboard the destructive
-       button is not a default worth having. -->
   <div
     class="dialog"
     role="dialog"
@@ -59,7 +41,6 @@
     position: fixed;
     inset: 0;
     background: rgba(20, 16, 8, 0.4);
-    /* Above every other surface: it is asked FROM them. */
     z-index: 50;
   }
   .dialog {

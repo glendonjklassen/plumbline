@@ -1,10 +1,3 @@
-//! The reader's own notes over the ABI — any number per verse, each with an id.
-//!
-//! **Breaking (v0.78.0):** `plumbline_engine_user_note_set(ref, text, stamp)`
-//! is gone, and `plumbline_engine_user_note_json` takes a note id, not a ref:
-//! a verse no longer has *the* note. Add with [`plumbline_engine_user_note_add`],
-//! change or delete one note by id.
-
 use std::ffi::c_char;
 use std::ptr;
 
@@ -23,12 +16,6 @@ fn wire_note(ln: &usernote::LoadedNote) -> wire::WireUserNote {
     }
 }
 
-/// All the reader's notes as JSON (`{notes:[{id,verse,display,text,created,
-/// updated}]}`), in canonical reading order and oldest first on a verse. Never
-/// null on a live engine (no notes → empty list).
-///
-/// # Safety
-/// `engine` is a live engine (or null → null).
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_user_notes_json(engine: *const PlumblineEngine) -> *mut c_char {
     guard(ptr::null_mut(), || {
@@ -38,11 +25,6 @@ pub unsafe extern "C" fn plumbline_engine_user_notes_json(engine: *const Plumbli
     })
 }
 
-/// One note by id as JSON (`{id,verse,display,text,created,updated}`), or null
-/// when there is no such note.
-///
-/// # Safety
-/// `engine` is a live engine; `id` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_user_note_json(
     engine: *const PlumblineEngine,
@@ -59,12 +41,6 @@ pub unsafe extern "C" fn plumbline_engine_user_note_json(
     })
 }
 
-/// Add a new note on the verse `ref_key`. `stamp` is a caller-supplied UTC
-/// timestamp. Empty text is refused. Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is a live engine; the string args are null or valid NUL-terminated
-/// UTF-8 for the call.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_user_note_add(
     engine: *mut PlumblineEngine,
@@ -93,13 +69,6 @@ pub unsafe extern "C" fn plumbline_engine_user_note_add(
     })
 }
 
-/// Replace the text of note `id`. Empty or whitespace text **deletes** it.
-/// `stamp` is a caller-supplied UTC timestamp. Null on success, else an owned
-/// error string.
-///
-/// # Safety
-/// `engine` is a live engine; the string args are null or valid NUL-terminated
-/// UTF-8 for the call.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_user_note_edit(
     engine: *mut PlumblineEngine,
@@ -121,7 +90,6 @@ pub unsafe extern "C" fn plumbline_engine_user_note_edit(
         match usernote::edit_note(&home, &study.user_notes, id, text, stamp) {
             Ok(written) => {
                 if written.is_none() {
-                    // After both the note's last save and this call's own stamp.
                     let after = prior.unwrap_or_default().max(stamp.to_string());
                     record_deleted(&engine.home, vec![tombstone::note(id)], &after);
                 }
@@ -133,11 +101,6 @@ pub unsafe extern "C" fn plumbline_engine_user_note_edit(
     })
 }
 
-/// Delete note `id`. A missing note is a success. Null on success, else an
-/// owned error string.
-///
-/// # Safety
-/// `engine` is a live engine; `id` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_user_note_delete(
     engine: *mut PlumblineEngine,

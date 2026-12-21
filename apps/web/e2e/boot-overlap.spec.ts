@@ -1,47 +1,21 @@
-// Boot overlap: the engine binary, the reader faces and the scripture text download at the same
-// time. `boot()` starts the engine fetch un-awaited at the top and collects it at the instantiate
-// site; the worker starts `loadFonts` un-awaited and collects it just before the boot reply. The
-// bug is those awaits going back in order — the ~1.7 MB engine before the text, both faces before
-// the boot starts — which on a slow connection is dead time before first text.
-//
-// These assert the overlap (one download had started before another finished), never a wall-clock
-// budget: a millisecond ceiling would be a constant a serialised boot can still fit inside, while
-// the ordering separates fixed from broken however fast the machine is. `CORPUS_HOLD_MS` and
-// `FONT_HOLD_MS` are fault injection, not budgets — nothing asserts on them and no value can turn
-// a serialised boot green.
-//
-// Timed at a real origin rather than page.route(): interception bypasses service workers, and it
-// would measure Playwright's scheduling instead of the browser's. This proxy records server-side
-// when each request arrived and when its last byte left, and doubles as the fault injector.
-
 import { expect, test, type Page } from "@playwright/test";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
-/** One request as the origin saw it: when it arrived, when its body finished. */
 interface Hit {
   url: string;
   start: number;
   end: number;
 }
 
-/** A forwarding origin that records request timings, can refuse a path, and can hold one back.
- *  `upstream` comes from the config's baseURL rather than hardcoded: a second copy of the port is
- *  a test that silently stops testing the day the port moves. */
 function recordingOrigin(upstream: string): Promise<{
   url: string;
-  /** Every request so far, in arrival order. */
   hits: Hit[];
-  /** Answer any request whose URL contains `match` with `status` instead of forwarding it. */
   refuse: (match: string, status: number) => void;
-  /** Sit on any request whose URL contains `match` for `ms` before forwarding it. Fault injection:
-   *  it makes the order of two waits observable. */
   delay: (match: string, ms: number) => void;
   close: () => Promise<void>;
 }> {
   const up = new URL(upstream);
-  // Node dialling Node: pin the address family. The browser's baseURL stays "localhost"; only
-  // this hop goes by number.
   if (up.hostname === "localhost") up.hostname = "127.0.0.1";
   const hits: Hit[] = [];
   let refused: { match: string; status: number } | null = null;
@@ -57,15 +31,12 @@ function recordingOrigin(upstream: string): Promise<{
       },
     );
     fwd.on("error", () => res.destroy());
-    // Piping an already-ended stream never ends `fwd`, so the forward would hang. Reachable only
-    // from the delayed path, where time passes before we get here.
     if (req.readableEnded) fwd.end();
     else req.pipe(fwd);
   };
   const server = http.createServer((req, res) => {
     const hit: Hit = { url: req.url ?? "", start: performance.now(), end: 0 };
     hits.push(hit);
-    // The last byte out is the end of the download, and the anchor the overlap is measured from.
     res.on("finish", () => (hit.end = performance.now()));
     if (refused && hit.url.includes(refused.match)) {
       res.writeHead(refused.status, { "content-type": "text/plain" });
@@ -90,9 +61,6 @@ function recordingOrigin(upstream: string): Promise<{
         hits,
         refuse: (match, status) => (refused = { match, status }),
         delay: (match, ms) => (delayed = { match, ms }),
-        // closeAllConnections first: `server.close()` waits for every open socket, and the page
-        // keeps several alive (a dev server's HMR client re-polls forever), so without this the
-        // origin never closes and the test times out having already passed.
         close: () =>
           new Promise((done) => {
             for (const t of timers) clearTimeout(t);
@@ -105,8 +73,6 @@ function recordingOrigin(upstream: string): Promise<{
   });
 }
 
-/** A first visit, first-run dismissed, text on screen. The analysis tiers are left off: the
- *  optional analytics pack would only add noise to the requests being counted. */
 async function firstVisit(page: Page, url: string): Promise<void> {
   await page.goto(url);
   const canvas = page.locator(".pane canvas").first();
@@ -114,11 +80,6 @@ async function firstVisit(page: Page, url: string): Promise<void> {
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 120_000 });
 }
 
-/** How long the origin sits on the corpus cache before serving it. Fault injection, not a budget:
- *  nothing asserts on it, and no value can turn a serialised boot green because a serialised boot
- *  does not ask for the engine binary until the corpus read has returned. It exists because a
- *  loopback origin serves the whole 37 MB pack in single-digit milliseconds, against which the
- *  ordering would be decided by whether a Cache API probe happened to land first. */
 const CORPUS_HOLD_MS = 3_000;
 
 test("the engine binary is fetched beside the text, not after it", { tag: "@perf" }, async ({ page, baseURL }) => {
@@ -126,8 +87,6 @@ test("the engine binary is fetched beside the text, not after it", { tag: "@perf
   try {
     origin.delay("kjv.jsonl.idxcache", CORPUS_HOLD_MS);
     await firstVisit(page, origin.url);
-    // Snapshot at first text: the background load and the idle cache sweep start right after, so
-    // a later count answers a different question.
     const hits = [...origin.hits];
 
     const engine = hits.filter((h) => h.url.includes("plumbline_ffi.wasm"));
@@ -138,17 +97,12 @@ test("the engine binary is fetched beside the text, not after it", { tag: "@perf
     );
     expect(corpus.length, "stage 1's corpus cache should be fetched once on a first visit").toBe(1);
 
-    // Exactly one: the prefetch hands the bytes over through the depot, so instantiate()'s read is
-    // a local hit. Two means the two sites disagree about the URL — a silent second 1.7 MB
-    // download on every first visit.
     expect(
       engine.length,
       `the engine binary was requested ${engine.length}× — the prefetch and the ` +
         `instantiate must agree on its URL, or the overlap costs a whole extra download`,
     ).toBe(1);
 
-    // The overlap itself: serialised, the engine fetch cannot start until the corpus read has
-    // ended; overlapped, it starts before the corpus request is even made.
     expect(corpus[0].end).toBeGreaterThan(0);
     expect(
       engine[0].start,
@@ -161,22 +115,15 @@ test("the engine binary is fetched beside the text, not after it", { tag: "@perf
   }
 });
 
-/** How long the origin sits on the two reader faces. Fault injection, not a budget: nothing
- *  asserts on it, and awaited in front of the boot the corpus read cannot begin until both faces
- *  have arrived whatever the value. Both faces, not one — `loadFonts` loads them in sequence, so
- *  holding only the first leaves a margin thin enough to be luck. */
 const FONT_HOLD_MS = 8_000;
 
 test("the reader faces load beside the boot, not in front of it", { tag: "@perf" }, async ({ page, baseURL }) => {
   const origin = await recordingOrigin(baseURL!);
   try {
-    // Set before the first byte: the worker asks for these the moment it gets the boot message.
     origin.delay("EBGaramond", FONT_HOLD_MS);
     await firstVisit(page, origin.url);
     const hits = [...origin.hits];
 
-    // Both threads request them (the document paints with them, the worker measures with them),
-    // so this is several hits for two files and the earliest completion is the anchor.
     const fonts = hits.filter((h) => /EBGaramond.*\.woff2/.test(h.url) && h.end > 0);
     const corpus = hits.filter((h) => h.url.includes("kjv.jsonl.idxcache"));
     console.log(
@@ -209,25 +156,16 @@ test("an engine binary that will not download reaches the reader, not an unhandl
   baseURL,
 }) => {
   const origin = await recordingOrigin(baseURL!);
-  // `pageerror`, not a console listener: chromium reports a dedicated worker's unhandled rejection
-  // to Playwright as a page error and emits no console output at all, so a version watching
-  // console errors for /uncaught \(in promise\)/ passed with the routed `.catch()` deleted. A
-  // console listener would also be noisy here — the failure path console.errors through
-  // worker-client's #fail by design.
   const runtimeErrors: string[] = [];
   page.on("pageerror", (e) => runtimeErrors.push(String(e)));
   try {
     origin.refuse("plumbline_ffi.wasm", 503);
     await page.goto(origin.url);
 
-    // Out of boot, out of the boot RPC, onto the splash in the browser's own words, with a Retry.
     const shown = page.locator(".splash .error");
     await expect(shown).toBeVisible({ timeout: 120_000 });
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 
-    // The raw string sits one disclosure away: the reader gets a sentence they can act on, and
-    // `<details>` keeps the machine words a bug report pastes. Both halves matter — `.error` must
-    // not be the raw exception, and the raw must still be somewhere on the screen.
     expect(
       await shown.textContent(),
       "the reader was shown the raw exception instead of a sentence they can act on",
@@ -238,8 +176,6 @@ test("an engine binary that will not download reaches the reader, not an unhandl
     );
     await expect(raw).toContainText("HTTP 503");
 
-    // Delivered once, down the path the caller controls, rather than also escaping the promise
-    // nobody was awaiting yet — in a worker that is a dead thread and a splash that never moves.
     expect(
       runtimeErrors,
       `the un-awaited engine fetch left its rejection to the runtime: ${runtimeErrors.join(" | ")}`,

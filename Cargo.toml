@@ -15,11 +15,7 @@ default-members = [
 ]
 
 [workspace.package]
-# The version every crate inherits, and the one `plumbline_version()` hands the
-# shells — About renders it as `engine ` + this number. The workflow refuses a tag
-# whose version disagrees with this line (and with apps/web/package.json), so a
-# release ships one number, not three.
-version = "0.103.0"
+version = "0.104.0"
 edition = "2021"
 license = "MIT"
 authors = ["Glendon Klassen <gjklassen@proton.me>"]
@@ -29,12 +25,9 @@ rust-version = "1.85"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-# Compact binary codec + gzip for the startup corpus cache (skips re-parsing
-# 19 MB of JSONL when the source is unchanged, and keeps the cache file small).
 bincode = "1"
 flate2 = "1"
 
-# Internal crates
 plumbline-core = { path = "crates/core" }
 plumbline-layout = { path = "crates/layout" }
 
@@ -42,6 +35,3 @@ plumbline-layout = { path = "crates/layout" }
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-# Do NOT add `panic = "abort"`: the C ABI's safety story depends on
-# `catch_unwind` firewalls in crates/ffi (a panic must never unwind across
-# the FFI boundary, but it must be *catchable*).

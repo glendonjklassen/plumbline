@@ -1,14 +1,5 @@
 name: Rerun once
 
-# A red CI or Release run is re-run once, its failed jobs only (maintainer,
-# 2026-12-13). The usual cause is one Playwright test timing out on a busy
-# runner: it held a pull request's merge, or a release, until someone came
-# back and pressed the button. A real failure is red a second time and stays
-# red: only a run's first attempt is re-run.
-#
-# `workflow_run` runs from the default branch with this file's own token,
-# whatever the run it watches was started by, and it does one thing with it.
-
 on:
   workflow_run:
     workflows: ["CI", "Release"]

@@ -1,21 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Nothing is destroyed without asking, and saying no destroys nothing.
-//
-// A CLASS test, for the same reason as e2e/surfaces.spec.ts: the app had four
-// different answers to "does this ask first?" (2026-07-29). Deleting a memorize
-// card asked nothing. Rejecting a suggested weave asked nothing. Untagging asked
-// nothing. Deleting a thread asked, via a prompt built by hand at its own call
-// site. Whether an action asks should be a property of the action, not of whoever
-// wrote its button — so there is one mechanism (`session.askConfirm`) and this
-// checks every caller of it.
-//
-// Each case asserts BOTH halves, because a confirmation that appears and then
-// deletes anyway is worse than none:
-//   1. the confirmation appears;
-//   2. Cancel leaves the thing intact;
-//   3. the destructive button actually destroys it.
-
 async function boot(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
@@ -26,7 +10,6 @@ const confirm = (page: Page) => page.locator('[data-surface="confirm"]');
 test("deleting a thread asks, and Cancel keeps it", async ({ page }) => {
   await boot(page);
 
-  // A thread to delete. The stock set seeds "Romans Road", so this uses its own.
   await page.evaluate(() =>
     (window as any).__plumbline.author("threadAdd", "Doomed", "John 3:16", null, new Date().toISOString()),
   );
@@ -45,7 +28,6 @@ test("deleting a thread asks, and Cancel keeps it", async ({ page }) => {
   await expect(confirm(page)).toBeHidden();
   expect(await names(), "Cancel must not delete").toContain("Doomed");
 
-  // Now mean it.
   await page.locator(".row", { hasText: "Doomed" }).locator("button.del").click();
   await confirm(page).getByRole("button", { name: "Delete thread" }).click();
   await expect.poll(names, { timeout: 15_000 }).not.toContain("Doomed");
@@ -63,8 +45,6 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
     );
   expect(await names()).toContain("DoomedTag");
 
-  // Deleting is on the tag's own menu on the Tags screen; the picker sheet
-  // only tags and untags.
   const menu = async () => {
     await page.getByRole("button", { name: "Options for “DoomedTag”" }).click();
     await page.locator('[data-surface="pick"]').getByRole("button", { name: "Delete tag", exact: true }).click();
@@ -78,7 +58,6 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
   await expect(confirm(page)).toBeHidden();
   expect(await names(), "Cancel must not delete").toContain("DoomedTag");
 
-  // Now mean it.
   await menu();
   await confirm(page).getByRole("button", { name: "Delete tag" }).click();
   await expect.poll(names, { timeout: 15_000 }).not.toContain("DoomedTag");
@@ -87,7 +66,6 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
 test("deleting a weave from its compare card asks, and Cancel keeps it", async ({ page }) => {
   await boot(page);
 
-  // A weave of this test's own — the stock set stays untouched.
   await page.evaluate(() =>
     (window as any).__plumbline.author("weaveAddLink", "DoomedWeave", "John 3:16", "Rom 5:8", new Date().toISOString()),
   );
@@ -96,7 +74,6 @@ test("deleting a weave from its compare card asks, and Cancel keeps it", async (
   const index = (await weaves()).find((w: any) => w.name === "DoomedWeave")?.index;
   expect(index).not.toBeUndefined();
 
-  // Straight to the compare card — the delete link lives on its header line.
   await page.evaluate((i) => ((window as any).__plumbline.panel = { kind: "compare", index: i }), index);
   const del = page.getByRole("button", { name: "✕ delete weave" });
   await expect(del).toBeVisible({ timeout: 15_000 });
@@ -111,7 +88,6 @@ test("deleting a weave from its compare card asks, and Cancel keeps it", async (
     "Cancel must not delete",
   ).toContain("DoomedWeave");
 
-  // Now mean it. The panel must also leave the dead card — ordinals shift.
   await del.click();
   await confirm(page).getByRole("button", { name: "Delete weave" }).click();
   await expect
@@ -153,8 +129,6 @@ test("removing a memorize card asks, and Cancel keeps it", async ({ page }) => {
 test("clearing a chapter's reading history asks", async ({ page }) => {
   await boot(page);
 
-  // A by-hand date is the one thing here that nothing else records, so losing it
-  // to a stray tap is unrecoverable.
   await page.evaluate(() =>
     (window as any).__plumbline.author("readingMarkRead", "Gen", 1, "2026-01-01"),
   );
@@ -175,11 +149,6 @@ test("clearing a chapter's reading history asks", async ({ page }) => {
   await expect.poll(lastRead, { timeout: 15_000 }).toBe(null);
 });
 
-// A note is the reader's own writing, and it used to be the only piece of it
-// that could vanish with no affordance and no confirmation — "save an emptied
-// editor" deletes the file (usernote.rs), and nothing asked. Both doors are
-// covered here because BOTH are the action: the browser's ✕ and the emptied
-// editor, same ask, same wording.
 test("deleting a note from the browser asks, clears the gutter mark, and Cancel keeps it", async ({ page }) => {
   await boot(page);
   await page.evaluate(() =>
@@ -190,7 +159,6 @@ test("deleting a note from the browser asks, clears the gutter mark, and Cancel 
       (n: any) => n.verse,
     );
   await expect.poll(notes, { timeout: 15_000 }).toContain("John 3:16");
-  // The reader's gutter square is fed by this set; John 3 is the booted chapter.
   const marked = async () =>
     (await page.evaluate(() => Array.from((window as any).__plumbline.noteVerses("John", 3)))) as number[];
   await expect.poll(marked, { timeout: 15_000 }).toContain(16);
@@ -206,17 +174,12 @@ test("deleting a note from the browser asks, clears the gutter mark, and Cancel 
   await expect(confirm(page)).toBeHidden();
   expect(await notes(), "Cancel must not delete").toContain("John 3:16");
 
-  // Now mean it.
   await del.click();
   await confirm(page).getByRole("button", { name: "Delete note" }).click();
   await expect.poll(notes, { timeout: 15_000 }).not.toContain("John 3:16");
   await expect.poll(marked, { timeout: 15_000 }).not.toContain(16);
 });
 
-// The editor has its own Delete, so a reader does not have to know that emptying
-// the text deletes. It asks like every other door to the same delete, and Cancel
-// keeps the note. Fails without the button (it is not found), and against a Delete
-// that skipped the confirmation (the confirm never shows; the note is gone at once).
 test("the note editor's Delete asks, and only then deletes that one note", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
@@ -247,10 +210,6 @@ test("the note editor's Delete asks, and only then deletes that one note", async
   await expect.poll(texts, { timeout: 15_000 }).toEqual(["Keeper"]);
 });
 
-// Mutation: in study/links.ts `editNote`, drop the empty-text askConfirm →
-//   'Error: emptying the editor must ask before it deletes' (the confirm
-//   surface never appears). A test that covered only the ✕ would PASS against
-//   that mutation — and the emptied editor is the door readers actually use.
 test("emptying the note editor asks too — it is the same delete", async ({ page }) => {
   await boot(page);
   await page.evaluate(() =>
@@ -269,7 +228,6 @@ test("emptying the note editor asks too — it is the same delete", async ({ pag
   const edit = page.locator(".nb-note .nb-edit").first();
   await expect(edit).toBeVisible({ timeout: 15_000 });
 
-  // Clear the text and save — the delete spelled the way readers already do it.
   const field = page.locator('[role="dialog"] textarea');
   await edit.click();
   await expect(field).toBeVisible();
@@ -281,7 +239,6 @@ test("emptying the note editor asks too — it is the same delete", async ({ pag
   await expect(confirm(page)).toBeHidden();
   expect(await notes(), "Cancel must not delete").toContain("John 3:16");
 
-  // Again, and mean it.
   await edit.click();
   await expect(field).toBeVisible();
   await field.fill("");
@@ -294,9 +251,6 @@ test("emptying the note editor asks too — it is the same delete", async ({ pag
 test("a confirmation always settles — Escape and navigating away both mean no", async ({ page }) => {
   await boot(page);
 
-  // `askConfirm` hands out a promise. If a dismissal path forgets to resolve it,
-  // the caller waits forever and the action silently never happens — which looks
-  // like a dead button rather than a bug, so it is worth pinning.
   const escaped = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const p = s.askConfirm("Escape?", "body", "Do it");

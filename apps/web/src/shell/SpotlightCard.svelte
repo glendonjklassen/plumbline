@@ -1,9 +1,4 @@
 <script lang="ts">
-  // The card behind the weekly feature chip (shell/spotlight.ts): the feature's
-  // name, a few plain sentences on what it does, where it lives, and two
-  // buttons — Open goes there, Done clears the chip until next week. Closing
-  // any other way (Escape, the backdrop) leaves the chip where it was: the
-  // reader may want it later in the week.
   import { getSession } from "../state/session.svelte";
   import { FEATURE_BY_ID } from "./spotlight";
   import { modal } from "../lib/modal";
@@ -28,8 +23,6 @@
 </script>
 
 {#if id}
-  <!-- pointerdown, not click, for the reason ConfirmDialog gives: a touch tap's
-       synthesized click must not land on this backdrop and close what it opened. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="backdrop" onpointerdown={close}></div>
   <div

@@ -1,9 +1,4 @@
 <script lang="ts">
-  // The study surface: fetches the current PanelView's block list and renders
-  // it. Above 700px it is a sidebar beside the text (380px at the reader's
-  // scale, capped at 40vw); at or below, a dismissible bottom sheet (the
-  // Compose-phone pattern). Re-fetches after any
-  // authoring write via studyEpoch (write → reload → re-fetch, never mutate).
   import BlockList from "./BlockList.svelte";
   import { deleteNote, dispatchLink, dragEntry } from "./links";
   import { getSession } from "../state/session.svelte";
@@ -11,23 +6,16 @@
 
   const s = getSession();
 
-  // Notes browser (Explore ▸ Notes parity): every personal note, tap → verse,
-  // edit in place. Built shell-side from user_notes_json (no block producer).
   const notes = $derived.by(() => {
     void s.studyEpoch;
     return s.panel?.kind === "notesBrowser" ? ((s.q("userNotes")?.notes ?? []) as any[]) : [];
   });
 
-  // Reading plans are NOT a panel kind anymore — they are a destination
-  // (shell/PlansScreen.svelte), entered from the Study hub like Memorize.
-
   const blocks = $derived.by(() => {
-    void s.studyEpoch; // any authoring write invalidates panel content
+    void s.studyEpoch;
     const p = s.panel;
     if (!p) return null;
     switch (p.kind) {
-      // `qIn` with no language IS `q`, so a study opened from an ordinary pane
-      // takes exactly the path it always did.
       case "wordStudy":
         return s.qIn(p.lang, "wordStudyBlocks", p.refKey, p.tokenIndex)?.blocks;
       case "wordUsage":
@@ -71,16 +59,10 @@
     }
   });
 
-  // What the overlay does to the tapped word. Read only while the overlay is
-  // ON: with it off the reader is looking at the KJV and there is nothing to
-  // explain. Above the Strong's, because the codes are keyed to the KJV word —
-  // the original has to be read before the lexicon detail, not after it.
   const akjvWord = $derived.by(() => {
     const p = s.panel;
     if (!s.config.akjvOverlay) return null;
     if (p?.kind === "wordStudy") return s.q("akjvToken", p.refKey, p.tokenIndex);
-    // The usage card opened from a tap knows its token too; word-only
-    // (a wusage: link) has no tapped token to explain.
     if (p?.kind === "wordUsage" && p.refKey != null) return s.q("akjvToken", p.refKey, p.tokenIndex ?? 0);
     return null;
   });
@@ -89,28 +71,12 @@
     void dispatchLink(s, uri, ev);
   }
 
-  /** Drop-reorder: the thread detail's entry rows carry a `drag` id
-   *  ("{thread}:{entry}"); dropping one on another is the same write the row's
-   *  ↑/↓ links make. Only the thread detail marks rows, so this is inert
-   *  everywhere else. */
   function onDrag(from: string, to: string): void {
     void dragEntry(s, from, to);
   }
 
-  /** refKey → the core's `go:` verb, split on the LAST space, as core `go_uri`
-   *  does. Also in App.svelte and MemorizeHost — see App.svelte for why. */
   const goUri = (refKey: string): string => `go:${refKey.replace(/ (?=\S*$)/, ":")}`;
 
-  // NO "first look is slow" warning. The engine does not build an index inside a
-  // reader's request, so a study answers immediately with what is ready and fills
-  // in when `warmReady` lands — there is nothing to warn about. "— loading —"
-  // remains for the moment the worker is genuinely still answering.
-
-  // The reader's text-size setting scales the whole study surface too — fixed
-  // 380px/13px chrome reads tiny on a 4K display. Everything inside multiplies by
-  // --uiScale (1 at the default 18px body), which is published on `:root`
-  // (app.css, lib/uiScale.ts) and shared by every surface — this panel does not
-  // compute a private copy.
 </script>
 
 {#if s.panel}
@@ -132,9 +98,6 @@
                 {n.display ?? n.verse}
               </button>
               <button class="nb-edit" onclick={(e) => onLink(`editnote:${n.id}`, e)}>✎ {t("panel.edit")}</button>
-              <!-- Delete without opening: emptying the editor also deletes (and
-                   also asks), but a row you can only remove by editing it is an
-                   affordance gap — see manifest §Ask before destroying anything. -->
               <button
                 class="nb-del"
                 onclick={() => void deleteNote(s, n.id, n.display ?? n.verse)}
@@ -151,22 +114,8 @@
             <span class="akjv-was">{t("panel.akjvWas", { word: akjvWord.kjv })}</span>
           </p>
         {/if}
-        <!-- `blocks?.length`, not `blocks`: an empty array is truthy in JS, so a
-             panel the engine answered with nothing rendered as a blank white
-             sheet with no heading, no message and no sign anything had happened.
-             Every producer in `panel.rs` emits at least a heading, so `[]` means
-             the answer has not arrived (or a producer regressed) — either way
-             "— loading —" is the honest thing to show. -->
         {#if blocks?.length}
           <BlockList {blocks} {onLink} {onDrag} />
-          <!-- Which build is this? You cannot answer that from a screenshot, and
-               "have you relaunched yet" is a terrible way to debug. The release
-               tag identifies the code,
-               the pack version identifies the DATA (it moves independently),
-               and the build id separates two deploys of the same tag.
-               On About, which the ≡ menu opens as its own card. (The site
-               archive's download link that used to sit under it is on the
-               Backup dialog now.) -->
           {#if s.panel.kind === "about"}
             <p class="version">
               Plumbline <strong>{__APP_VERSION__}</strong><br />
@@ -174,7 +123,6 @@
             </p>
           {/if}
         {:else}
-          <!-- Never look frozen: the worker is answering. -->
           <p class="loading" aria-live="polite">{t("panel.loading")}</p>
         {/if}
       {/if}
@@ -188,11 +136,6 @@
     flex-direction: column;
     background: var(--popupPaper, #f2eee6);
     border-inline-start: 1px solid var(--rule, #d8cba8);
-    /* 380px at the reader's text scale, but never more than 40% of the window.
-       The cap is what makes the sidebar usable on a FOLDABLE: unfolded, a Pixel
-       Fold is ~840 CSS px, where an unscaled 380 already takes 45% and a reader
-       at uiScale 1.4 would get a 532px panel with 300px left for scripture. The
-       Bible is the point; the panel is the annotation. */
     width: min(calc(380px * var(--uiScale, 1)), 40vw);
     min-width: min(calc(380px * var(--uiScale, 1)), 40vw);
     font-size: calc(16px * var(--uiScale, 1));
@@ -227,14 +170,12 @@
     font-size: calc(13.5px * var(--uiScale, 1));
     animation: loadpulse 1.1s ease-in-out infinite;
   }
-  /* Deliberately NOT pulsing — an explanation should sit still and be read. */
 .version {
     margin-top: 18px;
     padding-top: 12px;
     border-top: 1px solid var(--rule, #d8cba8);
     font-size: calc(13px * var(--uiScale));
     color: var(--faded, #8a8276);
-    /* Read off a screen and typed into a bug report — let it be selected. */
     user-select: text;
   }
   .version strong {
@@ -245,7 +186,6 @@
     font-size: calc(11.5px * var(--uiScale));
     font-variant-numeric: tabular-nums;
   }
-  /* The overlay's answer, directly under the headword and above the Strong's. */
   .akjv {
     margin-bottom: 10px;
     padding-bottom: 8px;
@@ -310,25 +250,11 @@
     margin-top: 2px;
     white-space: pre-wrap;
   }
-  /* Phones: bottom sheet (Compose-phone pattern).
-
-     THE BREAKPOINT IS 700, matching `s.narrow` and the destination bar. Above it
-     the shell behaves like a desktop (top bar, up to three reading panes), so the
-     study surface must sit beside the text rather than cover the reader as a
-     sheet — an unfolded Pixel Fold browser is ~840 px and needs the side-by-side
-     scripture and study the Android app gives it on that hardware. Android
-     decides by fold posture, the web by width, and 700 is the only width the
-     rest of this shell agrees on. */
   @media (max-width: 700px) {
     .panel {
       position: fixed;
       left: 0;
       right: 0;
-      /* Stop ABOVE the destination bar, never under it. `--bottomNavH` is
-         measured and published by Shell (0 at desktop widths, where there is no
-         bar), so this never restates a height that would drift. Getting it wrong
-         hides the bottom of the sheet — which for a picker is the "New …" field
-         and its Add button, i.e. the whole point of opening it. */
       bottom: var(--bottomNavH, 0px);
       top: auto;
       width: auto;

@@ -1,28 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// "Today" is the reader's own day, in the browser, end to end (maintainer,
-// 2026-11-28: at UTC−6 the day rolled over at six in the evening).
-//
-// The core's rule is proved natively (`crates/core/src/civil.rs`,
-// `crates/ffi/tests/local_day.rs`). What only a browser can show is the wiring:
-// that the engine WORKER reads the device's zone and tells the wasm before it
-// answers. So this runs the real app in a zone whose calendar date differs
-// from the UTC date at the moment the test runs, does one review through the
-// same call the grade buttons make — stamped with the UTC instant, as the app
-// stamps it — and asks the engine which day that was.
-//
-// Can it fail? Without the offset the engine files the review under the UTC
-// date: the question asked for the reader's own day answers 0 and the one for
-// the UTC date answers 1, the reverse of what is asserted. A worker that never
-// sets the offset, sets it with the wrong sign, or an emulated zone that does
-// not reach the worker all land there. The premise — that the two dates really
-// differ right now — is asserted first, so the test cannot pass by coincidence
-// on a day when they agree.
-//
-// Two zones, because no single one is off the UTC date all day: twelve hours
-// behind UTC is yesterday until noon UTC, fourteen ahead is tomorrow from ten.
-// Whichever does not apply at this hour is skipped.
-
 const localDate = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -64,7 +41,6 @@ for (const zone of [
       const r = await reviewedOn(page);
       expect(r.onLocal, `reviewed on ${r.local}, the reader's day`).toBe(1);
       expect(r.onUtc, `and not on ${r.utc}, the UTC date`).toBe(0);
-      // The Study page's count agrees: today's work is done, so nothing is due.
       await page.getByRole("button", { name: "Study", exact: true }).click();
       await expect(page.locator('[data-lead="memorize"] .ex-count')).toHaveCount(0);
       await page.locator('[data-surface="pace"] .chip', { hasText: "Today" }).click();

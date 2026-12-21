@@ -1,15 +1,4 @@
 <script lang="ts">
-  // Passage navigator: OT/NT → book → chapter, and you're there. Two taps.
-  //
-  // There is no verse step. Picking a verse cost a throwaway
-  // layout of the whole chapter just to count its verse numbers — an async
-  // round trip on every chapter tap, which on a phone is a visible wait
-  // before the grid even appears. Book and chapter is the navigation people
-  // actually use; verse targeting still happens through links, cross-refs
-  // and search, which arrive with a verse already in hand.
-  //
-  // Everything this dialog needs is the TOC, prefetched at boot — so the
-  // grids are synchronous, and Joel's chapter count is on screen instantly.
   import { untrack } from "svelte";
   import { getSession } from "../state/session.svelte";
   import { dayStamp, localDay } from "../engine/StudyEngine";
@@ -24,10 +13,6 @@
   const toc = $derived(s.q("toc"));
   const seg = $derived(s.q("canonSegments"));
 
-  // The reading map (core::reading): each tile tinted by where you stand and
-  // how long it has been. Read through the cache like every other engine
-  // query, so the grids stay synchronous and the tint fills in a beat later
-  // without moving anything on screen.
   const bookHeat = $derived.by(() => {
     if (!open || sweeping) return new Map<string, ReadingHeat>();
     const r = s.q("readingBooks", dayStamp());
@@ -39,15 +24,6 @@
     return new Map<number, ReadingHeat>((r?.chapters ?? []).map((c: any) => [c.chapter, c as ReadingHeat]));
   });
 
-  // ── concept-study mode: the navigator is the SWEEP's map ────────────────────
-  //
-  // In the mode the reading map is deliberately frozen (the tracker is
-  // suspended), so painting its glow here showed standing that could not move —
-  // and the sweep, which IS moving, had no map at all. So the mode swaps what
-  // the tiles say: a swept chapter paints as done, a part-swept book as
-  // partial, everything untouched stays plain (an unswept chapter is the
-  // default state of a sweep, not treasure to advertise). The reading map is
-  // untouched underneath and comes back on exit.
   const sweeping = $derived(s.inConceptStudy);
   const sweptMap = $derived.by(() => {
     const m = new Map<string, ReadonlySet<number>>();
@@ -76,12 +52,6 @@
     return sweptMap.get(book!)?.has(c) ? t("booknav.swept", { name }) : name;
   }
 
-  // ── the active plans' today (decision #5) ───────────────────────────────────
-  // The navigator is where a reader asks "where do I go?" — when a schedule
-  // plan is running, the plan's answer belongs at the top: its day and today's
-  // chapters, read ones marked, a tap going straight there. Hidden in
-  // concept-study mode for the chip's reason: the tracker is suspended, so
-  // schedule reading in the mode earns no credit.
   const today = $derived.by(() => {
     if (!open || sweeping) return [] as TodayPlan[];
     void s.studyEpoch;
@@ -94,12 +64,9 @@
   }
 
   let book = $state<string | null>(null);
-  /** Which testament's books the grid lists — Android's `newTestament`. */
   let newTestament = $state(false);
 
   const open = $derived(s.bookNavFor !== null);
-  /** The book the pane being navigated is already showing, so the grid can say
-   *  "you are here" (Android BookNav.kt: `currentBook`). */
   const currentBook = $derived(
     s.bookNavFor === null ? null : (s.panes[s.bookNavFor]?.book ?? null),
   );
@@ -108,10 +75,6 @@
   $effect(() => {
     if (!open) return;
     book = null;
-    // Open on the testament the reader is standing in, so the book they came
-    // from — and its "you are here" tile — is on screen without a tap. Read
-    // untracked: this decides the tab at OPEN time and then leaves it alone,
-    // because after that the tab is the reader's choice, not the pane's.
     untrack(() => {
       newTestament = (toc?.books ?? []).findIndex((b: any) => b.id === currentBook) >= divide;
     });
@@ -129,14 +92,6 @@
     close();
   }
 
-  // ── mark-read from the navigator ──────────────────────────────────────────
-  //
-  // Marking a chapter read belongs HERE, on the thing that shows reading
-  // standing, not on the first verse's context menu. A tap still navigates; a
-  // long-press (or right-click) opens a two-item menu, and the whole book has
-  // its own visible button so the action is discoverable rather than a hidden
-  // gesture. "Mark read" logs today in one tap for backfilling from a fresh
-  // state; "on date…" opens the picker.
   const todayDate = (): string => localDay();
 
   let tileMenu = $state<{ chapter: number; x: number; y: number } | null>(null);
@@ -144,7 +99,6 @@
   let longPressed = false;
 
   function openTileMenu(c: number, x: number, y: number): void {
-    // Keep it on screen — a tile near the right/bottom edge would clip it.
     tileMenu = { chapter: c, x: Math.min(x, innerWidth - 190), y: Math.min(y, innerHeight - 120) };
   }
   function startPress(e: PointerEvent, c: number): void {
@@ -159,7 +113,6 @@
     clearTimeout(pressTimer);
   }
   function onChapterClick(c: number): void {
-    // A long-press already opened the menu — the release must not also navigate.
     if (longPressed) {
       longPressed = false;
       return;
@@ -195,11 +148,6 @@
     s.showToast(t("booknav.markedBook", { book: s.bookName(b), n }));
   }
 
-  // ── mark-swept by hand (docs/READING-PLANS.md §Concept Study) ──────────────
-  // The sweep's twin of mark-read: in the mode, the long-press action and the
-  // whole-book button write the RUN's coverage, never the reading record — the
-  // record the mode exists to leave alone. The tile tints on the spot: a sweep
-  // is an authoring write, and authored refreshes the plans read.
   async function markSwept(c: number): Promise<void> {
     const b = book;
     tileMenu = null;
@@ -231,11 +179,6 @@
     return newTestament ? all.slice(divide) : all.slice(0, divide);
   });
 
-  /** A book tile's reading-map paint. Android's rule (BookNav.kt: "the gold
-   *  'you are here' border always wins"): on the book the reader is in, the
-   *  marker takes the fill and the border and only the bloom survives — where
-   *  they ARE matters more than where they have been, and the tile still says
-   *  how long it has been. */
   function bookStyle(id: string): string {
     const heat = sweeping ? sweepBookHeat(id) : bookHeat.get(id);
     if (id !== currentBook) return tintStyle(heat);
@@ -256,8 +199,6 @@
       {/if}
       <span class="spacer"></span>
       {#if !book}
-        <!-- One testament at a time (Android BookNav.kt): 39 tiles is a grid you
-             can take in, 66 is a scroll. -->
         <div class="testaments" role="group" aria-label={t("booknav.testament")}>
           <button
             class="tab"
@@ -277,15 +218,9 @@
       {/if}
       <button class="close" onclick={close} aria-label={t("common.close")}>✕</button>
     </div>
-    <!-- NO COLOUR LEGEND. A row of colour words above the grid is chrome in
-         front of the thing the reader opened this to do, which is pick a book.
-         The tiles still carry their `title`, and the guide explains the tint in
-         prose. -->
     <div class="content">
       {#if !book}
         {#if today.length > 0}
-          <!-- Today's reading, per running plan. Chapters are the buttons — the
-               card answers "where do I go?" with places to go, not a summary. -->
           <div class="today-card" data-surface="plan-today">
             {#each today as p (p.id)}
               <p class="today-head" style={planColorStyle(p.color)}>
@@ -302,8 +237,6 @@
             {/each}
           </div>
         {/if}
-        <!-- `lang`: `hyphens: auto` above needs to know the language to break a
-             word where a reader of it expects. -->
         <div class="grid books" lang={lang()}>
           {#each books as b (b.id)}
             <button
@@ -317,8 +250,6 @@
           {/each}
         </div>
       {:else}
-        <!-- The word came through as an English literal, on a German screen too,
-             and check-i18n never saw it because the line is mostly `{…}`. -->
         <p class="sect">
           {s.bookName(book)} — {t("booknav.chapter")}
           <span class="spacer"></span>
@@ -452,15 +383,11 @@
   .markbook:hover {
     border-color: var(--gold, #9e7d38);
   }
-  /* How to reach the per-chapter action, since a long-press is otherwise a
-     hidden gesture. Quiet — it is a hint, not a heading. */
   .hint {
     font-size: calc(11.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
     margin: 0 0 8px;
   }
-  /* Today's reading: one quiet card above the book grid, gold like the plan
-     chip — the same voice in both places. */
   .today-card {
     border: 1px solid var(--rule, #d8cba8);
     border-radius: 10px;
@@ -474,7 +401,6 @@
     font-weight: 600;
     color: var(--gold, #9e7d38);
   }
-  /* The plan's glyph, in the head's colour (its own hue when it has one). */
   .today-head svg {
     width: calc(14px * var(--uiScale, 1));
     height: calc(14px * var(--uiScale, 1));
@@ -544,10 +470,6 @@
     display: grid;
     gap: 6px;
   }
-  /* Bigger targets throughout. This is the grid a reader uses to get anywhere
-     in the Bible, on a phone, one-handed; Android's version is a full screen of
-     big tiles and this is now sized to match rather than to fit the most tiles
-     per screen. */
   .grid.books {
     grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
   }
@@ -561,13 +483,6 @@
     border-radius: 8px;
     background: var(--paper, #fcf9f4);
     font-size: calc(16px * var(--uiScale, 1));
-    /* German book names are long single words — "Apostelgeschichte",
-       "Thessalonicher" — and a word with no space in it will not wrap however
-       narrow the box gets, so they ran straight out of the sides. `anywhere` is
-       the only value that breaks a word with no break opportunity in it;
-       `hyphens` puts the break somewhere a German reader expects when the
-       language is declared, and `lang` on the grid below is what lets the
-       browser know which rules to use. */
     line-height: 1.15;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -577,8 +492,6 @@
     border-color: var(--gold, #9e7d38);
     color: var(--gold, #9e7d38);
   }
-  /* You are here. After :hover so it holds when the pointer is elsewhere in the
-     grid, and bold as well as gold so it is not colour alone. */
   .grid button.current {
     border-color: var(--gold, #9e7d38);
     background: color-mix(in srgb, var(--gold, #9e7d38) 12%, transparent);

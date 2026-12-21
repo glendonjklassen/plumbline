@@ -44,10 +44,8 @@ FLAG_DIVINE = 2
 
 fails: list[str] = []
 
-
 def fail(msg: str) -> None:
     fails.append(msg)
-
 
 def read(path: Path):
     with path.open(encoding="utf-8") as f:
@@ -55,10 +53,8 @@ def read(path: Path):
         rows = [json.loads(l) for l in f if l.strip()]
     return header, rows
 
-
 def body(row) -> str:
     return "".join(t[0] + t[1] + t[2] for t in row["t"])
-
 
 def main() -> int:
     hdr, lu = read(LUTHER)
@@ -69,7 +65,6 @@ def main() -> int:
     if hdr.get("verses") != len(lu):
         fail(f'header says {hdr.get("verses")} verses, file has {len(lu)}')
 
-    # ── 1. the addresses are the KJV's ──────────────────────────────────────
     lu_keys = {(r["b"], r["c"], r["v"]) for r in lu}
     kj_keys = {(r["b"], r["c"], r["v"]) for r in kj}
     if len(lu_keys) != len(lu):
@@ -80,11 +75,9 @@ def main() -> int:
         fail(f"{len(missing)} KJV verses have no German verse, e.g. {sorted(missing)[:5]}")
     if extra:
         fail(f"{len(extra)} German verses sit at addresses the KJV does not have, e.g. {sorted(extra)[:5]}")
-    # Order matters too: the corpus loader and every index walk it in file order.
     if [(r["b"], r["c"], r["v"]) for r in lu] != [(r["b"], r["c"], r["v"]) for r in kj]:
         fail("the German verses are not in the KJV's file order")
 
-    # ── 2, 3, 4, 5. per-verse shape ────────────────────────────────────────────
     artifacts = re.compile(r"(?<![\w:])\d+:\d+|\{|\}|^-\s|\s\s")
     divine_hits = 0
     wrong_divine = []
@@ -98,12 +91,6 @@ def main() -> int:
         for t in r["t"]:
             if not t[1]:
                 fail(f"{where}: an empty word token")
-            # `pre` and `post` are PUNCTUATION, never letters. Without this, a
-            # tokenizer that peels a letter off the end of a word — "Gottes" →
-            # word "Gotte" + post "s" — passes every other check in this file,
-            # because the verse still reassembles and the letters still match.
-            # What it breaks is the tap target: a reader touching that word gets
-            # part of it. Found by mutation-testing this checker.
             if any(c.isalpha() for c in t[0] + t[2]):
                 fail(f"{where}: token {t[:3]} has letters in its punctuation")
             if t[4] & FLAG_DIVINE:
@@ -114,12 +101,9 @@ def main() -> int:
                 fail(f"{where}: {t[1]} is not marked as the divine name")
     if wrong_divine:
         fail(f"{len(wrong_divine)} words marked divine that are not: {wrong_divine[:5]}")
-    # A sanity floor rather than an exact count: the KJV sets LORD about 6,500
-    # times, so a German corpus with a handful would mean the rule never fired.
     if divine_hits < 5000:
         fail(f"only {divine_hits} divine-name marks — the rule looks broken")
 
-    # ── 7. the Strong's tags are sound ───────────────────────────────────────
     known = set(json.loads((ROOT / "data" / "strongs.json").read_text(encoding="utf-8")))
     ot_books = []
     for r in kj:
@@ -141,7 +125,6 @@ def main() -> int:
     if tag_count < 300_000:
         fail(f"only {tag_count} Strong's tags — the merge looks broken or skipped")
 
-    # ── 6. nothing was lost ─────────────────────────────────────────────────
     if len(sys.argv) > 1:
         src = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["verses"]
         order = []
@@ -181,7 +164,6 @@ def main() -> int:
         f"{tag_count} Strong's tags, no artifacts."
     )
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

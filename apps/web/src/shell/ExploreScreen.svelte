@@ -1,45 +1,20 @@
 <script lang="ts">
-  // The STUDY hub as its own screen. (The file and screen id keep the Explore
-  // name; the role the bar sells is Study.) Every tool carries a sentence saying
-  // what it is, because "Suggested" and "Constellation" mean nothing cold.
-  //
-  // The band above the cards is what is in flight, and every collection card says
-  // how big it has grown — otherwise the screen is fixed text that looks the same
-  // after a year of study as on install day. No new engine calls: each number is
-  // a query some other screen already makes, arriving through the same cache.
+  import { dayLabel } from "../lib/day";
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { dayStamp, localDay } from "../engine/StudyEngine";
   import { todayPlans } from "./planToday";
   import { dateLocale, lang, plural, t } from "../lib/i18n.svelte";
-  import { PRAY_SPANS, pairOf, standingOf, type Next, type Pair } from "./standing";
 
   const s = getSession();
 
-  // `dayStamp()` is midday, not now: the stamp is part of the query cache's key,
-  // so a ticking clock would mint a fresh entry per read.
-  //
-  // The four reads the band is built from, held once so readiness can be told
-  // from emptiness — `q` answers null while a fetch is in flight, and null and
-  // "nothing running" render identically, so the band would draw empty and then
-  // grow, shoving the cards down the page. `qStale`, not `q`, for the same
-  // reason: every authoring write and dwell tick invalidates the cache. A held
-  // count self-corrects when the fresh answer lands, and nothing here aims a tap
-  // by ordinal, so a beat of staleness costs nothing. Plan rows go through
-  // `todayPlans` (concept studies have no day, paused plans ask nothing).
   const plansQ = $derived(s.qStale("plans", ""));
   const dueQ = $derived(s.qStale("memoryDue", dayStamp()));
   const suggestedQ = $derived(s.qStale("suggestedWeaves"));
   const booksQ = $derived(s.qStale("readingBooks", dayStamp()));
 
-  /** Every band read has answered. Not a spinner's flag — it decides whether the
-   *  band draws its real rows or a placeholder of the same shape, so the page
-   *  never changes height under the reader's thumb. */
   const ready = $derived(plansQ != null && dueQ != null && suggestedQ != null && booksQ != null);
 
-  /** A read that never answers must not leave a skeleton on screen forever: one
-   *  failed query would otherwise strand the whole band. After this the band
-   *  shows whatever it has, which for a failed read is the honest empty state. */
   let waited = $state(false);
   $effect(() => {
     const timer = setTimeout(() => (waited = true), 3_000);
@@ -48,10 +23,6 @@
   const showReal = $derived(ready || waited);
 
   const todays = $derived(todayPlans(plansQ));
-  /** Running devotionals with an entry still on offer today. Retirement is the
-   *  difference from a plan row above: a devotional is one entry a day, so a
-   *  banked day leaves the band until tomorrow rather than rolling straight on
-   *  to the next portion. */
   const devotionals = $derived(
     (((s.qStale("devotionals", lang(), localDay())?.running ?? []) as any[]) ?? []).filter(
       (r) => !r.paused && r.today?.available,
@@ -60,19 +31,9 @@
   const dueCount = $derived(((dueQ?.refs ?? []) as string[]).length);
   const suggestedCount = $derived(((suggestedQ?.suggested ?? []) as any[]).length);
 
-  // Times through the Bible and each part of it, counted by the engine from
-  // per-chapter reads: a part has been read as many times as its least-read
-  // chapter. The parts are only bundles of books — nothing is stored per part.
   const sections = $derived(((booksQ?.sections ?? []) as any[]) ?? []);
   const bible = $derived(sections.find((x) => x.id === "bible"));
 
-  // Each book's own count, under its section (maintainer, 2026-10-29). The wire
-  // already carries it — `books[].reads` is the fewest reads of the book's
-  // chapters, the same rule as a section — and each section names its books,
-  // so nothing here restates the canon's grouping. Books hang under the LEAF
-  // sections only (a part with no parts under it: Law, Psalms, Prophecy), since
-  // a testament's books are already listed under its parts. Folded per section
-  // until tapped, because 66 rows is a page of scrolling nobody asked for.
   const bookById = $derived(new Map((((booksQ?.books ?? []) as any[]) ?? []).map((b) => [b.book, b])));
   const parents = $derived(new Set(sections.filter((x, i) => (sections[i + 1]?.depth ?? 0) > x.depth).map((x) => x.id)));
   let openBooks = $state<Set<string>>(new Set());
@@ -82,11 +43,6 @@
     openBooks = next;
   }
 
-  // The reading map as one number and one bar. CHAPTERS, not a word-weighted
-  // percentage: "412 of 1,189" is a thing a reader can hold. It is the time
-  // through under way — chapters read more often than the least-read one — so
-  // it empties again after each finish instead of sitting full for good. Painted
-  // in the map's `readDone` hue, so it follows whichever theme is on.
   const coverage = $derived.by(() => {
     if (!bible || !bible.chapters) return null;
     const read = Number(bible.ahead ?? 0);
@@ -96,29 +52,8 @@
 
   const nf = $derived(new Intl.NumberFormat(lang()));
 
-  // The finish-date forecast, worked out in the core from the map (`reading::forecast`):
-  // the words read through since the earliest full read, projected over what is left.
-  // Absent until a chapter has been read through, and once every chapter has.
   const forecast = $derived((booksQ?.forecast ?? null) as { start: string; finish: string } | null);
 
-  /** "30 Jul 2026" from the wire's `YYYY-MM-DD`, in the reader's language. Parsed
-   *  by parts: `new Date("2026-07-30")` is UTC midnight, which is the 29th in the
-   *  Americas. */
-  function dayLabel(ymd: string): string {
-    const [y, m, d] = ymd.split("-").map(Number);
-    if (!y || !m || !d) return ymd;
-    return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
-  }
-
-  // The reader's pace, from the core's day ledger (`reading::pace`): words and
-  // chapters a day over five windows ending today — today, 7 days, 30 days,
-  // the last 365 days, and all time, which opens on the day the reader
-  // started with the app. Today's window is one day, so it is shown as totals
-  // — what was read today — rather than as a rate. All time is shown as
-  // totals too (maintainer, 2026-12-08): a figure per day over years says
-  // less than what the years add up to. Absent until something has
-  // been read through. The window picked is a per-viewer convenience, so it
-  // lives in this browser and a failure to store it is harmless.
   type PaceWindow = {
     id: string;
     days: number;
@@ -154,89 +89,59 @@
     try {
       localStorage.setItem(PACE_KEY, id);
     } catch {
-      /* per-viewer convenience only */
     }
   }
   const pace = $derived(paceWindows.find((w) => w.id === paceId) ?? null);
-  // Memorization over the same windows (`memory::pace`): reviews done and
-  // verses added. Empty until there is a card. Verses added is shown as the
-  // window's count and is not compared with the period before.
   type MemoryWindow = { id: string; days: number; reviews: number; added: number; prevDays: number; prevReviews: number; prevAdded: number; kept: number; keptOf: number; prevKept: number };
   const memQ = $derived(s.qStale("memoryPace", dayStamp()));
   const memWindows = $derived((memQ?.windows ?? []) as MemoryWindow[]);
   const mem = $derived(memWindows.find((w) => w.id === paceId) ?? null);
-  // Prayer over the same windows (`prayer::pace`): the days on which anything
-  // on the prayer list was marked prayed. Empty until there is a prayer. Asked
-  // by the reader's own day, as the prayer list is.
   type PrayerWindow = { id: string; days: number; prayedDays: number; prevDays: number; prevPrayedDays: number };
   const prayQ = $derived(s.qStale("prayerPace", localDay()));
   const prayWindows = $derived((prayQ?.windows ?? []) as PrayerWindow[]);
   const pray = $derived(prayWindows.find((w) => w.id === paceId) ?? null);
-  // The card is there from the first open, with zeros (maintainer,
-  // 2026-12-08: it appeared only once something had been done). With no verse
-  // added the reviews are up to date on 0 of 0 days, never on every day of
-  // the window: those are days nothing was memorized.
 
-  // Each figure against the period before it, which the core works out
-  // (`reading::baseline`): the last 7 days against the 7 before them, the 30
-  // against the 30 before, today against the daily figure of the 7 days before
-  // it. Up when this window's figure per day is the higher, down when it is
-  // the lower, a dash when they are level — and three dots for all time, or
-  // until the reader's time with the app covers the whole earlier period
-  // (`prevDays` is then 0). A line always carries one of the four, and the
-  // card always carries a mark (maintainer, 2026-12-04): a mark that came and
-  // went read as something broken, not as something to say.
-  //
-  // It was the next BROADER window (the 30 days against all time) until
-  // 2026-12-01. That window contains the one measured, and the mark read as
-  // "against the period before": a 30 days above the 7 was marked down because
-  // all time was higher still.
-  //
-  // The same rule for all three columns. `now` and `before` are totals; a
-  // Pair holds them as figures per day. `spared` is `now` with an unfinished
-  // today left out when that is the higher: seven days that end this morning
-  // are six days' reading over seven, and the card's mark must not go every
-  // morning for it. The arrows use `now`, the figure the line shows.
-  const pair = <W extends { id: string; days: number; prevDays: number }>(windows: W[], total: (w: W) => number, before: (w: W) => number): Pair =>
-    pairOf(windows, paceId, total, before);
-  // No down arrow on Today: a day not over yet is not a day fallen short, so
-  // it draws the dash ("open") and says the day is not finished.
-  //
-  // A figure counted in days — reviews kept up, prayer — has a most it can
-  // be: every day of the window. Level there is up, not a dash (maintainer,
-  // 2026-12-09): the reader who prays every day, and has prayed today, was
-  // shown a dash on Today for it, the one reader who could never get the
-  // arrow. `byDay` marks those figures; words and chapters have no most.
-  type Trend = { id: "up" | "down" | "level" | "open" | "none"; label: string };
-  function trendOf(p: Pair, byDay = false): Trend {
-    if (!p) return { id: "none", label: t("explore.paceNoBefore") };
+  type CoreTrend = { id: "up" | "down" | "level" | "open" | "none"; everyDay: boolean; days: number };
+  type Next =
+    | { kind: "read"; words: number; today: boolean }
+    | { kind: "kept" | "pray"; days: number }
+    | { kind: "keptToday" | "prayToday" | "add" }
+    | { kind: "verses"; n: number }
+    | { kind: "besides"; have: "read" | "mem" | "pray" }
+    | null;
+  type Mark = {
+    id: "none" | "empty" | "low" | "most" | "steady" | "ahead" | "best";
+    days: number;
+    grew: "all" | "some" | "none";
+    next: Next;
+    read: number;
+    mem: number;
+    pray: number;
+    perYear: number;
+    memHigh: boolean;
+    memTier: number;
+    prayTier: number;
+    prayHeldDays: number;
+  };
+  type Activity = { id: string; standing: Mark; words: CoreTrend; chapters: CoreTrend; kept: CoreTrend; prayed: CoreTrend };
+  const NO_TREND: CoreTrend = { id: "none", everyDay: false, days: 0 };
+  const NO_MARK: Mark = { id: "none", days: 0, grew: "none", next: null, read: 0, mem: 0, pray: 0, perYear: 0, memHigh: false, memTier: 0, prayTier: 0, prayHeldDays: 0 };
+  const activityQ = $derived(s.qStale("activity", localDay()));
+  const activity = $derived(((activityQ?.windows ?? []) as Activity[]).find((w) => w.id === paceId) ?? null);
+  type Trend = { id: CoreTrend["id"]; label: string };
+  function trendOf(c: CoreTrend | undefined): Trend {
+    const p = c ?? NO_TREND;
     const n = nf.format(p.days);
-    if (p.now > p.before) return { id: "up", label: t("explore.paceAbove", { n }) };
-    if (p.now === p.before) {
-      if (byDay && p.now >= 1) return { id: "up", label: t("explore.paceEveryDay", { n }) };
-      return { id: "level", label: t("explore.paceLevel", { n }) };
-    }
-    if (paceId === "day") return { id: "open", label: t("explore.paceOpen") };
-    return { id: "down", label: t("explore.paceBelow", { n }) };
+    const key = { none: "explore.paceNoBefore", up: p.everyDay ? "explore.paceEveryDay" : "explore.paceAbove", level: "explore.paceLevel", open: "explore.paceOpen", down: "explore.paceBelow" }[p.id];
+    return { id: p.id, label: t(key, { n }) };
   }
-  const wordsPair = $derived(pair(paceWindows, (w) => w.words, (w) => w.prevWords));
-  // Memorization is judged by the days its reviews were kept up, which the
-  // core works out (`memory::Upkeep`), not by how many there were: a schedule
-  // asks for fewer as verses mature, so the count falls for a reader who
-  // misses none. The count is still shown; it carries no arrow.
-  const keptPair = $derived(pair(memWindows, (w) => w.kept ?? 0, (w) => w.prevKept ?? 0));
-  // Prayer is a share of days already; its pair compares that share.
-  const prayPair = $derived(pair(prayWindows, (w) => w.prayedDays, (w) => w.prevPrayedDays));
-  const wordsTrend = $derived(trendOf(wordsPair));
-  const chaptersTrend = $derived(trendOf(pair(paceWindows, (w) => w.chapters, (w) => w.prevChapters)));
-  const keptTrend = $derived(trendOf(keptPair, true));
-  const prayTrend = $derived(trendOf(prayPair, true));
+  const wordsTrend = $derived(trendOf(activity?.words));
+  const chaptersTrend = $derived(trendOf(activity?.chapters));
+  const keptTrend = $derived(trendOf(activity?.kept));
+  const prayTrend = $derived(trendOf(activity?.prayed));
 
-  // The card's one mark and what the next one takes are worked out in
-  // `standing.ts`, on numbers alone; this only puts them into words.
-  /** Verses known (`memory::known`): on a schedule, not merely added. */
   const memKnown = $derived((memQ?.known ?? 0) as number);
-  const mark = $derived(standingOf(paceId, paceWindows, memWindows, prayWindows, memKnown));
+  const mark = $derived(activity?.standing ?? NO_MARK);
   const PRAY_GLINTS = [
     "M14.2 23Q14.2 25 16.2 25Q14.2 25 14.2 27Q14.2 25 12.2 25Q14.2 25 14.2 23z",
     "M18 22.4Q18 23.6 19.2 23.6Q18 23.6 18 24.8Q18 23.6 16.8 23.6Q18 23.6 18 22.4z",
@@ -254,12 +159,6 @@
     "M0.2 10.2Q0.2 11.6 1.6 11.6Q0.2 11.6 0.2 13Q0.2 11.6 -1.2 11.6Q0.2 11.6 0.2 10.2z",
     "M8.49 23.43Q8.2 24.8 9.57 25.09Q8.2 24.8 7.91 26.17Q8.2 24.8 6.83 24.51Q8.2 24.8 8.49 23.43z",
   ];
-  // What the next level takes, said with the mark's own message on a tap
-  // (maintainer, 2026-12-05): one sentence, in the practice's own terms —
-  // words a day, days of reviews, days prayed, verses. Reading is said in
-  // words, the figure the levels are worked out in (maintainer, 2026-12-09).
-  // It was chapters at the Bible's average of 664 words to one, to the nearest
-  // half: a guess, since the chapter the reader is in may be Psalm 117 or 119.
   function nextText(next: Next): string {
     if (!next) return "";
     const count = (one: string, other: string, n: number): string => plural(one, other, n, { n: nf.format(n) });
@@ -281,40 +180,28 @@
       case "add":
         return t("explore.paceNextAdd");
       case "besides":
-        // Gold takes two of the three: what to take up beside the one kept.
         return t(next.have === "read" ? "explore.paceNextBesidesRead" : next.have === "mem" ? "explore.paceNextBesidesMem" : "explore.paceNextBesidesPray");
     }
   }
   const standing = $derived.by(() => {
     const m = mark;
     const n = nf.format(m.days);
-    // What holds a practice over its bar is said in its own terms, as whole
-    // sentences: the pace in Bibles a year, the verses kept up, and prayer's
-    // glints. They are also why the mark shines.
     const shine: string[] = [];
     if (m.perYear >= 1) shine.push(plural("explore.pacePerYear.one", "explore.pacePerYear.other", m.perYear, { n: nf.format(m.perYear) }));
     if (m.memHigh) shine.push(m.memTier > 0 ? t("explore.paceMemDeck", { n: nf.format(memKnown) }) : t("explore.paceMemAdding"));
-    if (m.prayTier > 0) shine.push(t("explore.pacePrayHeld", { n: nf.format(prayWindows.find((x) => x.id === PRAY_SPANS[m.prayTier - 1])!.days) }));
+    if (m.prayTier > 0) shine.push(t("explore.pacePrayHeld", { n: nf.format(m.prayHeldDays) }));
     let label: string;
     if (m.id === "none") label = t("explore.paceNoBefore");
     else if (m.id === "empty") label = t("explore.paceEmpty");
     else if (m.id === "low") label = t("explore.paceLow", { n });
     else if (m.id === "most") label = t("explore.paceMost", { n });
     else {
-      // With no earlier period the tick is for the bars alone.
       const lead = m.days === 0 ? [] : [t(m.grew === "all" ? "explore.paceAheadAll" : m.grew === "some" ? "explore.paceAhead" : "explore.paceSteady", { n })];
       label = shine.length > 0 ? [...lead, ...shine].join(". ") + "." : lead[0];
     }
     return { id: m.id, label, next: nextText(m.next), read: m.read, mem: m.mem, pray: m.pray };
   });
 
-  // The last 7 days of each practice, oldest first and today last, as the
-  // core reports them: 1 done, 0 not, and for memorization 2 — no review was
-  // owed. A rate cannot tell seven chapters on one day from one a day.
-  //
-  // One block for all three, under its own heading and the weekdays' letters,
-  // and not a strip under each column: unlabelled there, the dots read as part
-  // of whichever window was picked (maintainer, 2026-12-02).
   const week = $derived(
     [
       { id: "reading", name: "explore.paceReading", days: (booksQ?.pace?.recent ?? []) as number[] },
@@ -322,7 +209,6 @@
       { id: "prayer", name: "explore.pacePrayer", days: (prayQ?.recent ?? []) as number[] },
     ].filter((r) => r.days.length > 0),
   );
-  /** The weekday letter over each dot, oldest first and today last. */
   const weekLetters = $derived.by(() => {
     void dayStamp();
     const n = week[0]?.days.length ?? 0;
@@ -330,7 +216,6 @@
     const fmt = new Intl.DateTimeFormat(dateLocale(), { weekday: "narrow" });
     return Array.from({ length: n }, (_, i) => fmt.format(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1 - i))));
   });
-  /** A rate's line: singular when the figure SHOWN is 1 ("1 chapter a day"). */
   function rate(one: string, other: string, n: number, f: Intl.NumberFormat): string {
     const shown = f.format(n);
     return t(shown === f.format(1) ? one : other, { n: shown });
@@ -338,28 +223,18 @@
   const nf0 = $derived(new Intl.NumberFormat(lang(), { maximumFractionDigits: 0 }));
   const nf1 = $derived(new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }));
 
-  // The lifetime counter: how many times this reader has been through the whole
-  // Bible. `bibleReads` is what they had read BEFORE the map's own count, asked
-  // once and added to every part alike; everything after is the map's. -1 is
-  // "never said", deliberately not 0: a reader who answers "none" has told us
-  // something and must not be asked again.
   const base = $derived(Number(s.config.bibleReads ?? -1));
   const readsSet = $derived(base >= 0);
   const reads = $derived(Math.max(0, base) + Number(bible?.reads ?? 0));
 
   async function setReads(): Promise<void> {
-    // Asked once; no edit path afterwards, on purpose.
     if (readsSet) return;
     const n = await s.askNumber(t("explore.readsAsk"));
     if (n === null) return;
-    // The answer is the whole count today, so whatever the map has already
-    // counted is part of it, not added on top.
     s.config.bibleReads = Math.max(0, n - Number(bible?.reads ?? 0));
     s.saveConfig();
   }
 
-  // The parts, folded under the counter: a tap opens them. Remembered on this
-  // device only — a per-viewer convenience, so a failure to store is harmless.
   const OPEN_KEY = "plumbline:sectionsOpen";
   let sectionsOpen = $state(readOpen());
   function readOpen(): boolean {
@@ -374,7 +249,6 @@
     try {
       localStorage.setItem(OPEN_KEY, sectionsOpen ? "1" : "0");
     } catch {
-      // Private window or blocked storage: it simply starts closed next time.
     }
   }
 
@@ -388,30 +262,16 @@
   function openConceptStudy(): void {
     s.screen = "conceptStudy";
   }
-  /** The concept study the reader is IN, for the band: the run behind
-   *  `config.conceptStudy`, with its sweep count. Null outside the mode — a
-   *  run merely on file is not in progress, it is on the Concept Study screen. */
   const activeStudy = $derived.by(() => {
     if (!s.inConceptStudy) return null;
     return (((plansQ?.running ?? []) as any[]).find((p) => p.id === s.conceptStudyId) as any) ?? null;
   });
-  // The daily activities lead the page, side by side above everything
-  // else (maintainer, 2026-11-27: Memorize was a card below the activity and
-  // reading bands, off the first screen). Memorize carries what is due today.
   const lead = $derived([
-    // One card for devotionals AND reading plans — they open the same screen.
-    // A door rather than a shortcut into today's entry: that screen also offers
-    // starting a second booklet and stopping this one.
-    // A calendar page; a stack of cards.
-    // `full` is what the door is called where there is room to say it: the
-    // short name fits two across on a phone, the full one is its tooltip and
-    // what a screen reader hears.
     {
       id: "plans",
       name: "explore.plansShort",
       full: "explore.plans",
       icon: "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4",
-      // Plans and devotionals with something to read today.
       count: todays.length + devotionals.length,
       go: openPlans,
     },
@@ -423,9 +283,6 @@
       count: dueCount,
       go: openMemorize,
     },
-    // Tags and notes sit beside them (maintainer, 2026-12-06): what a reader
-    // makes while reading, a tap from the top of the page and not cards below
-    // the activity. Each counts what is in it. A luggage tag; a written page.
     {
       id: "tags",
       name: "explore.tags",
@@ -444,26 +301,18 @@
     },
   ]);
 
-  // The library tools, each with the count of what is IN it.
   const cards = $derived([
-    // Its own door, not a section of Plans (maintainer, 2026-10-29): a sweep for
-    // a theme is a study activity in its own right, with its own reader mode.
     { id: "conceptStudy", count: null as number | null, go: openConceptStudy },
     {
       id: "threads",
       count: ((s.qStale("threads")?.threads ?? []) as any[]).length,
       go: () => (s.panel = { kind: "threads" }),
     },
-    // The sermon editor: a thread written top to bottom as headings, points
-    // and passages. Counts the threads that have that shape.
     {
       id: "sermons",
       count: ((s.qStale("threads")?.threads ?? []) as any[]).filter((t) => (t.outline?.length ?? 0) > 0).length,
       go: () => s.openSermons("explore"),
     },
-    // A door for the same reason: the weave library and its suggested-review
-    // queue are two views of one collection. The band above still surfaces the
-    // pending review count directly.
     {
       id: "weaves",
       count: ((s.qStale("weaves")?.weaves ?? []) as any[]).length,
@@ -471,14 +320,8 @@
     },
   ]);
 
-  // The maps live under ONE card, which is a door onto shell/VizScreen.svelte
-  // rather than something that unfolds in place: a destination replaces what
-  // came before.
 </script>
 
-<!-- The mark beside a reading rate. Drawn in CSS and empty of text, so the
-     line still reads as its number alone; what it means is in its label, and
-     a tap says it, since a phone has no hover. -->
 {#snippet arrow(tr: Trend)}
   <button class="trend" aria-label={tr.label} title={tr.label} data-trend={tr.id} onclick={() => s.showToast(tr.label)}>
     <svg viewBox="0 0 14 14" aria-hidden="true">
@@ -500,7 +343,6 @@
   <div class="content">
     <div class="lead" data-surface="study-lead">
       {#each lead as c (c.id)}
-        <!-- `ex-card` is the door's name to the tests; the look is `.lead`'s. -->
         <button
           class="ex-card"
           data-lead={c.id}
@@ -515,33 +357,17 @@
       {/each}
     </div>
 
-    <!-- Where the reader stands, next: activity, then the projected finish,
-         then times through the Bible (maintainer, 2026-11-21). One card style
-         for all three. What is in flight today comes after. -->
     <section class="band" aria-label={t("explore.pace")}>
       {#if !showReal}
-        <!-- A placeholder of the same shape, not a spinner: the band's job is to
-             hold its own height. Hidden from assistive tech; nothing to read. -->
         <div class="skeleton" aria-hidden="true">
           <div class="coverage ghost"></div>
           <div class="reads ghost"></div>
         </div>
       {:else}
         <div class="settled">
-            <!-- Reading and memorization over one set of windows. Its own
-                 block, not inside the coverage button: a chip row cannot sit
-                 inside a button. Chapters read through only, as the map counts. -->
             <div class="card pace" data-surface="pace">
-              <!-- The title and the mark on one line, the chips on the next,
-                   the practices always in the same places: nothing on the
-                   card moves when a chip is picked or the mark comes and goes
-                   (it did all three; maintainer, 2026-12-02). -->
               <div class="pace-head">
                 <span class="card-title">{t("explore.pace")}</span>
-                <!-- One mark of seven, always there: a ring that fills as
-                     the window catches up with the period before, then a
-                     tick, then a star. A tap says what it means and does
-                     nothing else. -->
                 <button
                   class="standing"
                   data-standing={standing.id}
@@ -563,11 +389,6 @@
                     {:else if standing.id === "ahead" || standing.id === "best"}
                       <path class="star" d="M12 6.5l1.35 3.64 3.88.16-3.04 2.41 1.04 3.74L12 14.3l-3.23 2.15 1.04-3.74-3.04-2.41 3.88-.16z" />
                     {/if}
-                    <!-- Glints around the ring, clear of it: reading's on the
-                         right, memorization's on the left, prayer's
-                         underneath. Not on the
-                         diagonals, not mirrored and not one size: they read
-                         as rote that way. -->
                     {#each READ_GLINTS.slice(0, standing.read) as d, i (d)}
                       <path class="glint r g{i + 1}" {d} />
                     {/each}
@@ -609,10 +430,6 @@
                 </div>
                 <div class="pace-col" data-surface="pace-memory">
                   <p class="pace-sub">{t("explore.paceMemory")}</p>
-                  <!-- As reading: today is what was done today, a longer window
-                       is a figure per day. The arrow is never for the number
-                       of reviews: it is for the days they were kept up, which
-                       on Today is whether today's are done. -->
                   {#if paceId === "day"}
                     <p class="pace-fact" data-fact="reviews">
                       {plural("explore.paceReviews.one", "explore.paceReviews.other", mem?.reviews ?? 0, { n: nf.format(mem?.reviews ?? 0) })}{@render arrow(keptTrend)}
@@ -621,28 +438,18 @@
                       {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}
                     </p>
                   {:else}
-                    <!-- Two lines, as reading has: the days the reviews were
-                         kept up, and verses added. Reviews a day is gone: it
-                         drove nothing and fell as verses matured. -->
                     <p class="pace-fact" data-fact="kept">
                       {t((mem?.keptOf ?? 0) === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
                         n: nf.format(mem?.kept ?? 0),
                         days: nf.format(mem?.keptOf ?? 0),
                       })}{@render arrow(keptTrend)}
                     </p>
-                    <!-- Verses added is a count for the window, with no arrow
-                         and never a figure per day (maintainer, 2026-12-06):
-                         "0.1 verses added a day" under a red triangle read as
-                         a daily duty fallen short. Adding is not daily; the
-                         reviews are, and they have the line above. -->
                     <p class="pace-fact" data-fact="added">
                       {plural("explore.paceAdded.one", "explore.paceAdded.other", mem?.added ?? 0, { n: nf.format(mem?.added ?? 0) })}
                     </p>
                   {/if}
                 </div>
                 {#if pray}
-                  <!-- Only with a prayer list: without one there is no day to
-                       count from. -->
                   <div class="pace-col" data-surface="pace-prayer">
                     <p class="pace-sub">{t("explore.pacePrayer")}</p>
                     <p class="pace-fact">
@@ -659,7 +466,6 @@
                 {/if}
               </div>
               {#if week.length > 0}
-                <!-- The last 7 days of each practice, whatever window is picked. -->
                 <div class="week" data-surface="pace-week">
                   <span class="pace-sub">{t("explore.paceDots")}</span>
                   <div class="week-grid" style="--days: {weekLetters.length}">
@@ -700,13 +506,6 @@
               {/if}
             </button>
           {/if}
-          <!-- The lifetime counter, beside the coverage bar: one says how far
-               through this time you are, the other how many times there have
-               been. Unset it is an invitation; set, a tap folds out the same
-               count for each part of the Bible — inside the same card, under
-               a rule, so the parts read as belonging to the count that opened
-               them (they were a second box below it; maintainer, 2026-11-29).
-               The bar itself opens the navigator, where the map lives. -->
           {#if readsSet}
             <div class="reads-card" data-surface="times-through">
               <button class="reads" aria-expanded={sectionsOpen} onclick={toggleSections}>
@@ -729,7 +528,6 @@
                           </span>
                         </div>
                       {:else}
-                        <!-- A leaf part opens onto its books, each counted the same way. -->
                         <button class="section-row" aria-expanded={openBooks.has(sec.id)} onclick={() => toggleBooks(sec.id)}>
                           <span class="section-name">{sec.name}</span>
                           <span class="section-n">{nf.format(base + Number(sec.reads))}</span>
@@ -768,8 +566,6 @@
       {/if}
     </section>
 
-    <!-- Only rows with something to say are drawn; with nothing running at all
-         the band is one invitation rather than an empty box. -->
     <section class="band" aria-label={t("explore.inProgress")}>
       {#if !showReal}
         <div class="skeleton" aria-hidden="true">
@@ -777,12 +573,6 @@
         </div>
       {:else}
         <div class="settled">
-          <!-- No row per plan or devotional (maintainer, 2026-12-08: three
-               running plans were three rows here, on top of the Plans door).
-               They are on the Plans screen; the door above counts the ones
-               with something to read today. -->
-          <!-- The sweep under way: a tap returns to the text, where the sweep
-               happens. Its tag and chapter count are what the banner says. -->
           {#if activeStudy}
             <button class="row" onclick={() => s.goRead()}>
               <span class="row-name">{t("plans.conceptStudyTag", { tag: activeStudy.tag })}</span>
@@ -802,7 +592,6 @@
               <span class="row-note">{t("explore.nothingRunning")}</span>
             </button>
           {/if}
-          <!-- Last: a review queue is housekeeping, not what the reader came for. -->
           {#if suggestedCount > 0}
             <button class="row" onclick={() => (s.panel = { kind: "suggested" })}>
               <span class="row-name">{t("explore.suggested")}</span>
@@ -848,21 +637,17 @@
     flex-direction: column;
     gap: 14px;
   }
-  /* The band spans the width; the tools grid flows under it. */
   .band {
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
-  /* The placeholder and the real thing are the same stack, so swapping one for
-     the other moves nothing sideways. */
   .skeleton,
   .settled {
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
-  /* A ghost is the row's own box with no content: same height, radius, rule. */
   .ghost {
     background: color-mix(in srgb, var(--ink, #211f1a) 4%, var(--paper, #fcf9f4));
     animation: breathe 1.6s ease-in-out infinite;
@@ -880,8 +665,6 @@
     0%, 100% { opacity: 0.55; }
     50% { opacity: 0.85; }
   }
-  /* The real content fades up rather than pushing: the placeholder it replaces
-     was the same height. */
   .settled {
     animation: settle 0.18s ease-out both;
   }
@@ -889,8 +672,6 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  /* Reduced motion: the content is simply there. The point was never the
-     animation, it was not moving the page. */
   @media (prefers-reduced-motion: reduce) {
     .ghost {
       animation: none;
@@ -909,15 +690,11 @@
     padding: 12px 14px;
     border: 1px solid var(--rule, #d8cba8);
     border-radius: 10px;
-    /* The band sits on the reader's own paper while the tool cards below sit on
-       the chrome's, so the two halves are told apart by depth. */
     background: var(--paper, #fcf9f4);
   }
   .row:hover {
     border-color: var(--gold, #9e7d38);
   }
-  /* The plan's own glyph in its own hue, gold by default — the same mark the
-     nav-strip chip wears, so the row and the chip read as one plan. */
   .row-icon {
     flex: 0 0 auto;
     align-self: center;
@@ -952,7 +729,6 @@
   .coverage:hover {
     border-color: var(--gold, #9e7d38);
   }
-  /* The count, and the fold for each part's count under it. */
   .reads {
     width: 100%;
     display: flex;
@@ -973,9 +749,6 @@
     font-size: calc(14.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
   }
-  /* Both forms are tap targets now: 44px is the floor the rest of the chrome
-     keeps (e2e/touch-targets.spec.ts), restated because the band's other cards
-     set `min-height: auto`. */
   .reads {
     min-height: 44px;
   }
@@ -986,8 +759,6 @@
   .reads-card:has(> .reads:hover) {
     border-color: var(--gold, #9e7d38);
   }
-  /* The count and its parts are ONE card: the frame is the card's, the count
-     is its heading row and the parts hang under a rule. */
   .reads-card {
     border: 1px solid var(--rule, #d8cba8);
     border-radius: 10px;
@@ -1010,8 +781,6 @@
   .reads-fold.open {
     transform: rotate(180deg);
   }
-  /* Each part as a row: name, count, and the way into the next time through.
-     Testaments at the margin, their parts set in under them. */
   .sections {
     list-style: none;
     margin: 0 14px;
@@ -1021,9 +790,6 @@
   .section {
     padding: 7px 0;
   }
-  /* The row proper: name, count, and the way into the next time through. A
-     leaf part's row is a button (it opens the books) and must look like the
-     static rows beside it — same grid, no button chrome. */
   .section-row {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -1118,9 +884,6 @@
     display: block;
     height: 8px;
     border-radius: 999px;
-    /* The map's two colours, but the track must read as empty when it is: at 22%
-       the unread gold looked like a full bar. Faint ground plus a hairline, so
-       the track still has an edge where the fill has not reached. */
     background: color-mix(in srgb, var(--readUnread, #c9a227) 12%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rule, #d8cba8) 60%, transparent);
     overflow: hidden;
@@ -1131,8 +894,6 @@
     border-radius: 999px;
     background: var(--readDone, #6f8f6a);
   }
-  /* The activity block: a title and its window chips, then reading and
-     memorization side by side. The band's one card: paper, rule, 12/14. */
   .pace {
     container-type: inline-size;
     padding: 12px 14px;
@@ -1143,7 +904,6 @@
     flex-direction: column;
     gap: 8px;
   }
-  /* The band heading's own type, so a card's title and a band's read alike. */
   .card-title,
   .pace-sub {
     margin: 0;
@@ -1157,18 +917,12 @@
     font-weight: 400;
     color: var(--faded, #8a8276);
   }
-  /* As many columns as the card's width holds, decided by the width alone,
-     so the practices never change places when the figures change length. */
   .pace-cols {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
     gap: 10px 24px;
     align-content: start;
   }
-  /* The figures, then the last 7 days. Stacked on a phone, where the days
-     run the card's width; side by side from 44em, where stacked they left
-     the right half of the card empty (maintainer, 2026-12-08). The card's own
-     width decides, not the window's: the card is narrower beside a panel. */
   .pace-body {
     display: flex;
     flex-direction: column;
@@ -1192,7 +946,6 @@
     flex-direction: column;
     gap: 3px;
   }
-  /* One line, and as tall with the mark as without it. */
   .pace-head {
     display: flex;
     justify-content: space-between;
@@ -1200,11 +953,6 @@
     gap: 8px;
     min-height: calc(24px * var(--uiScale, 1));
   }
-  /* The card's mark, one of seven: a ring in the faded ink that fills in the
-     arrows' green, a tick in that green, then a star in silver and in gold. No level is
-     drawn as a warning. */
-  /* A 44px tap target that takes a line's height in the heading, as the
-     arrows do, and sits flush with the card's edge. */
   .standing {
     display: inline-flex;
     align-items: center;
@@ -1258,9 +1006,6 @@
     fill: var(--mark);
     stroke: none;
   }
-  /* The shine: glints clear of the ring, reading's in the palette's sky,
-     memorization's in its violet and prayer's in its rose — neither the tick's green nor the star's
-     gold. */
   .standing svg {
     overflow: visible;
   }
@@ -1276,10 +1021,6 @@
   .standing .p {
     fill: var(--planRose, #a8453f);
   }
-  /* The glints shimmer, and more the higher the tier: slow and faint at the
-     first, quicker and deeper at each one after, swelling from the third.
-     Each glint is out of step with the next. Still for a reader who asks for
-     less motion. */
   @media (prefers-reduced-motion: no-preference) {
     .standing .glint {
       transform-box: fill-box;
@@ -1325,11 +1066,6 @@
       --dim: 0.3;
       --swell: 1.35;
     }
-    /* The top tier of either: the ring runs through the palette's six
-       colours and its gold, and that side's glints run half a turn behind
-       it. Every one of them is text-grade on this paper, so the ring never
-       fades out. The tick or the star inside keeps its own colour, which is
-       what tells the three top marks apart. */
     .standing[data-super="1"] svg {
       animation: colours 3s linear infinite;
     }
@@ -1379,7 +1115,6 @@
       color: var(--planMoss, #55733f);
     }
   }
-  /* Five equal chips across the card. */
   .pace-chips {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1401,8 +1136,6 @@
     border-color: var(--gold, #9e7d38);
     background: color-mix(in srgb, var(--gold, #9e7d38) 12%, transparent);
   }
-  /* Every line the same height, arrow or none: the arrow's tap area is
-     centred inside the line and never taller than it. */
   .pace-line,
   .pace-fact {
     margin: 0;
@@ -1412,12 +1145,6 @@
     font-size: calc(15px * var(--uiScale, 1));
     color: var(--ink, #211f1a);
   }
-  /* Against the period before, always one of four: a triangle in the
-     palette's green for above or its red for below, which every theme holds
-     to body-text contrast, a dash for level and three dots when there is no
-     earlier period. */
-  /* The app's 44px tap floor applies to the mark (app.css). Its negative
-     margin gives the extra height back, so the line it sits in stays a line. */
   .trend {
     display: inline-flex;
     align-items: center;
@@ -1447,9 +1174,6 @@
   .trend[data-trend="down"] .solid {
     fill: var(--planRose, #a8453f);
   }
-  /* The last 7 days: a name, then a dot under each weekday's letter. A filled
-     dot for a day done, a ring for a day not, a small faint one for a day that
-     asked for nothing. The review log's colours. */
   .week {
     display: flex;
     flex-direction: column;
@@ -1459,8 +1183,6 @@
   }
   .week-grid {
     display: grid;
-    /* A day's column grows with the card up to 4em, so the block spans a
-       phone's width and does not sprawl on a desktop's. */
     grid-template-columns: max-content repeat(var(--days, 7), minmax(calc(20px * var(--uiScale, 1)), 4em));
     align-items: center;
     gap: 4px 0;
@@ -1511,7 +1233,6 @@
   .week-key i:not(:first-child) {
     margin-inline-start: 8px;
   }
-  /* The forecast under the bar: the date in ink, its basis quieter. */
   .cov-forecast {
     font-size: calc(14.5px * var(--uiScale, 1));
     color: var(--ink, #211f1a);
@@ -1527,10 +1248,6 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     align-content: start;
   }
-  /* Four doors: two by two on a phone, four across where there is room, and
-     never three and one. One short line each — an icon, a name and a count —
-     in the in-progress rows' own look. No chevron: on a phone it cost
-     "Memorize" its last four letters. */
   .lead {
     display: grid;
     gap: 10px;
@@ -1578,11 +1295,6 @@
     flex-direction: column;
     gap: 4px;
     text-align: start;
-    /* The tap floor must not squash the text: app.css's `min-height: 44px`
-       REPLACES the automatic minimum size, so the grid sized these rows below
-       their two-line descriptions and the second line spilled under the border.
-       `auto` restores the content-driven minimum; the floor is still met by
-       geometry (a 17px line + 32px padding is 56px). */
 
     padding: 16px 18px;
     border: 1px solid var(--rule, #d8cba8);
@@ -1597,10 +1309,7 @@
     font-weight: 600;
     color: var(--ink, #211f1a);
   }
-  /* Absent at zero rather than shown as "0". */
   .ex-count {
-    /* The cards are on screen from the first frame; only the counts wait on a
-       query, so they fade in. Inline, so nothing moves when they land. */
     animation: settle 0.18s ease-out both;
     margin-inline-start: 6px;
     font-size: calc(13px * var(--uiScale, 1));
@@ -1615,7 +1324,6 @@
     line-height: 1.4;
     color: var(--faded, #8a8276);
   }
-  /* The one card that opens a page rather than a panel; the chevron says so. */
   .ex-chevron {
     color: var(--gold, #9e7d38);
     font-size: calc(13px * var(--uiScale, 1));

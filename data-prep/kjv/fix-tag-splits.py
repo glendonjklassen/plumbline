@@ -37,8 +37,6 @@ ROOT = Path(__file__).resolve().parents[2]
 KJV = ROOT / "data" / "kjv.jsonl"
 AKJV = ROOT / "data" / "akjv.jsonl"
 
-# (ref, [pieces]) — the pieces are the token words, in order, as the import
-# left them. A piece's trailing punctuation (`day’` + `s`) stays inside the word.
 TAG_SPLITS = [
     ("Matt 11:6", ["who", "soever"]),
     ("Matt 11:20", ["where", "in"]),
@@ -88,8 +86,6 @@ TAG_SPLITS = [
     ("Heb 13:2", ["there", "by"]),
     ("Heb 13:10", ["where", "of"]),
 ]
-# Spaced in the module itself; one word in the 1769 text and everywhere else in
-# this corpus ("whatsoever" ×150, "cannot" ×170).
 SOURCE_SPACED = [
     ("Col 3:17", ["what", "soever"]),
     ("Col 3:23", ["what", "soever"]),
@@ -102,10 +98,8 @@ SOURCE_SPACED = [
 ]
 MERGES = TAG_SPLITS + SOURCE_SPACED
 
-
 def ref_of(v):
     return f'{v["b"]} {v["c"]}:{v["v"]}'
-
 
 def find_runs(tokens, pieces):
     """Start indices where `pieces` sit as adjacent tokens with nothing but a
@@ -120,7 +114,6 @@ def find_runs(tokens, pieces):
             out.append(i)
     return out
 
-
 def merge(tokens, i, n):
     run = tokens[i : i + n]
     word = "".join(t[1] + (t[2] if k < n - 1 else "") for k, t in enumerate(run))
@@ -130,14 +123,11 @@ def merge(tokens, i, n):
         flags |= t[4]
     tokens[i : i + n] = [[run[0][0], word, run[-1][2], strongs, flags]]
 
-
 def main(dry):
     want = {}
     for ref, pieces in MERGES:
         want.setdefault(ref, []).append(pieces)
 
-    # ── the corpus ───────────────────────────────────────────────────────
-    # per verse: list of (start, n) in ORIGINAL indices, for re-indexing sidecars
     plan = {}
     out_lines = []
     with KJV.open(encoding="utf-8") as f:
@@ -177,7 +167,6 @@ def main(dry):
             return j - shift
         return f
 
-    # ── akjv spans ───────────────────────────────────────────────────────
     kjv_tokens = {}
     for line in out_lines[1:]:
         v = json.loads(line)
@@ -219,7 +208,6 @@ def main(dry):
     KJV.write_text("".join(out_lines), encoding="utf-8")
     AKJV.write_text("".join(akjv_lines), encoding="utf-8")
     print(f"wrote {KJV.name}, {AKJV.name}: {sum(len(r) for r in plan.values())} words in {len(plan)} verses")
-
 
 if __name__ == "__main__":
     main(dry="--dry-run" in sys.argv)

@@ -1,8 +1,3 @@
-//! Classic Strong's (1890) dictionary entries and the concordance index.
-//!
-//! Ported from overlay `Strongs.hs`. The occurrence index is derived purely
-//! from the tagged text — no external cross-reference dataset.
-
 use crate::corpus::Corpus;
 use crate::reference::VRef;
 use crate::Error;
@@ -10,8 +5,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-/// One 1890 dictionary entry. Every field is optional — the source data leaves
-/// gaps. Ported from `StrongsEntry`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StrongsEntry {
     pub lemma: Option<String>,
@@ -25,29 +18,20 @@ pub struct StrongsEntry {
     pub kjv: Option<String>,
 }
 
-/// The whole dictionary: Strong's ref (`"H7225"`) → entry.
 pub type StrongsDict = HashMap<String, StrongsEntry>;
 
-/// Load the merged Hebrew+Greek dictionary from `strongs.json`.
 pub fn load_strongs(path: impl AsRef<Path>) -> Result<StrongsDict, Error> {
     let path = path.as_ref();
     let raw = std::fs::read(path).map_err(|e| Error::Io { path: path.display().to_string(), source: e })?;
     parse_strongs(&raw).map_err(|e| Error::Parse(format!("could not parse {}: {e}", path.display())))
 }
 
-/// Parse a dictionary from its JSON bytes — the one way in, so every dictionary
-/// the app opens (a file, a shell's bundled bytes, a localized one) gets the
-/// same finishing: [`fill_greek_xlit`].
 pub fn parse_strongs(raw: &[u8]) -> Result<StrongsDict, serde_json::Error> {
     let mut dict: StrongsDict = serde_json::from_slice(raw)?;
     fill_greek_xlit(&mut dict);
     Ok(dict)
 }
 
-/// Give every Greek entry a transliteration. The 1890 data carries one for each
-/// Hebrew entry and for no Greek one, so the Greek half is derived from the lemma
-/// ([`romanize_greek`]) once at load — and only where the file has none, so a
-/// dictionary that ships its own keeps it.
 pub fn fill_greek_xlit(dict: &mut StrongsDict) {
     for (code, e) in dict.iter_mut() {
         if e.xlit.is_none() && code.starts_with('G') {
@@ -61,27 +45,18 @@ pub fn fill_greek_xlit(dict: &mut StrongsDict) {
     }
 }
 
-/// Strong's ref → the verses containing it, in canonical (file) order.
-/// Ported from `OccurrenceIx`.
 #[derive(Debug, Clone, Default)]
 pub struct OccurrenceIx {
     map: HashMap<String, Vec<VRef>>,
 }
 
-/// [`OccurrenceIx::build`] sliced. The web builds this on ONE worker thread
-/// that also answers layout and taps, and it used to run whole on the reader's
-/// first word click — every session, because the built index cannot outlive the
-/// tab. Fed in slices, boot can warm it between yields.
-/// Mirrors [`crate::search::SearchIxBuilder`].
 #[derive(Debug, Default)]
 pub struct OccurrenceIxBuilder {
     map: HashMap<String, Vec<VRef>>,
-    /// Next canonical verse ordinal to fold in.
     next: usize,
 }
 
 impl OccurrenceIxBuilder {
-    /// Fold in up to `n` more verses. Returns true while work remains.
     pub fn feed(&mut self, corpus: &Corpus, n: usize) -> bool {
         let end = (self.next + n).min(corpus.len());
         for i in self.next..end {
@@ -89,8 +64,6 @@ impl OccurrenceIxBuilder {
             let refs: BTreeSet<&str> = v.tokens.iter().flat_map(|t| t.strongs.iter().map(String::as_str)).collect();
             let vr = v.vref();
             for r in refs {
-                // Allocate the key String only on first sight of a code (~14k
-                // distinct) rather than once per (verse, code) pair (~10^5–10^6).
                 match self.map.get_mut(r) {
                     Some(postings) => postings.push(vr.clone()),
                     None => {
@@ -109,54 +82,35 @@ impl OccurrenceIxBuilder {
 }
 
 impl OccurrenceIx {
-    /// Build the index in one fold over the corpus. Ported from
-    /// `occurrenceIndex`: within a verse, each distinct Strong's ref counts
-    /// once; postings stay in canonical order.
     pub fn build(corpus: &Corpus) -> Self {
-        // One code path with the sliced builder, so the two cannot drift.
         let mut b = OccurrenceIxBuilder::default();
         b.feed(corpus, corpus.len());
         b.finish()
     }
 
-    /// The verses carrying a Strong's ref, in canonical order.
     pub fn verses(&self, code: &str) -> &[VRef] {
         self.map.get(code).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    /// How many verses carry a Strong's ref.
     pub fn count(&self, code: &str) -> usize {
         self.map.get(code).map_or(0, Vec::len)
     }
 
-    /// The verses containing BOTH codes — the intersection of their postings,
-    /// kept in the first code's canonical order. Its length is the pair's
-    /// co-occurrence count. Ported from `sharedVersesOf`.
     pub fn shared_verses(&self, a: &str, b: &str) -> Vec<VRef> {
         let bs: HashSet<&VRef> = self.map.get(b).into_iter().flatten().collect();
         self.map.get(a).into_iter().flatten().filter(|v| bs.contains(v)).cloned().collect()
     }
 
-    /// Every indexed Strong's ref.
     pub fn codes(&self) -> impl Iterator<Item = &str> {
         self.map.keys().map(String::as_str)
     }
 }
 
-/// Capitalized first words that are *not* a proper-noun tell — ordinary
-/// English pronouns/interjections that open a definition sentence. Ported
-/// verbatim from `nonNameCapitalizedWords`.
 const NON_NAME_CAPITALIZED: &[&str] = &[
     "I", "THOU", "HE", "SHE", "WE", "YE", "THEY", "THIS", "THAT", "THESE", "THOSE", "O", "OH", "AH", "ALAS", "LO",
     "BEHOLD", "WOE", "YEA", "NAY", "AMEN",
 ];
 
-/// Whether a Strong's entry names a proper noun (person/place/people/demonym)
-/// rather than a common concept. Nothing tags part of speech, so this reads
-/// two textual tells from the 1890 prose. Ported from `isProperNoun`.
-///
-/// Only ever decides which of two *display* tiers a keyness row falls into —
-/// never whether a concept counts as key — so approximation is fine.
 pub fn is_proper_noun(e: &StrongsEntry) -> bool {
     if let Some(sd) = &e.def {
         if let Some(w) = first_alpha_word(sd) {
@@ -172,7 +126,6 @@ pub fn is_proper_noun(e: &StrongsEntry) -> bool {
     false
 }
 
-/// First word of `t` reduced to its alphabetic characters, if it has any.
 fn first_alpha_word(t: &str) -> Option<String> {
     let w = t.split_whitespace().next()?;
     let alpha: String = w.chars().filter(|c| c.is_alphabetic()).collect();
@@ -187,8 +140,6 @@ fn starts_upper(w: &str) -> bool {
     w.chars().next().is_some_and(|c| c.is_uppercase())
 }
 
-/// The kjv-renderings field is nothing but capitalized words / an `,`-or-`or`
-/// joined list of them.
 fn name_like_list(raw: &str) -> bool {
     let cleaned = raw.trim().trim_end_matches('.').trim();
     if cleaned.is_empty() {
@@ -210,34 +161,12 @@ fn capitalized_word(w: &str) -> bool {
     }
 }
 
-/// Strong's codes grouped by the root their derivations lead to — the
-/// "every form of this word" behind the original-word lens's family fold and
-/// the word study's "Same root (Strong's)" row.
-///
-/// Built from `data/derivation-families.json`, which `data-prep/strongs/
-/// derivations.py` writes OFFLINE from the dictionary's prose: one parent list
-/// per code, holding only what an entry STATES — "from G1142", "feminine of
-/// G2316", "from G1223 and G906" — and never what it hedges ("probably from"),
-/// relates ("akin to", "compare", "(with G3588)") or borrows across the
-/// testaments ("of Hebrew origin"). The runtime used to scan the prose itself,
-/// and read θεός's "(with G3588)" as descent from the article (maintainer,
-/// 2026-10-24: "no false information"); the script's report and its hand
-/// decisions are the record of what now counts.
-///
-/// A chain follows single parents to its root. A compound naming two ("from
-/// G1223 and G906") is its own root, unless every part already leads to one
-/// root (G1141, "from G1140 and G1142", joins δαίμων): following a compound up
-/// to its parts would file the devil (διάβολος) under "to throw" (βάλλω) with
-/// every other -βάλλω word.
 #[derive(Debug, Clone, Default)]
 pub struct Families {
-    /// Every code → the root it resolves to (itself, when it is one).
     root_of: HashMap<String, String>,
-    /// Root → every member, `root` included, in code order.
     members: HashMap<String, Vec<String>>,
 }
 
-/// The format stamp of `data/derivation-families.json`.
 pub const DERIVATIONS_FORMAT: &str = "plumbline-strongs-derivations-v1";
 
 #[derive(Deserialize)]
@@ -247,14 +176,12 @@ struct DerivationsRepr {
     entries: HashMap<String, Vec<String>>,
 }
 
-/// Read the shipped derivation file: code → its explicit parents.
 pub fn load_derivations(path: impl AsRef<Path>) -> Result<HashMap<String, Vec<String>>, Error> {
     let path = path.as_ref();
     let raw = std::fs::read(path).map_err(|e| Error::Io { path: path.display().to_string(), source: e })?;
     parse_derivations(&raw).map_err(|e| Error::Parse(format!("{}: {e}", path.display())))
 }
 
-/// Parse the derivation file's bytes, refusing any other format stamp.
 pub fn parse_derivations(raw: &[u8]) -> Result<HashMap<String, Vec<String>>, String> {
     let repr: DerivationsRepr = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
     if repr.format != DERIVATIONS_FORMAT {
@@ -264,9 +191,6 @@ pub fn parse_derivations(raw: &[u8]) -> Result<HashMap<String, Vec<String>>, Str
 }
 
 impl Families {
-    /// Resolve every code's root from the parent lists. One memoized pass, so a
-    /// chain is walked once however many codes hang off it. A parent with no
-    /// entry of its own is a root.
     pub fn from_parents(parents: &HashMap<String, Vec<String>>) -> Families {
         let mut refs: HashMap<&str, Vec<String>> = HashMap::with_capacity(parents.len() * 2);
         for (code, ps) in parents {
@@ -290,16 +214,11 @@ impl Families {
         Families { root_of, members }
     }
 
-    /// Every code sharing `code`'s root, `code` included, in code order. Just
-    /// `[code]` for one with no relatives, or one the file does not mention.
     pub fn family(&self, code: &str) -> Vec<String> {
         self.root_of.get(code).and_then(|r| self.members.get(r)).cloned().unwrap_or_else(|| vec![code.to_string()])
     }
 }
 
-/// The root `code` resolves to: itself when it names no usable parent, else its
-/// parent's root. `visiting` breaks a cycle (two entries deriving from each
-/// other) by making the first one met the root.
 fn root(
     code: &str,
     refs: &HashMap<&str, Vec<String>>,
@@ -332,25 +251,12 @@ fn root(
     r
 }
 
-/// Code order: language letter, then the number — so G25 sorts before G5368.
 fn code_order(code: &str) -> (char, u32) {
     let mut ch = code.chars();
     let l = ch.next().unwrap_or('?');
     (l, ch.as_str().parse().unwrap_or(u32::MAX))
 }
 
-// ── Greek transliteration ────────────────────────────────────────────────────
-
-/// A Greek lemma romanized, for a reader who does not read the script — the
-/// SBL general-purpose scheme: ē and ō for eta and omega; th, ph, ch, ps; a
-/// rough breathing as h (before the whole diphthong when it sits on the second
-/// vowel: οὗτος → houtos); gamma before a velar as n (ἄγγελος → angelos); upsilon
-/// as u inside a diphthong and y alone (ψυχή → psychē); ῥ as rh. Accents, iota
-/// subscripts and diaereses are dropped. Anything that is not a Greek letter
-/// passes through unchanged.
-///
-/// Recognisable, not scholarly: it is the word beside the letters, so someone
-/// who cannot read δαίμων can still say "daimōn".
 pub fn romanize_greek(lemma: &str) -> String {
     let letters: Vec<(char, Option<(char, bool)>)> = lemma.chars().map(|c| (c, greek_base(c))).collect();
     let lower_at = |i: usize| -> Option<char> {
@@ -395,8 +301,6 @@ pub fn romanize_greek(lemma: &str) -> String {
             }
             'σ' | 'ς' | 'ϲ' => "s",
             'τ' => "t",
-            // u as either half of a diphthong (αυ ευ ηυ ου, and υι: υἱός →
-            // huios), y on its own.
             'υ' => match (prev, next) {
                 (Some('α' | 'ε' | 'η' | 'ο' | 'ω'), _) | (_, Some('ι')) => "u",
                 _ => "y",
@@ -417,7 +321,6 @@ pub fn romanize_greek(lemma: &str) -> String {
         let mut s = if upper { capitalize(s) } else { s.to_string() };
         let is_vowel = matches!(lower, 'α' | 'ε' | 'η' | 'ι' | 'ο' | 'υ' | 'ω');
         if rough && is_vowel {
-            // On the second vowel of a diphthong the breathing belongs to the pair.
             let diphthong =
                 matches!((prev, lower), (Some('α' | 'ε' | 'ο' | 'υ'), 'ι') | (Some('α' | 'ε' | 'η' | 'ο'), 'υ'));
             if diphthong && !out.is_empty() {
@@ -432,7 +335,6 @@ pub fn romanize_greek(lemma: &str) -> String {
     out.concat()
 }
 
-/// `h` in front, keeping the word's own capital: Ἑβραῖος → Hebraios.
 fn aspirate(s: &str) -> String {
     match s.chars().next() {
         Some(c) if c.is_uppercase() => format!("H{}", s.to_lowercase()),
@@ -448,9 +350,6 @@ fn capitalize(s: &str) -> String {
     }
 }
 
-/// The letter under a Greek character and whether it carries a rough breathing:
-/// `(base, rough)` for any Greek letter, marked or plain; `None` for anything
-/// else. The marked forms are the table below; a plain letter is itself.
 fn greek_base(c: char) -> Option<(char, bool)> {
     if let Ok(i) = GREEK_MARKED.binary_search_by_key(&c, |(k, _, _)| *k) {
         let (_, base, rough) = GREEK_MARKED[i];
@@ -459,10 +358,6 @@ fn greek_base(c: char) -> Option<(char, bool)> {
     (('Ͱ'..='Ͽ').contains(&c) && c.is_alphabetic()).then_some((c, false))
 }
 
-/// Every precomposed Greek letter carrying a diacritic (the basic and extended
-/// blocks), with the letter under it and whether the mark is a rough breathing —
-/// Unicode's own canonical decompositions, tabulated once so the core needs no
-/// normalization crate. Sorted by code point for the binary search above.
 const GREEK_MARKED: &[(char, char, bool)] = &[
     ('\u{0386}', 'Α', false),
     ('\u{0388}', 'Ε', false),
@@ -708,9 +603,6 @@ const GREEK_MARKED: &[(char, char, bool)] = &[
 
 #[cfg(test)]
 mod tests {
-
-    /// The sliced fold must equal the one-shot fold at every slice size —
-    /// postings stay in canonical order and no verse is counted twice.
     #[test]
     fn sliced_occurrence_build_matches_the_one_shot_build() {
         const SAMPLE: &str = concat!(
@@ -732,7 +624,6 @@ mod tests {
                 assert_eq!(whole.verses(code), sliced.verses(code), "slice {n} changed {code}");
             }
         }
-        // A code repeated within one verse still counts that verse once.
         assert_eq!(whole.verses("H430").len(), 3);
     }
 
@@ -755,7 +646,6 @@ mod tests {
         let ix = OccurrenceIx::build(&c);
         assert_eq!(ix.count("H430"), 3);
         assert_eq!(ix.count("H1254"), 2);
-        // shared verses of H430 & H1254: Gen 1:1 and John 1:1
         let shared = ix.shared_verses("H430", "H1254");
         assert_eq!(shared, vec![VRef::new("Gen", 1, 1), VRef::new("John", 1, 1)]);
     }
@@ -771,7 +661,6 @@ mod tests {
         let pronoun = StrongsEntry { def: Some("I exist".into()), ..Default::default() };
         assert!(!is_proper_noun(&pronoun));
 
-        // name detected via the kjv-renderings list when the def leads common.
         let via_kjv = StrongsEntry {
             def: Some("a Gadarene or inhabitant of Gadara".into()),
             kjv: Some("Gadarene".into()),
@@ -780,11 +669,6 @@ mod tests {
         assert!(is_proper_noun(&via_kjv));
     }
 
-    /// The 1890 prose is not uniformly trimmed, and the first *word* is what the
-    /// heuristic reads — not the first character. `split_whitespace` already
-    /// skips the leading run, which is why [`first_alpha_word`] does not trim;
-    /// a splitter that doesn't would hand back an empty first field and every
-    /// indented entry would stop looking like a name.
     #[test]
     fn proper_noun_reads_past_leading_whitespace() {
         let indented = StrongsEntry { def: Some("  \n\tNob, a place in Palestine".into()), ..Default::default() };
@@ -816,7 +700,6 @@ mod tests {
         let other = br#"{"format":"plumbline-strongs-derivations-v2","entries":{}}"#;
         assert!(parse_derivations(other).unwrap_err().contains("v2"));
         assert!(parse_derivations(b"{not json").is_err());
-        // No entries at all is a valid, empty file.
         assert!(parse_derivations(br#"{"format":"plumbline-strongs-derivations-v1"}"#).unwrap().is_empty());
     }
 
@@ -829,22 +712,16 @@ mod tests {
             ("G1225", &["G1223", "G906"]),
             ("G1228", &["G1225"]),
             ("H2617", &["H2616"]),
-            // A self-reference is no parent.
             ("H2603", &["H2603"]),
         ]));
-        // δαίμων's family, the compound of two members included.
         assert_eq!(f.family("G1140"), ["G1139", "G1140", "G1141", "G1142"]);
         assert_eq!(f.family("G1142"), f.family("G1139"));
-        // A compound of two UNRELATED parts is its own root: the devil is not
-        // filed under "to throw".
         assert_eq!(f.family("G1228"), ["G1225", "G1228"]);
         assert_eq!(f.family("G906"), ["G906"]);
         assert_eq!(f.family("G1223"), ["G1223"]);
-        // A parent with no entry of its own is a root, not a missing link.
         assert_eq!(f.family("H2617"), ["H2616", "H2617"]);
         assert_eq!(f.family("H2616"), ["H2616", "H2617"]);
         assert_eq!(f.family("H2603"), ["H2603"]);
-        // Not in the file at all: still an answer.
         assert_eq!(f.family("G9999"), ["G9999"]);
     }
 
@@ -879,7 +756,6 @@ mod tests {
             ("θεός", "theos"),
             ("ἐγκράτεια", "enkrateia"),
             ("Ῥώμη", "Rhōmē"),
-            // Not Greek: left alone, so a lemma with a note or a space keeps it.
             ("ἀλλ’ ἤ", "all’ ē"),
             ("abc", "abc"),
         ] {

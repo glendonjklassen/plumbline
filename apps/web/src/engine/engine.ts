@@ -1,6 +1,3 @@
-// Instantiate the plumbline-ffi wasm module under the browser WASI shim and expose the
-// raw C ABI plus string marshalling. The method-for-method binding is StudyEngine.ts.
-
 import { depotResponse } from "./depot";
 import { assetUrl } from "./pack";
 import { PERF } from "./perf";
@@ -15,19 +12,12 @@ import {
 
 export interface WasmEngine {
   exports: Record<string, Function> & { memory: WebAssembly.Memory };
-  /** Copy a JS string in as a NUL-terminated UTF-8 C string. */
   inStr(s: string): number;
-  /** Free a buffer from inStr. */
   freeStr(ptr: number): void;
-  /** Read a returned C string, free it engine-side, and hand back the JS copy. */
   takeStr(ptr: number): string | null;
-  /** Borrow a 4-byte slot for `char **out_err` params. */
   withErrSlot<T>(f: (slot: number) => T): [T, string | null];
-  /** Point layout text measurement at the shell's current font. */
   setMeasure(measure: (text: string) => number): void;
-  /** Number of wasm → JS text-measurement crossings so far (diagnostics). */
   measureCalls(): number;
-  /** The measure callback as a PlumblineMeasureFn value for plumbline_layout_* calls. */
   measureFnptr: number;
 }
 
@@ -35,7 +25,6 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 export async function instantiate(homeRoot: Map<string, Directory | File>): Promise<WasmEngine> {
-  // fds 0–2 are stdio (panics reach the console); preopens start at fd 3, where std looks.
   const wasi = new WASI(
     [],
     ["HOME=/home", "XDG_CONFIG_HOME=/home/.config"],
@@ -51,21 +40,14 @@ export async function instantiate(homeRoot: Map<string, Directory | File>): Prom
   let measure: (text: string) => number = (t) => t.length * 8;
   let measureCalls = 0;
 
-  // Through the depot: this worker may not be SW-controlled yet, and an uncached engine
-  // means no offline launch.
   const wasmUrl = assetUrl(`plumbline_ffi.wasm?v=${__BUILD_ID__}`);
   const wasmRes = await depotResponse(wasmUrl);
-  // compileStreaming refuses a response that isn't `application/wasm`; a copy served by
-  // the service worker or a host with a thin MIME table may not set it, so fall back to
-  // a buffered compile rather than failing to boot over a header.
   const source = await WebAssembly.compileStreaming(wasmRes.clone()).catch(async () =>
     WebAssembly.compile(await wasmRes.arrayBuffer()),
   );
   const instance = await WebAssembly.instantiate(source, {
     wasi_snapshot_preview1: wasi.wasiImport,
     plumbline: {
-      // Every measured text run crosses wasm → JS here and decodes a C string. The
-      // counter separates a slow chapter turn's layout cost from this boundary's.
       plumbline_js_measure: (_ctx: number, ptr: number) => {
         if (PERF) measureCalls++;
         return measure(cstrAt(ptr));
@@ -75,7 +57,6 @@ export async function instantiate(homeRoot: Map<string, Directory | File>): Prom
   const exports = instance.exports as WasmEngine["exports"];
   wasi.initialize(instance as Parameters<WASI["initialize"]>[0]);
 
-  // Views are created per access: memory.grow() detaches earlier buffers.
   const bytes = () => new Uint8Array(exports.memory.buffer);
 
   function cstrAt(ptr: number): string {

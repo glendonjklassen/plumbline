@@ -1,10 +1,3 @@
-//! Weaves: parallel passages as a graph of undirected verse↔verse links, one
-//! plain JSON file per weave (`overlay-weave-v2`). Combining two weaves is the
-//! union of their edges. Ported from overlay `Weave.hs`.
-//!
-//! The `overlay-weave-v1` (grid) → v2 migration is not ported: a v1 file is a
-//! parse error. Port `migrateV1` if older data must load.
-
 use crate::corpus::Corpus;
 use crate::reference::VRef;
 use crate::Error;
@@ -13,17 +6,10 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-/// A word span within a verse: an inclusive token-index range.
 pub type Span = (u16, u16);
 
-/// The identity of an edge: endpoints, label, and spans — approval excluded.
 type LinkKey = (VRef, VRef, String, Option<Span>, Option<Span>);
 
-/// An undirected edge between two verses, stored canonically (`a <= b` in
-/// reading order) so equal links compare equal. `label` is the shared text the
-/// edge points at; `span_a`/`span_b` optionally narrow each endpoint to a word
-/// span. `approved` is excluded from identity (`Eq`/`Ord`), so toggling it never
-/// duplicates an edge.
 #[derive(Debug, Clone)]
 pub struct Link {
     pub a: VRef,
@@ -32,17 +18,10 @@ pub struct Link {
     pub approved: bool,
     pub span_a: Option<Span>,
     pub span_b: Option<Span>,
-    /// Unknown keys on this link, kept — see [`Weave::extra`]. Excluded from
-    /// identity for the same reason `approved` is: an unknown key must never
-    /// make one edge into two.
     pub extra: Map<String, Value>,
 }
 
 impl Link {
-    /// Build a labelled link with optional per-endpoint spans, endpoints in
-    /// reading order. Each span rides its endpoint, so swapping endpoints swaps
-    /// the spans in lockstep. The sole structural constructor — every span-aware
-    /// caller routes through it so the pairing cannot desync.
     pub fn canon_span(a: VRef, b: VRef, label: impl Into<String>, span_a: Option<Span>, span_b: Option<Span>) -> Link {
         let label = label.into();
         if a.reading_key() <= b.reading_key() {
@@ -52,17 +31,14 @@ impl Link {
         }
     }
 
-    /// An unlabelled, whole-verse link with endpoints in reading order.
     pub fn canon(a: VRef, b: VRef) -> Link {
         Link::canon_span(a, b, "", None, None)
     }
 
-    /// A labelled, whole-verse link with endpoints in reading order.
     pub fn canon_labelled(a: VRef, b: VRef, label: impl Into<String>) -> Link {
         Link::canon_span(a, b, label, None, None)
     }
 
-    /// Edge identity: endpoints, label, spans (ignoring approval).
     pub fn key(&self) -> LinkKey {
         (self.a.clone(), self.b.clone(), self.label.clone(), self.span_a, self.span_b)
     }
@@ -70,8 +46,6 @@ impl Link {
 
 impl PartialEq for Link {
     fn eq(&self, other: &Self) -> bool {
-        // Field-wise (not via `key()`): identity comparisons run in sort/dedup
-        // loops and must not allocate five Strings per call.
         self.a == other.a
             && self.b == other.b
             && self.label == other.label
@@ -96,7 +70,6 @@ impl Ord for Link {
     }
 }
 
-/// What sort of parallel a weave records. Stored as a frozen token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WeaveKind {
     Retelling,
@@ -109,7 +82,6 @@ impl WeaveKind {
     pub const ALL: [WeaveKind; 4] =
         [WeaveKind::Retelling, WeaveKind::Typological, WeaveKind::Prophecy, WeaveKind::Quotation];
 
-    /// Frozen on-disk token.
     pub fn token(self) -> &'static str {
         match self {
             WeaveKind::Retelling => "retelling",
@@ -119,7 +91,6 @@ impl WeaveKind {
         }
     }
 
-    /// Human label for the UI.
     pub fn label(self) -> &'static str {
         match self {
             WeaveKind::Retelling => "retelling",
@@ -140,7 +111,6 @@ impl WeaveKind {
     }
 }
 
-/// Who wrote a weave's notes, so the reader can be told which. Frozen tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotesSource {
     Hand,
@@ -163,7 +133,6 @@ impl NotesSource {
     }
 }
 
-/// A weave: named graph of verse↔verse links, plus metadata.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Weave {
     pub name: String,
@@ -174,26 +143,12 @@ pub struct Weave {
     pub created: String,
     pub links: Vec<Link>,
     pub approved: bool,
-    /// Stable identity — 32 hex chars, minted once by [`write_weave`], never
-    /// derived from the name. Same rules as [`crate::tag::Tag::id`]. Links need
-    /// none: the undirected `(a, b)` pair is their natural key ([`Link::key`]).
     pub id: Option<String>,
-    /// UTC stamp of the last mutating save. See [`crate::tag::Tag::updated`].
     pub updated: Option<String>,
-    /// Every key in the file this build has never heard of, carried back out on
-    /// save so a weave written by a later build survives a re-save whole, links
-    /// included ([`Link::extra`]) — the formats evolve additively (CLAUDE.md
-    /// §Data formats).
-    ///
-    /// Serde fills this from the leftovers after the known fields match, so a
-    /// key later promoted to a real field stops arriving here and can never be
-    /// written twice. An empty flattened map writes no key, so files with
-    /// nothing unknown are written exactly as they were.
     pub extra: Map<String, Value>,
 }
 
 impl Weave {
-    /// A fresh, empty weave (no links yet).
     pub fn empty(
         name: impl Into<String>,
         kind: WeaveKind,
@@ -209,26 +164,16 @@ impl Weave {
             created: created.into(),
             links: Vec::new(),
             approved: false,
-            // Both filled by `write_weave`, so a new weave is stamped through
-            // the same path an edited one is.
             id: None,
             updated: None,
-            // Provenance belongs here, not in the writer: the writer also runs
-            // on re-save, where an unstamped older file would gain a confident
-            // wrong language. See `i18n::stamp`.
             extra: crate::i18n::stamped_extra(),
         }
     }
 
-    /// Add links, keeping the set deduplicated and sorted; later links win on
-    /// identity collision (their approval replaces the earlier edge's), then the
-    /// weave-level flag is recomputed.
     pub fn add_links(&mut self, new: impl IntoIterator<Item = Link>) {
         let mut m: BTreeMap<LinkKey, Link> = BTreeMap::new();
         for mut l in self.links.drain(..).chain(new) {
             let key = l.key();
-            // A link added over one already here replaces it (that is how
-            // approval passes), and must not carry away its unknown keys.
             if l.extra.is_empty() {
                 if let Some(prev) = m.get(&key) {
                     l.extra = prev.extra.clone();
@@ -240,20 +185,15 @@ impl Weave {
         self.reapprove();
     }
 
-    /// Remove an edge (matched by identity, regardless of approval state).
     pub fn remove_link(&mut self, target: &Link) {
         self.links.retain(|l| l != target);
         self.reapprove();
     }
 
-    /// Recompute the weave-level approval flag: approved exactly when it has
-    /// links and every one is approved.
     pub fn reapprove(&mut self) {
         self.approved = !self.links.is_empty() && self.links.iter().all(|l| l.approved);
     }
 
-    /// Set the approval of a single edge (matched by identity), then recompute
-    /// the weave flag.
     pub fn set_link_approval(&mut self, target: &Link, val: bool) {
         for l in &mut self.links {
             if *l == *target {
@@ -263,7 +203,6 @@ impl Weave {
         self.reapprove();
     }
 
-    /// Approve or unapprove every edge at once.
     pub fn set_all_approval(&mut self, val: bool) {
         for l in &mut self.links {
             l.approved = val;
@@ -271,25 +210,19 @@ impl Weave {
         self.reapprove();
     }
 
-    /// How many edges are approved.
     pub fn approved_count(&self) -> usize {
         self.links.iter().filter(|l| l.approved).count()
     }
 
-    /// Union another weave's edges into this one (shared verses join their
-    /// components). This weave's metadata is kept.
     pub fn combine(&mut self, other: &Weave) {
         self.add_links(other.links.iter().cloned());
     }
 
-    /// The links with at least one endpoint among the given verses.
     pub fn links_touching<'a>(&'a self, verses: &'a HashSet<VRef>) -> impl Iterator<Item = &'a Link> {
         self.links.iter().filter(move |l| verses.contains(&l.a) || verses.contains(&l.b))
     }
 }
 
-/// Connected components of a link graph, each a set of verses. Deterministic:
-/// components and their members come out in `VRef` order.
 pub fn components(links: &[Link]) -> Vec<Vec<VRef>> {
     let mut adj: HashMap<&VRef, Vec<&VRef>> = HashMap::new();
     let mut verts: BTreeSet<&VRef> = BTreeSet::new();
@@ -303,7 +236,6 @@ pub fn components(links: &[Link]) -> Vec<Vec<VRef>> {
     let mut remaining: BTreeSet<&VRef> = verts;
     let mut out = Vec::new();
     while let Some(&start) = remaining.iter().next() {
-        // BFS from the smallest remaining vertex.
         let mut seen: BTreeSet<&VRef> = BTreeSet::new();
         let mut queue = vec![start];
         while let Some(v) = queue.pop() {
@@ -321,13 +253,10 @@ pub fn components(links: &[Link]) -> Vec<Vec<VRef>> {
     out
 }
 
-/// All verses linked (transitively) to a verse, the verse included.
 pub fn component_of(links: &[Link], v: &VRef) -> Vec<VRef> {
     components(links).into_iter().find(|c| c.contains(v)).unwrap_or_else(|| vec![v.clone()])
 }
 
-/// Build links from a per-pane selection. Two equal-length panes zip 1:1;
-/// anything else is the cross product between panes.
 pub fn smart_links(panes: &[Vec<VRef>]) -> Vec<Link> {
     let non_empty: Vec<&Vec<VRef>> = panes.iter().filter(|p| !p.is_empty()).collect();
     if let [a, b] = non_empty.as_slice() {
@@ -348,10 +277,6 @@ pub fn smart_links(panes: &[Vec<VRef>]) -> Vec<Link> {
     out
 }
 
-// ── JSON codec ───────────────────────────────────────────────────────────────
-
-// The written shape is frozen (`overlay-weave-v2`): every default is omitted, so
-// a file with nothing set round-trips byte for byte.
 impl Serialize for Link {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
@@ -399,8 +324,6 @@ impl<'de> Deserialize<'de> for Link {
         let w = LinkWire::deserialize(d)?;
         let a = VRef::parse_ref_key(&w.a).ok_or_else(|| D::Error::custom(format!("bad link ref: {}", w.a)))?;
         let b = VRef::parse_ref_key(&w.b).ok_or_else(|| D::Error::custom(format!("bad link ref: {}", w.b)))?;
-        // Through the canonical constructor, so the endpoint/span swap stays
-        // paired even for a hand-edited, out-of-order on-disk link.
         let mut link = Link::canon_span(a, b, w.label, w.span_a, w.span_b);
         link.approved = w.approved;
         link.extra = w.extra;
@@ -421,8 +344,6 @@ impl Serialize for Weave {
             m.serialize_entry("notesSource", self.notes_source.token())?;
         }
         m.serialize_entry("created", &self.created)?;
-        // Both additive: a weave with neither writes neither key, so files from
-        // before ids existed round-trip unchanged.
         if let Some(id) = &self.id {
             m.serialize_entry("id", id)?;
         }
@@ -496,22 +417,12 @@ impl<'de> Deserialize<'de> for Weave {
     }
 }
 
-/// A weave together with the file it loaded from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoadedWeave {
     pub file: std::path::PathBuf,
     pub weave: Weave,
 }
 
-/// All weave links across the library as canonical, deduped verse pairs. Each
-/// stored link is already ordered `a <= b` (see [`Link::canon_span`]), so the
-/// pair is taken as-is and a `HashSet` drops the duplicates several weaves
-/// linking the same pair would produce.
-///
-/// The one derivation behind the ambient connector lines and the chord map; the
-/// shell gets the same pairs (endpoints resolved and located) through
-/// `plumbline_engine_link_pairs_json`. Resolvability against the corpus is a
-/// drawing-time concern and is not filtered here.
 pub fn link_pairs(weaves: &[LoadedWeave]) -> Vec<(VRef, VRef)> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -525,12 +436,6 @@ pub fn link_pairs(weaves: &[LoadedWeave]) -> Vec<(VRef, VRef)> {
     out
 }
 
-/// Book-to-book weave density over the deduped [`link_pairs`]. Each entry is
-/// `(book_a_index, book_b_index, count)` with `a <= b` in canon order, plus the
-/// maximum count for normalising ribbon weight/alpha. A pair whose endpoint book
-/// isn't in the canon is skipped, matching the drawing code that has nowhere to
-/// place it. The shell gets these folded counts through
-/// `plumbline_engine_chord_map_json` and re-folds nothing.
 pub fn chord_pairs(weaves: &[LoadedWeave]) -> (Vec<(usize, usize, u32)>, u32) {
     let mut counts: HashMap<(usize, usize), u32> = HashMap::new();
     for (a, b) in link_pairs(weaves) {
@@ -542,65 +447,34 @@ pub fn chord_pairs(weaves: &[LoadedWeave]) -> (Vec<(usize, usize, u32)>, u32) {
     }
     let max = counts.values().copied().max().unwrap_or(1);
     let mut pairs: Vec<(usize, usize, u32)> = counts.into_iter().map(|((a, b), c)| (a, b, c)).collect();
-    // Deterministic order (HashMap iteration is not); the shell re-sorts by
-    // weight for painting, so this only fixes the wire/test output.
     pairs.sort_unstable();
     (pairs, max)
 }
 
-// ── constellation (the weave-library overview) ────────────────────────────────
-//
-// One weave per labelled lane (largest first), nodes on the canon book backbone,
-// links as curves; pinned lanes stay put while paging cycles the free lanes.
-// Everything below is fractions / logical units, never pixels — the shell maps
-// them and paints, over `plumbline_engine_constellation_json`.
-
-/// How many lanes the constellation shows at once. The paging arithmetic here
-/// and the shell's lane-height mapping both key on it, so it is served in the
-/// wire model rather than hardcoded as a divisor that could drift.
 pub const CONSTELLATION_LANES: usize = 18;
 
-/// A laid-out page of the constellation: pinned lanes first, then this page's
-/// slice of the free lanes, plus the paging state resolved into a caption.
 pub struct Constellation {
     pub lanes: Vec<ConstellationLane>,
-    /// Pinned lanes, total free (unpinned) weaves, the page actually shown (the
-    /// request clamped into range), and the last page index.
     pub n_pins: usize,
     pub free_total: usize,
     pub page: usize,
     pub max_page: usize,
-    /// The composed paging caption ("N pinned · weaves lo–hi of total · …").
     pub caption: String,
-    /// [`CONSTELLATION_LANES`] — the shell's lane-height denominator, carried so
-    /// it can't drift from the paging.
     pub lane_capacity: usize,
 }
 
-/// One lane of the current page: a weave drawn as its resolvable links.
 pub struct ConstellationLane {
-    /// The weave's index in the loaded library — the handle the compare card
-    /// takes and the pin set keys on. Stable until the next authoring write.
     pub weave_index: usize,
     pub name: String,
     pub pinned: bool,
-    /// Deduped nodes on this lane (first-appearance order).
     pub nodes: Vec<ConstellationNode>,
-    /// One curved edge per resolvable link; endpoint coords carried so the shell
-    /// draws and hit-tests the curve without re-placing the nodes.
     pub edges: Vec<ConstellationEdge>,
 }
 
-/// A node on a lane: a verse on the canon backbone, sized by witness degree.
 pub struct ConstellationNode {
-    /// Canon fraction 0..1 across the book backbone.
     pub x: f32,
-    /// Fraction 0..1 within the lane's band (jitter applied), strictly inside.
     pub lane_frac: f32,
-    /// Witness degree ÷ the library's max degree; the shell picks the radius.
     pub size: f32,
-    /// The verse, located and displayed, so a click navigates and the tooltip
-    /// names it without the shell parsing a ref key.
     pub ref_key: String,
     pub book: String,
     pub chapter: u16,
@@ -608,7 +482,6 @@ pub struct ConstellationNode {
     pub display: String,
 }
 
-/// A link on a lane: both endpoints' `(x, lane_frac)` (same lane), for the curve.
 pub struct ConstellationEdge {
     pub a_x: f32,
     pub a_lane_frac: f32,
@@ -616,23 +489,17 @@ pub struct ConstellationEdge {
     pub b_lane_frac: f32,
 }
 
-/// A verse's canon fraction 0..1: book position plus chapter progress within the
-/// book, over the 66 — the same backbone the canon strip uses.
 fn constellation_x(corpus: &Corpus, r: &VRef) -> f32 {
     let bi = crate::canon::book_order(&r.book).unwrap_or(0) as f32;
     let nc = corpus.chapter_count(&r.book).max(1) as f32;
     (bi + (r.chapter.saturating_sub(1)) as f32 / nc) / crate::canon::BOOKS.len() as f32
 }
 
-/// A node's position within its lane band: centre plus a deterministic jitter
-/// from the verse identity, so co-lane nodes don't fuse into one flat line.
-/// Always in `(0.14, 0.86)`, so it never clips whatever the lane height.
 fn constellation_lane_frac(r: &VRef) -> f32 {
     let j = ((r.chapter as i64 * 3 + r.verse as i64) % 7 - 3) as f32;
     0.5 + j * 0.12
 }
 
-/// The paging caption: pins, the free-weave range, and the pin hint.
 fn constellation_caption(n_pins: usize, free_total: usize, page: usize) -> String {
     let free_lanes = CONSTELLATION_LANES.saturating_sub(n_pins);
     let pins = if n_pins > 0 { format!("{n_pins} pinned · ") } else { String::new() };
@@ -651,13 +518,7 @@ fn constellation_caption(n_pins: usize, free_total: usize, page: usize) -> Strin
     format!("{pins}{body}")
 }
 
-/// Lay out one page of the constellation for the given `page` and `pins` (weave
-/// indices into `weaves`, the same handles the lanes carry). Pinned lanes come
-/// first and stay put; the free lanes page past them. Recomputed per event — the
-/// weave library is small.
 pub fn constellation(weaves: &[LoadedWeave], corpus: &Corpus, page: usize, pins: &[usize]) -> Constellation {
-    // Witness degree: how many links touch each verse, over the whole library so
-    // the busiest verse sets a scale that is stable across pages.
     let mut deg: HashMap<VRef, usize> = HashMap::new();
     for lw in weaves {
         for l in &lw.weave.links {
@@ -667,8 +528,6 @@ pub fn constellation(weaves: &[LoadedWeave], corpus: &Corpus, page: usize, pins:
     }
     let max_deg = deg.values().copied().max().unwrap_or(1) as f32;
 
-    // Drawable weaves: at least one link with both ends in the corpus. The
-    // original library index is kept — pins and compare key on it.
     let mut usable: Vec<(usize, Vec<(VRef, VRef)>)> = weaves
         .iter()
         .enumerate()
@@ -684,7 +543,6 @@ pub fn constellation(weaves: &[LoadedWeave], corpus: &Corpus, page: usize, pins:
         })
         .filter(|(_, ls)| !ls.is_empty())
         .collect();
-    // Largest first; a stable sort keeps ties in library (name) order.
     usable.sort_by_key(|(_, ls)| std::cmp::Reverse(ls.len()));
 
     let pinned_flag: Vec<bool> = usable.iter().map(|(i, _)| pins.contains(i)).collect();
@@ -720,7 +578,6 @@ pub fn constellation(weaves: &[LoadedWeave], corpus: &Corpus, page: usize, pins:
         ConstellationLane { weave_index: i, name: weaves[i].weave.name.clone(), pinned, nodes, edges }
     };
 
-    // Pinned lanes first (in usable order), then this page's slice of the free.
     let mut lanes = Vec::new();
     for ((i, links), pinned) in usable.iter().zip(&pinned_flag) {
         if *pinned {
@@ -746,13 +603,10 @@ pub fn constellation(weaves: &[LoadedWeave], corpus: &Corpus, page: usize, pins:
     }
 }
 
-/// Slug a weave name into a JSON filename under `dir`.
 pub fn weave_file_in(dir: impl AsRef<Path>, name: &str) -> std::path::PathBuf {
     dir.as_ref().join(format!("{}.json", crate::store::slug(name, "weave")))
 }
 
-/// Load every `*.json` weave under `home/weaves` and `home/weaves/suggested`,
-/// sorted by lowercased name, plus any per-file errors.
 pub fn load_weaves(home: impl AsRef<Path>) -> (Vec<LoadedWeave>, Vec<String>) {
     let home = home.as_ref();
     let dirs = [home.join("weaves"), home.join("weaves").join("suggested")];
@@ -784,14 +638,10 @@ pub fn load_weaves(home: impl AsRef<Path>) -> (Vec<LoadedWeave>, Vec<String>) {
     (loaded, errors)
 }
 
-/// A weave as its on-disk JSON, trailing newline included.
 pub fn to_json(weave: &Weave) -> Result<String, Error> {
     serde_json::to_string(weave).map(|s| s + "\n").map_err(|e| Error::Parse(e.to_string()))
 }
 
-/// Atomically write a weave to `path`, stamping it: `updated` becomes `now`, and
-/// a weave with no [`id`](Weave::id) is assigned one. See
-/// [`crate::tag::write_tag`] for why the stamping lives in the writer.
 pub fn write_weave(path: impl AsRef<Path>, weave: &Weave, now: &str) -> Result<(), Error> {
     let mut stamped = weave.clone();
     stamped.updated = Some(now.to_string());
@@ -801,10 +651,6 @@ pub fn write_weave(path: impl AsRef<Path>, weave: &Weave, now: &str) -> Result<(
     crate::store::write_atomic(path, &to_json(&stamped)?)
 }
 
-/// Add `link` to the weave named `name` (case-insensitive match among `loaded`),
-/// creating its file on first use with `kind`. Returns the file written; a file
-/// that exists but is absent from `loaded` (failed to parse) is refused rather
-/// than clobbered.
 pub fn add_link(
     home: impl AsRef<Path>,
     loaded: &[LoadedWeave],
@@ -815,8 +661,6 @@ pub fn add_link(
     link: Link,
 ) -> Result<std::path::PathBuf, Error> {
     let wanted = name.trim().to_lowercase();
-    // Match canonical weaves only: appending a user's link to a *suggestion*
-    // would silently delete it if the suggestion is later rejected.
     if let Some(lw) = loaded.iter().find(|lw| !is_suggested(lw) && lw.weave.name.to_lowercase() == wanted) {
         let mut weave = lw.weave.clone();
         weave.add_links([link]);
@@ -837,11 +681,6 @@ pub fn add_link(
     }
 }
 
-/// Weave a set of passages together as a canon-ordered chain (the tag→weave
-/// conversion). Refs are reading-order sorted and deduped; consecutive pairs
-/// become links. Find-or-creates `name` like [`add_link`], so re-running after
-/// the tag grows adds only the new edges. Fewer than two distinct refs is an
-/// error — a weave is made of links.
 pub fn add_chain(
     home: impl AsRef<Path>,
     loaded: &[LoadedWeave],
@@ -880,21 +719,13 @@ pub fn add_chain(
     }
 }
 
-/// Whether this weave lives under `home/weaves/suggested` — a proposal awaiting
-/// review. Checked by the parent directory name, so it is separator-agnostic.
 pub fn is_suggested(lw: &LoadedWeave) -> bool {
     lw.file.parent().and_then(|p| p.file_name()).is_some_and(|n| n == "suggested")
 }
 
-/// Approve a weave: mark every link approved and land it in `home/weaves`. A
-/// suggestion is promoted (its `suggested` file removed); a weave of the same
-/// name already there has these edges merged in rather than clobbered. Returns
-/// the canonical file written.
 pub fn approve_weave(home: impl AsRef<Path>, lw: &LoadedWeave, now: &str) -> Result<std::path::PathBuf, Error> {
     let dest = weave_file_in(home.as_ref().join("weaves"), &lw.weave.name);
 
-    // Start from any existing canonical weave of this name so approval merges
-    // into it instead of overwriting; otherwise from the weave being approved.
     let mut weave = if dest != lw.file && dest.exists() {
         match std::fs::read(&dest) {
             Ok(bytes) => match serde_json::from_slice::<Weave>(&bytes) {
@@ -918,8 +749,6 @@ pub fn approve_weave(home: impl AsRef<Path>, lw: &LoadedWeave, now: &str) -> Res
     Ok(dest)
 }
 
-/// Reject a weave: delete its file. It will delete a canonical weave too, so the
-/// caller decides what may be rejected. A missing file is success.
 pub fn reject_weave(lw: &LoadedWeave) -> Result<(), Error> {
     match std::fs::remove_file(&lw.file) {
         Ok(()) => Ok(()),
@@ -929,10 +758,6 @@ pub fn reject_weave(lw: &LoadedWeave) -> Result<(), Error> {
 }
 
 impl Weave {
-    /// The notes a person wrote on this weave, and `""` for generated ones:
-    /// a weave shows its parallel passages, and commentary only when it is
-    /// the reader's own. The generated text stays on file in homes seeded
-    /// before 2026-12-20 and is never shown.
     pub fn own_notes(&self) -> &str {
         match self.notes_source {
             NotesSource::Hand => &self.notes,
@@ -941,9 +766,6 @@ impl Weave {
     }
 }
 
-/// Replace the notes document of the weave named `name` (case-insensitive among
-/// `loaded`), marking `notesSource` as hand-written since a person edited it.
-/// The weave must already exist.
 pub fn set_weave_notes(
     loaded: &[LoadedWeave],
     name: &str,
@@ -1030,7 +852,6 @@ mod tests {
         assert!(!loaded[0].file.exists());
         let (loaded, _) = load_weaves(&home);
         assert!(loaded.is_empty());
-        // Rejecting again (missing file) is a no-op success.
         reject_weave(&LoadedWeave { file: dest, weave: w }).unwrap();
 
         let _ = std::fs::remove_dir_all(&home);
@@ -1093,7 +914,6 @@ mod tests {
         )
         .unwrap();
 
-        // A duplicate of the first link must not be added twice.
         let (loaded, _) = load_weaves(&home);
         add_link(
             &home,
@@ -1119,8 +939,6 @@ mod tests {
         let home = std::env::temp_dir().join(format!("plumbline-chain-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
 
-        // Unordered with a duplicate; the chain comes out canon-ordered and
-        // deduped: Gen 15:6 → Rom 4:3 → Gal 3:6, two links.
         let refs = [r("Rom", 4, 3), r("Gen", 15, 6), r("Gal", 3, 6), r("Gen", 15, 6)];
         let (loaded, _) = load_weaves(&home);
         add_chain(
@@ -1144,14 +962,12 @@ mod tests {
         assert_eq!(links[1].a, r("Rom", 4, 3));
         assert_eq!(links[1].b, r("Gal", 3, 6));
 
-        // Re-running after the tag grew adds only the new edge.
         let refs2 = [r("Gen", 15, 6), r("Rom", 4, 3), r("Gal", 3, 6), r("Jas", 2, 23)];
         add_chain(&home, &loaded, "faith counted", WeaveKind::Typological, "kjv1769-tok2", "x", &refs2).unwrap();
         let (loaded, _) = load_weaves(&home);
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].weave.links.len(), 3);
 
-        // One ref is not a weave.
         let (loaded, _) = load_weaves(&home);
         assert!(add_chain(&home, &loaded, "too small", WeaveKind::Typological, "kjv1769-tok2", "x", &[r("Gen", 1, 1)])
             .is_err());
@@ -1161,7 +977,6 @@ mod tests {
 
     #[test]
     fn canonicalizes_endpoints_in_reading_order() {
-        // John after Gen in reading order, so endpoints swap.
         let l = Link::canon(r("John", 3, 16), r("Gen", 1, 1));
         assert_eq!(l.a, r("Gen", 1, 1));
         assert_eq!(l.b, r("John", 3, 16));
@@ -1171,7 +986,7 @@ mod tests {
     fn span_swaps_with_endpoints() {
         let l = Link::canon_span(r("John", 3, 16), r("Gen", 1, 1), "", Some((1, 2)), Some((3, 4)));
         assert_eq!(l.a, r("Gen", 1, 1));
-        assert_eq!(l.span_a, Some((3, 4))); // the span that rode Gen
+        assert_eq!(l.span_a, Some((3, 4)));
         assert_eq!(l.span_b, Some((1, 2)));
     }
 
@@ -1187,12 +1002,11 @@ mod tests {
     fn add_links_dedups_and_reapproves() {
         let mut w = Weave::empty("t", WeaveKind::Retelling, "kjv1769-tok2", "now");
         w.add_links([Link::canon(r("Gen", 1, 1), r("John", 1, 1))]);
-        w.add_links([Link::canon(r("Gen", 1, 1), r("John", 1, 1))]); // duplicate
+        w.add_links([Link::canon(r("Gen", 1, 1), r("John", 1, 1))]);
         assert_eq!(w.links.len(), 1);
         assert!(!w.approved);
         w.set_all_approval(true);
         assert!(w.approved);
-        // extending a fully-approved weave drops it back to unapproved
         w.add_links([Link::canon(r("Gen", 1, 2), r("Matt", 1, 1))]);
         assert!(!w.approved);
         assert_eq!(w.approved_count(), 1);
@@ -1200,24 +1014,18 @@ mod tests {
 
     #[test]
     fn link_pairs_dedupe_canonically_across_weaves() {
-        // Two weaves sharing one link, endpoints given in opposite order.
         let mut w1 = Weave::empty("a", WeaveKind::Retelling, "kjv1769-tok2", "now");
         w1.add_links([Link::canon(r("Gen", 1, 1), r("John", 1, 1)), Link::canon(r("Gen", 2, 4), r("Matt", 19, 4))]);
         let mut w2 = Weave::empty("b", WeaveKind::Quotation, "kjv1769-tok2", "now");
-        w2.add_links([
-            Link::canon(r("John", 1, 1), r("Gen", 1, 1)), // same pair, reversed
-            Link::canon(r("Exod", 12, 3), r("Rev", 5, 6)),
-        ]);
+        w2.add_links([Link::canon(r("John", 1, 1), r("Gen", 1, 1)), Link::canon(r("Exod", 12, 3), r("Rev", 5, 6))]);
         let loaded =
             vec![LoadedWeave { file: "a.json".into(), weave: w1 }, LoadedWeave { file: "b.json".into(), weave: w2 }];
 
         let pairs = link_pairs(&loaded);
-        // The shared pair appears once.
         assert_eq!(pairs.len(), 3);
         assert!(pairs.contains(&(r("Gen", 1, 1), r("John", 1, 1))));
         assert!(pairs.contains(&(r("Gen", 2, 4), r("Matt", 19, 4))));
         assert!(pairs.contains(&(r("Exod", 12, 3), r("Rev", 5, 6))));
-        // Every pair is canonical: a <= b in reading order.
         for (a, b) in &pairs {
             assert!(a.reading_key() <= b.reading_key());
         }
@@ -1225,16 +1033,14 @@ mod tests {
 
     #[test]
     fn chord_pairs_fold_book_density_over_deduped_links() {
-        // Two distinct Gen↔John links fold to one book pair of count 2; Gen↔Gen
-        // is a self-pair; a link shared by two weaves counts once.
         let mut w1 = Weave::empty("a", WeaveKind::Retelling, "kjv1769-tok2", "now");
         w1.add_links([
             Link::canon(r("Gen", 1, 1), r("John", 1, 1)),
             Link::canon(r("Gen", 2, 4), r("John", 3, 16)),
-            Link::canon(r("Gen", 1, 1), r("Gen", 5, 1)), // OT self-pair
+            Link::canon(r("Gen", 1, 1), r("Gen", 5, 1)),
         ]);
         let mut w2 = Weave::empty("b", WeaveKind::Quotation, "kjv1769-tok2", "now");
-        w2.add_links([Link::canon(r("John", 1, 1), r("Gen", 1, 1))]); // dup of w1's first
+        w2.add_links([Link::canon(r("John", 1, 1), r("Gen", 1, 1))]);
         let loaded =
             vec![LoadedWeave { file: "a.json".into(), weave: w1 }, LoadedWeave { file: "b.json".into(), weave: w2 }];
 
@@ -1244,7 +1050,6 @@ mod tests {
         assert_eq!(pairs.iter().find(|(a, b, _)| *a == gen && *b == john).unwrap().2, 2);
         assert_eq!(pairs.iter().find(|(a, b, _)| *a == gen && *b == gen).unwrap().2, 1);
         assert_eq!(max, 2);
-        // Deterministic (sorted) output.
         let mut sorted = pairs.clone();
         sorted.sort_unstable();
         assert_eq!(pairs, sorted);
@@ -1270,19 +1075,16 @@ mod tests {
         let loaded =
             vec![LoadedWeave { file: "a.json".into(), weave: w1 }, LoadedWeave { file: "b.json".into(), weave: w2 }];
 
-        // Unpinned: the larger lane (w1, 2 links) comes first, then w2.
         let c = constellation(&loaded, &corpus, 0, &[]);
         assert_eq!(c.lanes.len(), 2);
         assert_eq!(c.lanes[0].weave_index, 0);
         assert_eq!(c.lanes[0].name, "alpha");
         assert!(!c.lanes[0].pinned);
         assert_eq!(c.lanes[0].edges.len(), 2);
-        // John 3:16 is shared by both links, so three nodes, not four.
         assert_eq!(c.lanes[0].nodes.len(), 3);
         assert_eq!(c.n_pins, 0);
         assert_eq!(c.free_total, 2);
         assert_eq!(c.lane_capacity, CONSTELLATION_LANES);
-        // Everything is an in-range fraction; jitter never clips the band.
         for lane in &c.lanes {
             for n in &lane.nodes {
                 assert!((0.0..=1.0).contains(&n.x));
@@ -1290,13 +1092,11 @@ mod tests {
                 assert!((0.0..=1.0).contains(&n.size));
             }
         }
-        // Genesis 1:1 anchors the very start of the backbone.
         let g11 = c.lanes[0].nodes.iter().find(|n| n.ref_key == "Gen 1:1").unwrap();
         assert!(g11.x < 0.02);
         assert_eq!(g11.book, "Gen");
         assert_eq!(g11.chapter, 1);
 
-        // Pin w2 (library index 1): it jumps to lane 0 (pinned first).
         let c = constellation(&loaded, &corpus, 0, &[1]);
         assert_eq!(c.n_pins, 1);
         assert_eq!(c.free_total, 1);
@@ -1308,7 +1108,6 @@ mod tests {
 
     #[test]
     fn components_are_transitive() {
-        // A-B and B-C should form one component {A,B,C}; D-E a second.
         let links = vec![
             Link::canon(r("Gen", 1, 1), r("Gen", 1, 2)),
             Link::canon(r("Gen", 1, 2), r("Gen", 1, 3)),
@@ -1322,10 +1121,8 @@ mod tests {
 
     #[test]
     fn smart_links_zip_vs_cross() {
-        // equal-length panes zip 1:1
         let zip = smart_links(&[vec![r("Gen", 1, 1), r("Gen", 1, 2)], vec![r("Matt", 1, 1), r("Matt", 1, 2)]]);
         assert_eq!(zip.len(), 2);
-        // unequal → cross product
         let cross = smart_links(&[vec![r("Gen", 1, 1)], vec![r("Matt", 1, 1), r("Matt", 1, 2)]]);
         assert_eq!(cross.len(), 2);
     }
@@ -1353,10 +1150,6 @@ mod tests {
         assert_eq!(weave_file_in("weaves", "  "), std::path::Path::new("weaves/weave.json"));
     }
 
-    /// Forward compatibility: the on-disk formats evolve additively (CLAUDE.md
-    /// §Data formats), so a key an older build drops is dropped for good. A
-    /// weave written by a later build must come back out whole, links included —
-    /// adding one edge rewrites all of them.
     #[test]
     fn a_weave_keeps_the_keys_of_a_later_build() {
         let home = std::env::temp_dir().join(format!("plumbline-weave-forward-{}", std::process::id()));
@@ -1374,7 +1167,6 @@ mod tests {
         )
         .unwrap();
 
-        // Adding an edge rewrites the file, the existing edge with it.
         let (loaded, errs) = load_weaves(&home);
         assert!(errs.is_empty(), "{errs:?}");
         add_link(
@@ -1393,7 +1185,6 @@ mod tests {
         assert_eq!(back["id"], "77aa02", "an unknown scalar was stripped");
         assert_eq!(back["shared"], serde_json::json!({"with":"study group"}), "an unknown object was stripped");
         assert_eq!(back["aliases"], serde_json::json!(["Lamb"]), "an unknown array was stripped");
-        // Links come out sorted; find the one that was already there.
         let old = back["links"]
             .as_array()
             .unwrap()
@@ -1404,8 +1195,6 @@ mod tests {
         assert_eq!(old["drawn"], serde_json::json!({"curve":"gentle"}), "a link's unknown object was stripped");
         assert_eq!(old["seenAt"], serde_json::json!(["2026-07-04"]), "a link's unknown array was stripped");
 
-        // Re-adding an edge that is already there replaces it (that is how
-        // approval passes) and must not carry its unknown keys away.
         let (loaded, _) = load_weaves(&home);
         add_link(
             &home,
@@ -1425,9 +1214,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// A weave with nothing unknown in it is written byte for byte as before,
-    /// plus the language stamp a new file gets (`i18n::stamp`). These files ship
-    /// inside backup zips, so the exact bytes matter.
     #[test]
     fn a_weave_with_no_unknown_keys_is_written_exactly_as_before() {
         let mut w = Weave::empty("Passover", WeaveKind::Typological, "kjv1769-tok2", "2026-07-01T00:00:00Z");
@@ -1444,12 +1230,6 @@ mod tests {
         );
     }
 
-    /// The other half of the stamp's contract: an unstamped file must not gain a
-    /// stamp by being re-saved. If a save wrote the *current* language, a weave
-    /// written under English numbering and edited by a German-reading owner would
-    /// claim German numbering, and the versification migration would act on it.
-    ///
-    /// Fails if `stamped_extra()` moves from `Weave::empty` into `write_weave`.
     #[test]
     fn a_weave_from_an_older_build_does_not_gain_a_language_it_never_had() {
         let older = concat!(
@@ -1468,9 +1248,6 @@ mod review_tests {
     use super::*;
     use crate::VRef;
 
-    /// A name-matching suggestion must never receive a user's link: rejecting the
-    /// suggestion later would delete it. `add_link` creates/extends a canonical
-    /// weave instead.
     #[test]
     fn add_link_never_appends_to_a_suggestion() {
         let home = std::env::temp_dir().join(format!("plumbline-weave-sugg-{}", std::process::id()));
@@ -1495,19 +1272,15 @@ mod review_tests {
         )
         .unwrap();
 
-        // A fresh canonical file — not the suggestion.
         assert_ne!(out, sug_file);
         assert!(out.starts_with(home.join("weaves")));
         assert!(!out.starts_with(&sug_dir));
-        // The suggestion is untouched (still exactly one link).
         let (reloaded, _) = load_weaves(&home);
         let s = reloaded.iter().find(|lw| is_suggested(lw)).unwrap();
         assert_eq!(s.weave.links.len(), 1);
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// A weave gains an id on its first save, keeps it through later edits, and
-    /// carries `updated` forward from whichever stamp the mutation had.
     #[test]
     fn a_weave_gains_an_id_once_and_keeps_it() {
         let home = std::env::temp_dir().join(format!("plumbline-weave-ids-{}", std::process::id()));
@@ -1530,7 +1303,6 @@ mod review_tests {
         assert_eq!(id.len(), 32, "an id is 32 hex chars: {id}");
         assert_eq!(first["updated"], "2026-08-01T00:00:00Z");
 
-        // Hand-editing the notes is a mutating save with no stamp of its own.
         let (loaded, _) = load_weaves(&home);
         set_weave_notes(&loaded, "lamb", "behold the Lamb of God", "2026-08-05T00:00:00Z").unwrap();
         let second = read(&path);
@@ -1540,8 +1312,6 @@ mod review_tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// Approving a suggestion writes a canonical file, which is a save and so is
-    /// stamped like any other.
     #[test]
     fn approving_a_suggestion_stamps_the_file_it_writes() {
         let home = std::env::temp_dir().join(format!("plumbline-weave-approve-ids-{}", std::process::id()));
@@ -1561,8 +1331,6 @@ mod review_tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// Two files, one id: the newer wins in memory and both files stay. Loading
-    /// from two directories is exactly how a duplicate arrives.
     #[test]
     fn duplicate_weave_ids_keep_the_newer_and_load_deletes_nothing() {
         let home = std::env::temp_dir().join(format!("plumbline-weave-dup-{}", std::process::id()));
