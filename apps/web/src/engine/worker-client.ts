@@ -1,16 +1,24 @@
+import type { LayoutItem } from "../reader/paint";
+import type * as W from "./wire.generated";
+import type { EngineAnswer, EngineArgs, EngineMethod } from "./StudyEngine";
 import { DEFAULT_FONT } from "./fonts.generated";
 import type { BackupResult } from "./backupCrypto";
 import type { PackFileTrace } from "./pack";
 
+type Statics = ReturnType<typeof import("./engine.worker").statics>;
+export type StaticName = keyof Statics;
+export type StaticArgs<K extends StaticName> = Parameters<Statics[K]>;
+export type StaticAnswer<K extends StaticName> = ReturnType<Statics[K]>;
+
 export interface BootInfo {
   packVersion: string;
-  config: any;
+  config: W.WireConfigState | null;
   version: string;
   bundledOn: boolean;
   fontFaces: number;
-  palettes: Record<string, any>;
-  toc: any;
-  i18n: { lang: string; strings: Record<string, string>; languages: { code: string; endonym: string }[] };
+  palettes: Record<string, W.Palette>;
+  toc: W.Toc | null;
+  i18n: W.WireCatalog | null;
 }
 
 const BOOT_READS = ["toc"] as const;
@@ -43,7 +51,7 @@ const STAGE_WORDS: Record<WorkerProgress["phase"], string> = {
 export class EngineRpc {
   #w: Worker;
   #next = 1;
-  #waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
+  #waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   #dead: Error | null = null;
   #watchdog: ReturnType<typeof setTimeout> | null = null;
   #silenceMs: number;
@@ -102,11 +110,11 @@ export class EngineRpc {
     };
   }
 
-  #send(msg: Record<string, unknown>): Promise<any> {
+  #send<T>(msg: Record<string, unknown>): Promise<T> {
     if (this.#dead) return Promise.reject(this.#dead);
     const id = this.#next++;
     return new Promise((resolve, reject) => {
-      this.#waiting.set(id, { resolve, reject });
+      this.#waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
       this.#w.postMessage({ id, ...msg });
     });
   }
@@ -147,7 +155,7 @@ export class EngineRpc {
   ): Promise<BootInfo> {
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
     this.#rearm();
-    return this.#send({
+    return this.#send<BootInfo>({
       op: "boot",
       base,
       textFont: opts.textFont ?? DEFAULT_FONT,
@@ -164,17 +172,24 @@ export class EngineRpc {
       })
       .finally(() => this.#disarm());
   }
-  call(method: string, ...args: unknown[]): Promise<any> {
+  call<K extends EngineMethod>(method: K, ...args: EngineArgs<K>): Promise<EngineAnswer<K>> {
     if (!this.#dead && !args.length && this.#bootReads.has(method)) {
-      return Promise.resolve(this.#bootReads.get(method));
+      return Promise.resolve(this.#bootReads.get(method) as EngineAnswer<K>);
     }
     return this.#send({ op: "call", method, args });
   }
-  callIn(lang: string | null | undefined, method: string, ...args: unknown[]): Promise<any> {
+  callIn<K extends EngineMethod>(
+    lang: string | null | undefined,
+    method: K,
+    ...args: EngineArgs<K>
+  ): Promise<EngineAnswer<K>> {
     if (!lang) return this.call(method, ...args);
     return this.#send({ op: "callIn", lang, method, args });
   }
-  static(fn: string, ...args: unknown[]): Promise<any> {
+  callNamed(method: string, args: unknown[]): Promise<unknown> {
+    return this.#send({ op: "call", method, args });
+  }
+  static<K extends StaticName>(fn: K, ...args: StaticArgs<K>): Promise<StaticAnswer<K>> {
     return this.#send({ op: "static", fn, args });
   }
   layout(
@@ -188,7 +203,7 @@ export class EngineRpc {
       verseNumbers: boolean;
       lang?: string | null;
     },
-  ): Promise<any> {
+  ): Promise<{ items: LayoutItem[]; height: number; rtl?: boolean } | null> {
     return this.#send({ op: "layout", book, chapter, ...o });
   }
   prefetch(

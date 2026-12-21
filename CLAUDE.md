@@ -293,6 +293,14 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
   return the "no home" error.
 - On a serde enum, `rename_all` renames variants only; a tagged union also
   needs `rename_all_fields = "camelCase"`.
+- **The shell's types for engine answers are generated** from the Rust wire
+  structs into `apps/web/src/engine/wire.generated.ts`:
+  `cargo run -p plumbline-ffi --features ts --bin plumbline-tsgen`. CI fails on
+  drift. An answer is a named struct, never `serde_json::json!`. A field that
+  can be left out carries `#[serde(default, skip_serializing_if = ...)]`, which
+  is what marks it optional in TypeScript. Two wire types cannot share a name;
+  the generator refuses. The shell uses no `any` type, and the rules check
+  fails on one.
 - After changing the extern surface, regenerate the header, after `cargo fmt`:
   `cargo run -p plumbline-ffi --features bindgen --bin plumbline-bindgen`.
   CI fails on drift. Keep wasm-only exports (`crates/ffi/src/wasm.rs`) in the

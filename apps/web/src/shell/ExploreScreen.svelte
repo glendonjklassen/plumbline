@@ -24,17 +24,17 @@
 
   const todays = $derived(todayPlans(plansQ));
   const devotionals = $derived(
-    (((s.qStale("devotionals", lang(), localDay())?.running ?? []) as any[]) ?? []).filter(
+    (((s.qStale("devotionals", lang(), localDay())?.running ?? [])) ?? []).filter(
       (r) => !r.paused && r.today?.available,
     ),
   );
   const dueCount = $derived(((dueQ?.refs ?? []) as string[]).length);
-  const suggestedCount = $derived(((suggestedQ?.suggested ?? []) as any[]).length);
+  const suggestedCount = $derived(((suggestedQ?.suggested ?? [])).length);
 
-  const sections = $derived(((booksQ?.sections ?? []) as any[]) ?? []);
+  const sections = $derived(((booksQ?.sections ?? [])) ?? []);
   const bible = $derived(sections.find((x) => x.id === "bible"));
 
-  const bookById = $derived(new Map((((booksQ?.books ?? []) as any[]) ?? []).map((b) => [b.book, b])));
+  const bookById = $derived(new Map((((booksQ?.books ?? [])) ?? []).map((b) => [b.book, b])));
   const parents = $derived(new Set(sections.filter((x, i) => (sections[i + 1]?.depth ?? 0) > x.depth).map((x) => x.id)));
   let openBooks = $state<Set<string>>(new Set());
   function toggleBooks(id: string): void {
@@ -264,7 +264,7 @@
   }
   const activeStudy = $derived.by(() => {
     if (!s.inConceptStudy) return null;
-    return (((plansQ?.running ?? []) as any[]).find((p) => p.id === s.conceptStudyId) as any) ?? null;
+    return (plansQ?.running ?? []).find((p) => p.id === s.conceptStudyId) ?? null;
   });
   const lead = $derived([
     {
@@ -288,7 +288,7 @@
       name: "explore.tags",
       full: "explore.tags",
       icon: "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01",
-      count: ((s.qStale("tags")?.tags ?? []) as any[]).length,
+      count: ((s.qStale("tags")?.tags ?? [])).length,
       go: () => (s.screen = "tags"),
     },
     {
@@ -296,7 +296,7 @@
       name: "explore.notes",
       full: "explore.notes",
       icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6",
-      count: ((s.qStale("userNotes")?.notes ?? []) as any[]).length,
+      count: ((s.qStale("userNotes")?.notes ?? [])).length,
       go: () => (s.panel = { kind: "notesBrowser" }),
     },
   ]);
@@ -305,17 +305,17 @@
     { id: "conceptStudy", count: null as number | null, go: openConceptStudy },
     {
       id: "threads",
-      count: ((s.qStale("threads")?.threads ?? []) as any[]).length,
+      count: ((s.qStale("threads")?.threads ?? [])).length,
       go: () => (s.panel = { kind: "threads" }),
     },
     {
       id: "sermons",
-      count: ((s.qStale("threads")?.threads ?? []) as any[]).filter((t) => (t.outline?.length ?? 0) > 0).length,
+      count: ((s.qStale("threads")?.threads ?? [])).filter((t) => (t.outline?.length ?? 0) > 0).length,
       go: () => s.openSermons("explore"),
     },
     {
       id: "weaves",
-      count: ((s.qStale("weaves")?.weaves ?? []) as any[]).length,
+      count: ((s.qStale("weaves")?.weaves ?? [])).length,
       go: () => (s.screen = "weaves"),
     },
   ]);
@@ -540,7 +540,7 @@
                         </button>
                         {#if openBooks.has(sec.id)}
                           <ul class="books" aria-label={sec.name}>
-                            {#each ((sec.books ?? []) as string[]).map((id) => bookById.get(id)).filter((b) => b && b.chapters > 0) as b (b.book)}
+                            {#each ((sec.books ?? []) as string[]).flatMap((id) => { const b = bookById.get(id); return b && b.chapters > 0 ? [b] : []; }) as b (b.book)}
                               <li class="book">
                                 <span class="book-name">{b.name}</span>
                                 <span class="book-n">{nf.format(base + Number(b.reads))}</span>
@@ -577,7 +577,7 @@
             <button class="row" onclick={() => s.goRead()}>
               <span class="row-name">{t("plans.conceptStudyTag", { tag: activeStudy.tag })}</span>
               <span class="row-note">
-                {t("plans.sweepProgress", { done: activeStudy.sweepProgress[0], total: activeStudy.sweepProgress[1] })}
+                {t("plans.sweepProgress", { done: activeStudy.sweepProgress?.[0] ?? 0, total: activeStudy.sweepProgress?.[1] ?? 0 })}
               </span>
             </button>
           {/if}

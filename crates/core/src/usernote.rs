@@ -21,10 +21,12 @@ pub struct UserNote {
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct NoteRepr {
     pub(crate) format: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub(crate) id: Option<String>,
     #[serde(rename = "ref")]
     pub(crate) ref_key: String,

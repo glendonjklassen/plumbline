@@ -115,6 +115,13 @@ pub unsafe extern "C" fn plumbline_backup_is_encrypted(data: *const u8, len: usi
     guard(0, || backup::is_encrypted(unsafe { bytes_in(data, len) }) as i32)
 }
 
+#[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WireBackupMerge {
+    write: std::collections::BTreeMap<String, String>,
+    delete: Vec<String>,
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_backup_merge_json(request: *const c_char) -> *mut c_char {
     use std::collections::BTreeMap;
@@ -123,11 +130,6 @@ pub unsafe extern "C" fn plumbline_backup_merge_json(request: *const c_char) -> 
         local: BTreeMap<String, String>,
         incoming: BTreeMap<String, String>,
     }
-    #[derive(serde::Serialize)]
-    struct Resp {
-        write: BTreeMap<String, String>,
-        delete: Vec<String>,
-    }
     guard(ptr::null_mut(), || {
         let Some(req) = unsafe { opt_str(request) }.and_then(|s| serde_json::from_str::<Req>(s).ok()) else {
             return ptr::null_mut();
@@ -135,7 +137,7 @@ pub unsafe extern "C" fn plumbline_backup_merge_json(request: *const c_char) -> 
         let bytes = |m: BTreeMap<String, String>| m.into_iter().map(|(k, v)| (k, v.into_bytes())).collect();
         let m = plumbline_core::merge::merge(&bytes(req.local), &bytes(req.incoming));
         let write = m.write.into_iter().map(|(k, v)| (k, String::from_utf8_lossy(&v).into_owned())).collect();
-        match serde_json::to_string(&Resp { write, delete: m.delete }) {
+        match serde_json::to_string(&WireBackupMerge { write, delete: m.delete }) {
             Ok(s) => out_string(s),
             Err(_) => ptr::null_mut(),
         }

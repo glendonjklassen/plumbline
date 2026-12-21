@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type * as Wire from "../engine/wire.generated";
   import MapFrame from "./MapFrame.svelte";
   import { getSession } from "../state/session.svelte";
   import type { ZoomState } from "./zoomable";
@@ -30,8 +31,8 @@
     x: number;
     y: number;
     r: number;
-    node: any;
-    lane: any;
+    node: Wire.WireConstellationNode;
+    lane: Wire.WireConstellationLane;
   }
   let nodePos: NodePos[] = [];
   let edgePos: { x1: number; y1: number; x2: number; y2: number; weaveIndex: number }[] = [];
@@ -66,8 +67,8 @@
     edgePos = [];
 
     const seg = s.q("canonSegments");
-    if (!seg) return;
-    const n = seg.segments.at(-1).last + 1;
+    if (!seg || !m) return;
+    const n = (seg.segments.at(-1)?.last ?? 0) + 1;
     ctx.strokeStyle = "rgba(158,125,56,0.5)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -83,7 +84,7 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    m.lanes.forEach((lane: any, li: number) => {
+    m.lanes.forEach((lane, li) => {
       const color = COLORS[li % COLORS.length];
       const yOfLane = (frac: number) => TOP_PAD + (li + frac) * laneH;
       const py = yOfLane(0.5);
@@ -134,7 +135,12 @@
     };
   }
 
-  function hit(mx: number, my: number): { kind: "node" | "edge" | "pin"; value: any } | null {
+  type Hit =
+    | { kind: "node"; value: NodePos }
+    | { kind: "edge"; value: (typeof edgePos)[number] }
+    | { kind: "pin"; value: Wire.WireConstellationLane };
+
+  function hit(mx: number, my: number): Hit | null {
     for (const np of nodePos)
       if (Math.abs(np.x - mx) < np.r + 4 && Math.abs(np.y - my) < np.r + 4)
         return { kind: "node", value: np };

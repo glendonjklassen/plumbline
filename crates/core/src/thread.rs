@@ -32,6 +32,7 @@ pub struct ThreadEntry {
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct EntryRepr {
     #[serde(rename = "ref")]
     ref_key: String,
@@ -41,6 +42,7 @@ struct EntryRepr {
     note: Option<String>,
     added: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     end: Option<u16>,
     #[serde(flatten)]
     extra: Map<String, Value>,
@@ -82,6 +84,7 @@ impl<'de> Deserialize<'de> for ThreadEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum OutlineBlock {
     Heading {
@@ -143,24 +146,25 @@ struct ThreadRepr {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct ThreadOut<'a> {
     format: &'a str,
     name: &'a str,
     tokenization: &'a str,
     notes: &'a str,
-    #[serde(skip_serializing_if = "str::is_empty")]
+    #[serde(default, skip_serializing_if = "str::is_empty")]
     opening: &'a str,
     entries: Vec<EntryRepr>,
-    #[serde(skip_serializing_if = "str::is_empty")]
+    #[serde(default, skip_serializing_if = "str::is_empty")]
     closing: &'a str,
     created: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     id: &'a Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     updated: &'a Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     lang: &'a Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not", rename = "gospelDefault")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not", rename = "gospelDefault")]
     gospel_default: bool,
     #[serde(skip_serializing_if = "<[OutlineBlock]>::is_empty")]
     outline: &'a [OutlineBlock],

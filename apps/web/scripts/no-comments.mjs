@@ -45,6 +45,32 @@ function tsComments(text, kind = ts.ScriptKind.TS) {
   return [...found.values()].filter(([a]) => !(shebang && a === 0));
 }
 
+function anyKeywords(text) {
+  const scanner = ts.createScanner(ts.ScriptTarget.ESNext, true, ts.LanguageVariant.Standard, text);
+  const lines = [];
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token === ts.SyntaxKind.AnyKeyword) lines.push(text.slice(0, scanner.getTokenStart()).split("\n").length);
+  }
+  return lines;
+}
+
+function untyped(path, text) {
+  if (!/^apps\/web\/src\//.test(path) || /\.generated\.ts$/.test(path)) return [];
+  if (/\.ts$/.test(path)) return anyKeywords(text);
+  if (!/\.svelte$/.test(path)) return [];
+  const lines = [];
+  let markup = text;
+  for (const m of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+    const offset = text.slice(0, m.index + m[0].indexOf(m[1])).split("\n").length - 1;
+    lines.push(...anyKeywords(m[1]).map((line) => line + offset));
+    markup = markup.replace(m[0], m[0].replace(/[^\n]/g, " "));
+  }
+  markup.split("\n").forEach((line, i) => {
+    if (/(:\s*any\b|\bas any\b|<any>)/.test(line)) lines.push(i + 1);
+  });
+  return lines;
+}
+
 function rustComments(text) {
   const out = [];
   const n = text.length;
@@ -266,6 +292,7 @@ for (const path of tracked) {
   if (!ranges) continue;
   const lines = text.split("\n").length - 1;
   if (/\.(rs|ts|mts|js|mjs|cjs|svelte|py)$/.test(path) && lines > MAX_LINES) problems.push(`${path}: ${lines} lines, over ${MAX_LINES}`);
+  for (const line of untyped(path, text)) problems.push(`${path}:${line}: an "any" type; use the generated wire types or a real one`);
   ranges = ranges.filter(([a, b]) => !DIRECTIVE.test(text.slice(a, b)));
   if (ranges.length === 0) continue;
   if (dump) dumped.push(`\n===== ${path}\n` + ranges.sort((x, y) => x[0] - y[0]).map(([a, b]) => text.slice(a, b)).join("\n"));
@@ -290,7 +317,7 @@ if (dump) writeFileSync(dump, dumped.join("\n"));
 if (fix) console.log(`no-comments: removed ${stripped} comments`);
 if (problems.length) {
   console.error(problems.join("\n"));
-  console.error(`\nno-comments: ${problems.length} problem${problems.length === 1 ? "" : "s"}. Source carries no comments, no file runs past ${MAX_LINES} lines and there are no new Markdown files; what must be known goes in CLAUDE.md. Run "node apps/web/scripts/no-comments.mjs --fix" to strip.`);
+  console.error(`\nno-comments: ${problems.length} problem${problems.length === 1 ? "" : "s"}. Source carries no comments and no "any" type in the shell, no file runs past ${MAX_LINES} lines and there are no new Markdown files; what must be known goes in CLAUDE.md. Run "node apps/web/scripts/no-comments.mjs --fix" to strip.`);
   process.exit(1);
 }
 if (!fix) console.log("no-comments: clean");

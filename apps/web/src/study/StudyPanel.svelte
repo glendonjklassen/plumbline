@@ -8,7 +8,7 @@
 
   const notes = $derived.by(() => {
     void s.studyEpoch;
-    return s.panel?.kind === "notesBrowser" ? ((s.q("userNotes")?.notes ?? []) as any[]) : [];
+    return s.panel?.kind === "notesBrowser" ? ((s.q("userNotes")?.notes ?? [])) : [];
   });
 
   const blocks = $derived.by(() => {

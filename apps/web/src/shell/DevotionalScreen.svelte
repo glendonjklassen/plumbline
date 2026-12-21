@@ -7,8 +7,8 @@
 
   const at = $derived(s.devotionalAt);
   const wire = $derived(s.devotionals());
-  const run = $derived(((wire?.running ?? []) as any[]).find((r) => r.id === at?.id) ?? null);
-  const booklet = $derived(((wire?.catalogue ?? []) as any[]).find((b) => b.id === at?.id) ?? null);
+  const run = $derived(((wire?.running ?? [])).find((r) => r.id === at?.id) ?? null);
+  const booklet = $derived(((wire?.catalogue ?? [])).find((b) => b.id === at?.id) ?? null);
   const name = $derived(run?.name ?? booklet?.name ?? "");
   const total = $derived(run?.daysTotal ?? booklet?.days ?? 0);
 

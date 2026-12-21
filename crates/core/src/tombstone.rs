@@ -11,6 +11,7 @@ pub const FORMAT: &str = "plumbline-tombstones-v1";
 pub const REL_PATH: &str = "deleted/tombstones.json";
 
 #[derive(Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct File {
     format: String,
     #[serde(default)]

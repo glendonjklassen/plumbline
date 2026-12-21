@@ -26,6 +26,7 @@ pub const TICK_SECONDS: f32 = 30.0;
 pub const IDLE_SECONDS: f32 = 120.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Spec {
     #[serde(rename = "wordsPerMinute")]
     pub words_per_minute: f32,
@@ -56,7 +57,9 @@ pub fn spec() -> Spec {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", ts(rename = "ReadingStanding"))]
 pub enum Standing {
     Unread,
     Partial,
@@ -64,6 +67,7 @@ pub enum Standing {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ChapterReading {
     #[serde(rename = "c")]
     pub chapter: u16,
@@ -72,8 +76,10 @@ pub struct ChapterReading {
     #[serde(default)]
     pub dwell: f32,
     #[serde(rename = "lastRead", skip_serializing_if = "Option::is_none", default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub last_read: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub touched: Option<String>,
     #[serde(skip_serializing_if = "says_no_more_than_the_date", default)]
     pub reads: u32,
@@ -94,6 +100,7 @@ impl ChapterReading {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct BookFile {
     format: String,
     book: String,
@@ -103,6 +110,7 @@ struct BookFile {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct SinceFile {
     format: String,
     since: String,
@@ -294,17 +302,21 @@ pub fn seconds_for_words(words: u32) -> f32 {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Heat {
     pub pct: f32,
     pub standing: Standing,
     pub glow: f32,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub days: Option<i64>,
-    #[serde(rename = "lastRead", skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "lastRead", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub last_read: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ChapterHeat {
     pub chapter: u16,
     pub words: u32,
@@ -314,6 +326,7 @@ pub struct ChapterHeat {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BookHeat {
     pub book: String,
     pub name: String,
@@ -476,6 +489,7 @@ pub const SECTIONS: [Section; 11] = [
 ];
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SectionReads {
     pub id: &'static str,
@@ -536,6 +550,7 @@ pub fn sections(words: &ChapterWords, store: &Store) -> Vec<SectionReads> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Forecast {
     pub start: String,
@@ -597,6 +612,7 @@ pub const LEDGER_FORMAT: &str = "plumbline-reading-days-v1";
 pub const LEDGER_FILE: &str = "_days.json";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DayCount {
     #[serde(rename = "w")]
     pub words: u32,
@@ -607,6 +623,7 @@ pub struct DayCount {
 pub type Ledger = BTreeMap<String, DayCount>;
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct LedgerDoc {
     format: String,
     #[serde(default)]
@@ -694,6 +711,7 @@ fn ledger_adjust(
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PaceWindow {
     pub id: &'static str,
@@ -708,6 +726,7 @@ pub struct PaceWindow {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Pace {
     pub windows: Vec<PaceWindow>,
     pub recent: Vec<u8>,
@@ -886,6 +905,7 @@ impl DwellTracker {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Recorded {
     pub book: String,
     pub chapter: u16,
@@ -893,7 +913,8 @@ pub struct Recorded {
     pub completed: bool,
     #[serde(skip)]
     pub first_pass: bool,
-    #[serde(rename = "lastRead", skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "lastRead", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub last_read: Option<String>,
 }
 

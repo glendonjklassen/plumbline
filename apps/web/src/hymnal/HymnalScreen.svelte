@@ -41,7 +41,7 @@
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
     const base = index.filter(
-      (h: any) =>
+      (h) =>
         (!favesOnly || favourites.has(h.id)) && (!langFilter || Object.keys(h.titles ?? {}).includes(langFilter)),
     );
     if (!q) return base;
@@ -53,7 +53,7 @@
       else textTokens.push(tok);
     }
     const textQ = textTokens.join(" ");
-    return base.filter((h: any) => {
+    return base.filter((h) => {
       const have = Object.keys(h.titles ?? {});
       if (!langCodes.every((c) => have.includes(c))) return false;
       if (!textQ) return true;
@@ -216,7 +216,7 @@
           <span class="sn">{i + 1}</span>
           <div class="slines">
             {#each st.lines as line, li (li)}
-              <p class="line" class:chorded={s.hymnChords && line.parts.some((p: any) => p.chord)}>
+              <p class="line" class:chorded={s.hymnChords && line.parts.some((p) => p.chord)}>
                 {#each line.parts as part, pi (pi)}<span class="part"
                     >{#if s.hymnChords && part.chord}<span class="chord">{part.chord}</span>{/if}<span
                       class="lyric">{part.text}</span
@@ -232,7 +232,7 @@
             <div class="slines">
               <p class="rlabel">{t("hymnal.refrain")}</p>
               {#each text.chorus.lines as line, li (li)}
-                <p class="line" class:chorded={s.hymnChords && line.parts.some((p: any) => p.chord)}>
+                <p class="line" class:chorded={s.hymnChords && line.parts.some((p) => p.chord)}>
                   {#each line.parts as part, pi (pi)}<span class="part"
                       >{#if s.hymnChords && part.chord}<span class="chord">{part.chord}</span>{/if}<span
                         class="lyric">{part.text}</span

@@ -295,7 +295,7 @@ function parseRefKey(ref: string | undefined): { book: string; chapter: number; 
 
 async function openWeavePassages(s: Session, index: number): Promise<void> {
   const links = (await s.fetchQ("weaves"))?.weaves?.[index]?.links ?? [];
-  const link = links.find((l: any) => l.resolved) ?? links[0];
+  const link = links.find((l) => l.resolved) ?? links[0];
   const a = parseRefKey(link?.a);
   const b = parseRefKey(link?.b);
   if (!a || !b) return;

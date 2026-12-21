@@ -1,23 +1,6 @@
 <script lang="ts">
-  interface Run {
-    text: string;
-    size: number;
-    color: string;
-    bold: boolean;
-    italic: boolean;
-    uri?: string;
-    end?: boolean;
-  }
-  interface Block {
-    kind: "section" | "para" | "rule";
-    title?: string;
-    markGlyph?: string;
-    markColor?: string;
-    runs?: Run[];
-    indent?: boolean;
-    topGap?: boolean;
-    drag?: string;
-  }
+  import type { WireBlock } from "../engine/wire.generated";
+  type Block = WireBlock;
   interface Props {
     blocks: Block[];
     onLink: (uri: string, ev: MouseEvent) => void;
@@ -25,7 +8,7 @@
   }
   let { blocks, onLink, onDrag }: Props = $props();
 
-  const color = (role: string | undefined) => `var(--${role ?? "ink"}, var(--ink, #211f1a))`;
+  const color = (role: string | null | undefined) => `var(--${role ?? "ink"}, var(--ink, #211f1a))`;
 
   let dragging = $state<string | null>(null);
   let dragOver = $state<string | null>(null);

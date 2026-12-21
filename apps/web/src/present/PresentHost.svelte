@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type * as W from "../engine/wire.generated";
   import { getSession } from "../state/session.svelte";
   import QrCode from "../shell/QrCode.svelte";
   import { hasChurch, shareUrl } from "../shell/church";
@@ -35,15 +36,15 @@
 
   const threads = $derived.by(() => {
     void s.studyEpoch;
-    return s.showPresent ? ((s.q("threads")?.threads ?? []) as any[]) : [];
+    return s.showPresent ? ((s.q("threads")?.threads ?? [])) : [];
   });
 
-  let thread = $state<any | null>(null);
+  let thread = $state<W.WireThread | null>(null);
   let focus = $state<number | null>(null);
 
   $effect(() => {
     if (!s.showPresent || !s.presentThreadName || threads.length === 0) return;
-    const named = threads.find((x: any) => x.name === s.presentThreadName);
+    const named = threads.find((x) => x.name === s.presentThreadName);
     if (named) {
       thread = named;
       focus = null;
@@ -51,16 +52,16 @@
     s.presentThreadName = null;
   });
 
-  function spanBody(v: any, e: any): string {
-    const [a, b] = Array.isArray(e.span) ? e.span : [0, -1];
+  function spanBody(v: W.WireVerse | null, e: W.WireThreadEntry): string {
+    const [a, b] = e.span;
     if (!v?.tokens?.length || (a === 0 && b >= v.tokens.length - 1)) return v?.body ?? "";
     return v.tokens
       .slice(a, b + 1)
-      .map((t: any) => t.render)
+      .map((t) => t.render)
       .join(" ");
   }
 
-  function rangeBody(e: any, v: any): string {
+  function rangeBody(e: W.WireThreadEntry, v: W.WireVerse | null): string {
     let out = spanBody(v, e);
     if (typeof e.end !== "number" || !out) return out;
     const colon = e.verse.lastIndexOf(":");
@@ -74,7 +75,7 @@
 
   const entries = $derived.by((): Entry[] => {
     if (!thread) return [];
-    return (thread.entries ?? []).map((e: any) => {
+    return (thread.entries ?? []).map((e) => {
       const v = s.q("verse", e.verse);
       const display = v?.display ?? e.display ?? e.verse;
       return {
@@ -87,15 +88,16 @@
   });
 
   const outlineWords = $derived(
-    ((thread?.outline ?? []) as any[]).filter((b) => b.kind !== "passage" && String(b.text ?? "").trim()),
+    ((thread?.outline ?? [])).filter((b) => b.kind !== "passage" && String(b.text ?? "").trim()),
   );
   const steps = $derived.by((): Step[] => {
     const opening = (thread?.opening ?? "").trim();
     const closing = (thread?.closing ?? "").trim();
     const middle: Step[] =
       showOutline && outlineWords.length > 0
-        ? ((thread.outline as any[]).flatMap((b): Step[] => {
-            if (b.kind === "passage") return entries[b.entry] ? [{ kind: "verse", entry: entries[b.entry] }] : [];
+        ? ((thread?.outline ?? []).flatMap((b): Step[] => {
+            const at = b.entry ?? -1;
+            if (b.kind === "passage") return entries[at] ? [{ kind: "verse", entry: entries[at] }] : [];
             const text = String(b.text ?? "").trim();
             if (!text) return [];
             return [b.kind === "heading" ? { kind: "heading", text } : { kind: "bookend", text }];
@@ -137,7 +139,7 @@
   const nbBooklet = $derived.by(() => {
     if (!s.presentFromShare) return null;
     void s.studyEpoch;
-    return (s.devotionals()?.catalogue ?? []).find((b: any) => b.newBeliever) ?? null;
+    return (s.devotionals()?.catalogue ?? []).find((b) => b.newBeliever) ?? null;
   });
   async function startNbDevotional(): Promise<void> {
     const id = nbBooklet?.id as string | undefined;
@@ -146,7 +148,7 @@
   }
 
   function shareText(): string {
-    const lines = [thread.name, ""];
+    const lines = [thread?.name ?? "", ""];
     for (const st of steps) {
       if (st.kind === "bookend" || st.kind === "heading") lines.push(st.text, "");
       else {

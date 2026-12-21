@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type * as W from "../engine/wire.generated";
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { dispatchLink } from "../study/links";
@@ -13,13 +14,13 @@
     return s.q("plans", "");
   });
 
-  const schedules = $derived(((plans?.running ?? []) as any[]).filter((p) => p.kind !== "conceptStudy"));
+  const schedules = $derived(((plans?.running ?? [])).filter((p) => p.kind !== "conceptStudy"));
 
   const devotionals = $derived.by(() => {
     void s.studyEpoch;
     return s.q("devotionals", lang(), localDay());
   });
-  const runningDevotionals = $derived(((devotionals?.running ?? []) as any[]) ?? []);
+  const runningDevotionals = $derived(((devotionals?.running ?? [])) ?? []);
   const currentSchedules = $derived(schedules.filter((p) => p.today));
   const finishedSchedules = $derived(schedules.filter((p) => !p.today));
   const currentDevotionals = $derived(runningDevotionals.filter((d) => d.today));
@@ -39,22 +40,22 @@
       tab = currentSchedules.length > 0 || currentDevotionals.length > 0 || memorizing ? "current" : "start";
     }
   });
-  async function startBuiltin(b: any): Promise<void> {
+  async function startBuiltin(b: W.WireBuiltin): Promise<void> {
     if (await s.startPlan({ id: b.id, class: b.class, name: t(b.nameKey) })) tab = "current";
   }
-  async function startBooklet(b: any): Promise<void> {
+  async function startBooklet(b: W.WireBooklet): Promise<void> {
     await s.startDevotional({ id: b.id, name: b.name });
     tab = "current";
   }
-  async function startAgain(p: any): Promise<void> {
+  async function startAgain(p: W.WireRunning): Promise<void> {
     if (await s.restartPlan(p.id, planName(p))) tab = "current";
   }
   const offerableDevotionals = $derived.by(() => {
     const running = new Set(runningDevotionals.map((r) => r.id));
-    return (((devotionals?.catalogue ?? []) as any[]) ?? []).filter((b) => !running.has(b.id));
+    return (((devotionals?.catalogue ?? [])) ?? []).filter((b) => !running.has(b.id));
   });
 
-  let heldToday: any = null;
+  let heldToday: W.WireMemoryToday | null = null;
   const today = $derived.by(() => {
     const q = s.memoryToday();
     if (q == null) return heldToday;
@@ -70,14 +71,14 @@
     s.screen = "memorize";
   }
 
-  function offerable(p: any): any[] {
-    const runningClasses = new Set(((p?.running ?? []) as any[]).map((r) => r.class).filter(Boolean));
-    return ((p?.builtins ?? []) as any[]).filter((b) => !runningClasses.has(b.class));
+  function offerable(p: W.WirePlans | null): W.WireBuiltin[] {
+    const runningClasses = new Set((p?.running ?? []).map((r) => r.class).filter(Boolean));
+    return (p?.builtins ?? []).filter((b) => !runningClasses.has(b.class));
   }
 
-  function planName(p: any): string {
-    if (typeof p.name === "string" && p.name) return p.name;
-    const b = ((plans?.builtins ?? []) as any[]).find((x) => x.id === p.id);
+  function planName(p: W.WireRunning): string {
+    if (p.name) return p.name;
+    const b = ((plans?.builtins ?? [])).find((x) => x.id === p.id);
     return b ? t(b.nameKey) : p.id;
   }
 
@@ -85,7 +86,7 @@
   const iconTokens = $derived((((plans?.icons ?? []) as string[]) ?? []).filter((tok) => tok in PLAN_ICONS));
   const colorTokens = $derived(((plans?.colors ?? []) as string[]) ?? []);
   function builtinIcon(id: string): string {
-    const b = ((plans?.builtins ?? []) as any[]).find((x) => x.id === id);
+    const b = ((plans?.builtins ?? [])).find((x) => x.id === id);
     return typeof b?.icon === "string" ? b.icon : "flag";
   }
 
@@ -220,7 +221,7 @@
               · {t("plans.pausedBadge")}{/if}
           </p>
           {#if !d.paused && d.today}
-            <button class="plan-today" onclick={() => s.openDevotional(d.id, d.today.day)}>
+            <button class="plan-today" onclick={() => s.openDevotional(d.id, d.today?.day ?? 1)}>
               {t("devotional.dayOf", { day: d.today.day, total: d.daysTotal })} · {d.today.title}
             </button>
           {:else if !d.paused}
@@ -248,7 +249,7 @@
               <svg class="plan-icon" viewBox="0 0 24 24" aria-hidden="true" style={planColorStyle(p.color)}><path d={planIconPath(p.icon)} /></svg>
               {planName(p)}
             </span>
-            <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress[0], total: p.scheduleProgress[1] })}</span>
+            <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress?.[0] ?? 0, total: p.scheduleProgress?.[1] ?? 0 })}</span>
           </div>
           <p class="plan-started">
             {t("plans.startedOn", { date: startedOn(p.started) })}{#if p.paused}
@@ -256,8 +257,8 @@
               · {plural("plans.timesFinished.one", "plans.timesFinished.other", p.timesFinished, { n: nf.format(p.timesFinished) })}{/if}
           </p>
           {#if !p.paused && p.today}
-            <button class="plan-today" onclick={(e) => p.today.chapters[0] && onLink(goUri(`${p.today.chapters[0].book} ${p.today.chapters[0].chapter}:1`), e)}>
-              {t("plans.today", { chapters: p.today.chapters.map((c: any) => c.display).join(", ") })}
+            <button class="plan-today" onclick={(e) => p.today?.chapters[0] && onLink(goUri(`${p.today.chapters[0].book} ${p.today.chapters[0].chapter}:1`), e)}>
+              {t("plans.today", { chapters: p.today.chapters.map((c) => c.display).join(", ") })}
             </button>
           {:else if !p.paused}
             <p class="plan-done">{t("plans.finished")}</p>
@@ -452,7 +453,7 @@
               <svg class="plan-icon" viewBox="0 0 24 24" aria-hidden="true" style={planColorStyle(p.color)}><path d={planIconPath(p.icon)} /></svg>
               {planName(p)}
             </span>
-            <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress[0], total: p.scheduleProgress[1] })}</span>
+            <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress?.[0] ?? 0, total: p.scheduleProgress?.[1] ?? 0 })}</span>
           </div>
           <p class="plan-done">
             {plural("plans.timesFinished.one", "plans.timesFinished.other", p.timesFinished + 1, { n: nf.format(p.timesFinished + 1) })}
@@ -475,7 +476,7 @@
               · {t("plans.pausedBadge")}{/if}
           </p>
           {#if !d.paused && d.today}
-            <button class="plan-today" onclick={() => s.openDevotional(d.id, d.today.day)}>
+            <button class="plan-today" onclick={() => s.openDevotional(d.id, d.today?.day ?? 1)}>
               {t("devotional.dayOf", { day: d.today.day, total: d.daysTotal })} · {d.today.title}
             </button>
           {:else if !d.paused}

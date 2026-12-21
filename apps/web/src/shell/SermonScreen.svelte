@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type * as W from "../engine/wire.generated";
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { nowStamp } from "../engine/StudyEngine";
@@ -18,7 +19,7 @@
 
   const threads = $derived.by(() => {
     void s.studyEpoch;
-    return ((s.qStale("threads")?.threads ?? []) as any[]).slice().sort((a, b) => a.name.localeCompare(b.name));
+    return ((s.qStale("threads")?.threads ?? [])).slice().sort((a, b) => a.name.localeCompare(b.name));
   });
   const thread = $derived(s.sermonName ? (threads.find((x) => x.name === s.sermonName) ?? null) : null);
 
@@ -27,15 +28,17 @@
   let timer: ReturnType<typeof setTimeout> | null = null;
   let focusUid = $state<number | null>(null);
 
-  function fromEngine(th: any): Block[] {
-    const outline = (th.outline ?? []) as any[];
+  function fromEngine(th: W.WireThread): Block[] {
+    const outline = th.outline ?? [];
     if (outline.length === 0) {
-      return (th.entries as any[]).map((e, i) => ({ uid: ++uidSeq, kind: "passage", ref: e.verse, added: e.added, entry: i }));
+      return th.entries.map((e, i): Block => ({ uid: ++uidSeq, kind: "passage", ref: e.verse, added: e.added, entry: i }));
     }
-    return outline.map((b) =>
-      b.kind === "passage"
-        ? { uid: ++uidSeq, kind: "passage", ref: th.entries[b.entry]?.verse ?? "", added: th.entries[b.entry]?.added ?? "", entry: b.entry }
-        : { uid: ++uidSeq, kind: b.kind, text: b.text },
+    return outline.map((b): Block => {
+      const entry = b.entry ?? 0;
+      return b.kind === "passage"
+        ? { uid: ++uidSeq, kind: "passage", ref: th.entries[entry]?.verse ?? "", added: th.entries[entry]?.added ?? "", entry }
+        : { uid: ++uidSeq, kind: b.kind === "heading" ? "heading" : "point", text: b.text };
+    },
     );
   }
   $effect(() => {
@@ -199,11 +202,11 @@
   }
 
   const goUri = (refKey: string): string => `go:${refKey.replace(/ (?=\S*$)/, ":")}`;
-  function passageLabel(entry: any): string {
+  function passageLabel(entry: W.WireThreadEntry | undefined): string {
     if (!entry) return "";
     return entry.end ? `${entry.display}–${entry.end}` : entry.display;
   }
-  function snippet(entry: any): string {
+  function snippet(entry: W.WireThreadEntry | undefined): string {
     const joined = ((entry?.text ?? []) as string[]).join(" ");
     return joined.length > 220 ? `${joined.slice(0, 220).trimEnd()}…` : joined;
   }

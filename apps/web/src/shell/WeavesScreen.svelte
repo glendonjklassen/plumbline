@@ -5,8 +5,8 @@
 
   const s = getSession();
 
-  const weaveCount = $derived(((s.qStale("weaves")?.weaves ?? []) as any[]).length);
-  const suggestedCount = $derived(((s.qStale("suggestedWeaves")?.suggested ?? []) as any[]).length);
+  const weaveCount = $derived(((s.qStale("weaves")?.weaves ?? [])).length);
+  const suggestedCount = $derived(((s.qStale("suggestedWeaves")?.suggested ?? [])).length);
 
   const close = (): void => {
     s.screen = "explore";

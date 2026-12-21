@@ -251,6 +251,7 @@ pub const FAVOURITES_FORMAT: &str = "plumbline-hymn-favourites-v1";
 pub const FAVOURITES_REL_PATH: &str = "hymnal/favourites.json";
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct FavouritesDoc {
     format: String,
     #[serde(default)]

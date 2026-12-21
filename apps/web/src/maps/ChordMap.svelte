@@ -47,13 +47,14 @@
 
   function paint(ctx: CanvasRenderingContext2D): void {
     const m = model;
+    if (!m || !seg) return;
     const baseY = H - 46;
     const n = m.bookCount;
     const xOf = (book: number) => ((book + 0.5) / n) * W;
 
     ctx.textBaseline = "middle";
     ctx.font = '11px "EB Garamond", Georgia, serif';
-    seg.segments.forEach((sec: any, i: number) => {
+    seg.segments.forEach((sec, i) => {
       const x0 = (sec.first / n) * W;
       const x1 = ((sec.last + 1) / n) * W;
       if (i % 2 === 1) {
@@ -80,7 +81,7 @@
     ctx.lineTo(seamX, baseY + 30);
     ctx.stroke();
 
-    const pairs = [...(m.pairs ?? [])].sort((p: any, q: any) => q.count - p.count);
+    const pairs = [...(m.pairs ?? [])].sort((p, q) => q.count - p.count);
     for (const pr of pairs) {
       const frac = m.max > 0 ? pr.count / m.max : 0;
       const alpha = Math.min(0.12 + 0.3 * frac + 0.08, 0.5);
@@ -111,7 +112,7 @@
   }
 
   function onClick(e: MouseEvent): void {
-    if (!host) return;
+    if (!host || !model) return;
     const rect = canvas.getBoundingClientRect();
     const along = portrait
       ? (e.clientY - rect.top - zoom.y) / (zoom.scale * (rect.height / W))

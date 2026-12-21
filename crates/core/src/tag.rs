@@ -16,6 +16,7 @@ pub enum TagTarget {
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum TargetRepr {
     Verse {

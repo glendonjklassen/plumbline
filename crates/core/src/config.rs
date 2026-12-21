@@ -101,6 +101,7 @@ pub struct Config {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Spotlight {
     pub week: String,
@@ -110,6 +111,7 @@ pub struct Spotlight {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SharePreset {
     pub name: String,
@@ -237,6 +239,7 @@ impl Default for Config {
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 struct ConfigWire {
     #[serde(default = "default_mode_token")]
@@ -250,6 +253,7 @@ struct ConfigWire {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     slots: BTreeMap<String, PaneWire>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     sunday_service: Option<u32>,
     #[serde(default = "default_bible_reads", skip_serializing_if = "is_unset_reads")]
     bible_reads: i64,
@@ -296,35 +300,46 @@ struct ConfigWire {
     #[serde(default)]
     history: Vec<PaneWire>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     church: Option<ChurchWire>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     akjv_overlay: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     memorize_per_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     prayers_per_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     concept_study: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     gospel_thread: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     share_presets: Vec<SharePreset>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     share_origin: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     spotlight: Option<Spotlight>,
     #[serde(flatten)]
     extra: Map<String, Value>,
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 struct ChurchWire {
     #[serde(default)]
     name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     service: Option<u16>,
     #[serde(default)]
     url: String,
@@ -333,10 +348,12 @@ struct ChurchWire {
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct PaneWire {
     book: String,
     chapter: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     verse: Option<u16>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     lang: String,

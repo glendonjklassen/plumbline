@@ -20,6 +20,7 @@ const MATURE_DAYS: u32 = 21;
 pub const MAX_BLANK_LEVEL: u8 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Grade {
     Again,
@@ -53,6 +54,7 @@ impl Grade {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Review {
     pub at: String,
     pub grade: Grade,
@@ -79,11 +81,13 @@ pub struct Card {
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct CardRepr {
     format: String,
     #[serde(rename = "ref")]
     ref_key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     through: Option<String>,
     #[serde(rename = "perVerse", default, skip_serializing_if = "std::ops::Not::not")]
     per_verse: bool,
@@ -164,6 +168,7 @@ impl Card {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Mastery {
     New,
@@ -394,12 +399,14 @@ fn mask_word(w: &str) -> String {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RecallScore {
     pub accuracy: f32,
     pub words: Vec<WordHit>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WordHit {
     pub word: String,
     pub ok: bool,
@@ -445,13 +452,15 @@ fn lcs_hits(expected: &[String], got: &[String]) -> Vec<bool> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct VerseCoverage {
     #[serde(rename = "ref")]
     pub ref_key: String,
     pub mastery: Mastery,
     pub reps: u32,
     pub lapses: u32,
-    #[serde(rename = "lastAt", skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "lastAt", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub last_at: Option<String>,
     pub due: bool,
 }
@@ -461,6 +470,7 @@ pub fn coverage(cards: &HashMap<VRef, Card>, now: &str) -> Vec<VerseCoverage> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct CardSummary {
     #[serde(rename = "ref")]
     pub ref_key: String,
@@ -492,12 +502,14 @@ pub const LOG_PASSED: u8 = 1;
 pub const LOG_FORGOT: u8 = 2;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LogRow {
     #[serde(rename = "ref")]
     pub ref_key: String,
     pub label: String,
     pub days: Vec<u8>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub last: Option<String>,
 }
 
@@ -506,6 +518,7 @@ pub fn review_log(cards: &HashMap<VRef, Card>, now: &str) -> Vec<LogRow> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DayActivity {
     pub day: String,
     pub reviews: u32,
@@ -526,6 +539,7 @@ pub fn activity_by_day(cards: &HashMap<VRef, Card>) -> Vec<DayActivity> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryWindow {
     pub id: &'static str,
@@ -651,6 +665,7 @@ pub fn pace(cards: &HashMap<VRef, Card>, now: &str, since: Option<&str>) -> Opti
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SectionCoverage {
     pub label: String,
     pub cards: u32,

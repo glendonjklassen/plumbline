@@ -1,3 +1,4 @@
+import type { Palette } from "../state/session.svelte";
 import { readerFontFamily, readerFontHasItalic, readerFontPx } from "./measure";
 
 export const MARGIN = 28;
@@ -31,7 +32,7 @@ export interface PaintOverlays {
 }
 
 export interface PaintOpts {
-  palette: any;
+  palette: Palette;
   fontPx: number;
   marginX: number;
   columnWidth: number;
@@ -98,7 +99,7 @@ export const paintProbe: PaintProbe = {
     this.extentsComputed = 0;
   },
 };
-(globalThis as any).__plumblinePaint = paintProbe;
+(globalThis as { __plumblinePaint?: unknown }).__plumblinePaint = paintProbe;
 
 let lastPainted: WeakRef<readonly LayoutItem[]> | null = null;
 

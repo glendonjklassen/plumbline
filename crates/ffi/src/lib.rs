@@ -36,6 +36,8 @@ pub mod plans;
 pub mod prayers;
 pub mod reading_map;
 pub mod share;
+#[cfg(feature = "ts")]
+pub mod ts;
 mod wire;
 pub mod zone;
 
@@ -1137,11 +1139,11 @@ pub unsafe extern "C" fn plumbline_engine_passage_query_json(
     guard(ptr::null_mut(), || match engine.as_ref() {
         Some(e) => {
             let found = opt_str(query).and_then(|q| plumbline_core::search::parse_passage_query(&e.corpus, q));
-            out_json(&serde_json::json!({
-                "verse": found.as_ref().map(|(v, _)| v.ref_key()),
-                "display": found.as_ref().map(|(v, _)| v.display()).unwrap_or_default(),
-                "end": found.and_then(|(_, end)| end),
-            }))
+            out_json(&wire::WirePassageQuery {
+                verse: found.as_ref().map(|(v, _)| v.ref_key()),
+                display: found.as_ref().map(|(v, _)| v.display()).unwrap_or_default(),
+                end: found.and_then(|(_, end)| end),
+            })
         }
         None => ptr::null_mut(),
     })

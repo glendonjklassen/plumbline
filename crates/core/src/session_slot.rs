@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::civil::date_to_days;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum SessionSlot {
     SundayMorning,
     SundayEvening,

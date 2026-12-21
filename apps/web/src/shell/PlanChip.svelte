@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getSession } from "../state/session.svelte";
-  import { chapterSpan, firstUnread, remaining, todayPlans } from "./planToday";
+  import { chapterSpan, firstUnread, remaining, todayPlans, type TodayPlan } from "./planToday";
   import { planColorStyle, planIconPath } from "./planLook";
   import { SEATING_ICONS } from "./seatingIcons";
   import { FEATURE_BY_ID, nextFeature, weekKey, type SpotlightState } from "./spotlight";
@@ -9,7 +9,7 @@
 
   const s = getSession();
 
-  let held: any[] = [];
+  let held: TodayPlan[] = [];
   const plans = $derived.by(() => {
     void s.studyEpoch;
     const q = s.q("plans", "");
@@ -34,12 +34,12 @@
   ];
 
   function passageName(book: string, chapter: number, verse?: number | null): string {
-    const name = s.q("toc")?.books?.find((b: any) => b.id === book)?.name ?? book;
+    const name = s.q("toc")?.books?.find((b) => b.id === book)?.name ?? book;
     return verse && verse > 1 ? `${name} ${chapter}:${verse}` : `${name} ${chapter}`;
   }
 
   const planTiles = $derived(
-    plans.flatMap((p: any, i: number) => {
+    plans.flatMap((p, i) => {
       if (p.doneToday) return [];
       const target = firstUnread(p);
       if (!target) return [];
@@ -110,14 +110,14 @@
   );
 
   const devotionalTiles = $derived(
-    (((s.devotionals()?.running ?? []) as any[]) ?? []).flatMap((r: any) => {
+    (((s.devotionals()?.running ?? [])) ?? []).flatMap((r) => {
       if (r.paused || !r.today?.available) return [];
       return [{ key: String(r.id), id: r.id as string, day: r.today.day as number, name: r.name as string }];
     }),
   );
 
   const slotTiles = $derived.by(() => {
-    const slots = (s.config.slots ?? {}) as Record<string, any>;
+    const slots = s.config.slots ?? {};
     return SLOT_ORDER.flatMap(({ token, key }) => {
       const seat = slots[token];
       if (!seat?.book) return [];

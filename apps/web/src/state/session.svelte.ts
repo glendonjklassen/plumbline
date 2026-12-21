@@ -1,3 +1,6 @@
+import type * as W from "../engine/wire.generated";
+import type { EngineAnswer, EngineArgs, EngineMethod } from "../engine/StudyEngine";
+import type { StaticAnswer, StaticArgs, StaticName } from "../engine/worker-client";
 import { backupReminderDue, restartBackupClock } from "../shell/backupReminder";
 import { precacheShell } from "../engine/precache";
 import { updateAvailable } from "../engine/update";
@@ -102,11 +105,15 @@ const RETIRED_THEMES: Record<string, string> = {
   signal: "revelation",
 };
 
+export type Palette = W.Palette & { glowColor?: string };
+const NO_PALETTE = {} as Palette;
+type AuthorMethod = { [K in EngineMethod]: EngineAnswer<K> extends string | null ? K : never }[EngineMethod];
+
 export class Session {
   rpc: EngineRpc;
-  engine: Record<string, (...args: unknown[]) => Promise<any>>;
+  engine: { [K in EngineMethod]: (...args: EngineArgs<K>) => Promise<EngineAnswer<K>> };
 
-  config = $state<any>({});
+  config = $state<W.WireConfigState>({} as W.WireConfigState);
 
   systemDark = $state(false);
 
@@ -123,12 +130,12 @@ export class Session {
     return Object.hasOwn(this.#palettes, t) ? t : system;
   }
 
-  paletteOf(token: string): any {
-    return this.#palettes[token] ?? {};
+  paletteOf(token: string): Palette {
+    return this.#palettes[token] ?? NO_PALETTE;
   }
 
-  readonly palette = $derived.by((): any => {
-    const pal = this.#palettes[this.resolvedTheme] ?? {};
+  readonly palette = $derived.by((): Palette => {
+    const pal = this.#palettes[this.resolvedTheme] ?? NO_PALETTE;
     const glow = this.glowOf(this.resolvedTheme);
     const glowColor = this.glowColorOf(this.resolvedTheme, "text");
     if (glow === (pal.glow === true) && !glowColor) return pal;
@@ -138,7 +145,8 @@ export class Session {
   glowColorOf(token: string, kind: string): string | undefined {
     const c = (this.config.glowColors ?? {})[kind];
     if (typeof c !== "string" || c === "") return undefined;
-    const hex = (this.#palettes[token] ?? {})[`plan${c.charAt(0).toUpperCase()}${c.slice(1)}`];
+    const colours: Record<string, unknown> = this.#palettes[token] ?? {};
+    const hex = colours[`plan${c.charAt(0).toUpperCase()}${c.slice(1)}`];
     return typeof hex === "string" ? hex : undefined;
   }
 
@@ -269,7 +277,7 @@ export class Session {
     this.studyEpoch++;
   }
 
-  memoryToday(): any {
+  memoryToday() {
     void this.studyEpoch;
     return this.q("memoryToday", dayStamp(), this.memorizePerDay);
   }
@@ -318,7 +326,7 @@ export class Session {
 
   devotionalAt = $state<{ id: string; day: number } | null>(null);
 
-  devotionals(): any {
+  devotionals() {
     return this.q("devotionals", lang(), localDay());
   }
 
@@ -546,14 +554,14 @@ export class Session {
 
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
   #systemDark = matchMedia("(prefers-color-scheme: dark)");
-  #palettes: Record<string, any>;
+  #palettes: Record<string, Palette>;
   #paletteKeysApplied: Set<string> | null = null;
 
-  #cache = new Map<string, any>();
+  #cache = new Map<string, unknown>();
   #pending = new Set<string>();
   #stale = new Set<string>();
 
-  #ask(key: string, ask: () => Promise<any>, warn?: string): void {
+  #ask(key: string, ask: () => Promise<unknown>, warn?: string): void {
     this.#pending.add(key);
     ask()
       .then((v) => {
@@ -569,7 +577,7 @@ export class Session {
       });
   }
 
-  #hit(key: string, ask: () => Promise<any>, warn?: string): any {
+  #hit(key: string, ask: () => Promise<unknown>, warn?: string): unknown {
     if (this.#stale.has(key) && !this.#pending.has(key)) this.#ask(key, ask, warn);
     return this.#touch(key);
   }
@@ -592,16 +600,16 @@ export class Session {
     for (const k of mine.slice(0, Math.max(mine.length - cap, 0))) this.#cache.delete(k);
   }
 
-  #touch(key: string): any {
+  #touch(key: string): unknown {
     const v = this.#cache.get(key);
     this.#cache.delete(key);
     this.#cache.set(key, v);
     return v;
   }
 
-  #lastKnown = new Map<string, any>();
+  #lastKnown = new Map<string, unknown>();
 
-  #store(key: string, value: any): void {
+  #store(key: string, value: unknown): void {
     this.#lastKnown.delete(key);
     this.#lastKnown.set(key, value);
     if (this.#lastKnown.size > Session.CACHE_CAP) {
@@ -619,27 +627,31 @@ export class Session {
     }
   }
 
-  q(method: string, ...args: unknown[]): any {
+  q<K extends EngineMethod>(method: K, ...args: EngineArgs<K>): EngineAnswer<K> | null {
     void this.cacheEpoch;
     const key = cacheKey(method, args);
     const ask = () => this.rpc.call(method, ...args);
-    if (this.#cache.has(key)) return this.#hit(key, ask, method);
+    if (this.#cache.has(key)) return this.#hit(key, ask, method) as EngineAnswer<K> | null;
     if (!this.#pending.has(key)) this.#ask(key, ask, method);
     return null;
   }
 
-  qStale(method: string, ...args: unknown[]): any {
+  qStale<K extends EngineMethod>(method: K, ...args: EngineArgs<K>): EngineAnswer<K> | null {
     const fresh = this.q(method, ...args);
     if (fresh != null) return fresh;
-    return this.#lastKnown.get(cacheKey(method, args)) ?? null;
+    return (this.#lastKnown.get(cacheKey(method, args)) as EngineAnswer<K> | undefined) ?? null;
   }
 
-  qIn(lang: string | null | undefined, method: string, ...args: unknown[]): any {
+  qIn<K extends EngineMethod>(
+    lang: string | null | undefined,
+    method: K,
+    ...args: EngineArgs<K>
+  ): EngineAnswer<K> | null {
     if (!lang) return this.q(method, ...args);
     void this.cacheEpoch;
     const key = cacheKey(`${method}@${lang}`, args);
     const ask = () => this.rpc.callIn(lang, method, ...args);
-    if (this.#cache.has(key)) return this.#hit(key, ask, `${method}@${lang}`);
+    if (this.#cache.has(key)) return this.#hit(key, ask, `${method}@${lang}`) as EngineAnswer<K> | null;
     if (!this.#pending.has(key)) this.#ask(key, ask, `${method}@${lang}`);
     return null;
   }
@@ -674,10 +686,10 @@ export class Session {
     return this.rpc.releaseLangs(keep);
   }
 
-  qs(fn: string, ...args: unknown[]): any {
+  qs<K extends StaticName>(fn: K, ...args: StaticArgs<K>): StaticAnswer<K> | null {
     void this.cacheEpoch;
     const key = `${STATIC_NS}${fn} ${JSON.stringify(args)}`;
-    if (this.#cache.has(key)) return this.#touch(key);
+    if (this.#cache.has(key)) return this.#touch(key) as StaticAnswer<K> | null;
     if (!this.#pending.has(key)) {
       this.#pending.add(key);
       this.rpc
@@ -692,19 +704,23 @@ export class Session {
     return null;
   }
 
-  async fetchQ(method: string, ...args: unknown[]): Promise<any> {
+  async fetchQ<K extends EngineMethod>(method: K, ...args: EngineArgs<K>): Promise<EngineAnswer<K>> {
     const key = cacheKey(method, args);
-    if (this.#cache.has(key) && !this.#stale.has(key)) return this.#touch(key);
+    if (this.#cache.has(key) && !this.#stale.has(key)) return this.#touch(key) as EngineAnswer<K>;
     const v = await this.rpc.call(method, ...args);
     this.#store(key, v);
     this.cacheEpoch++;
     return v;
   }
 
-  async fetchQIn(lang: string | null | undefined, method: string, ...args: unknown[]): Promise<any> {
+  async fetchQIn<K extends EngineMethod>(
+    lang: string | null | undefined,
+    method: K,
+    ...args: EngineArgs<K>
+  ): Promise<EngineAnswer<K>> {
     if (!lang) return this.fetchQ(method, ...args);
     const key = cacheKey(`${method}@${lang}`, args);
-    if (this.#cache.has(key) && !this.#stale.has(key)) return this.#touch(key);
+    if (this.#cache.has(key) && !this.#stale.has(key)) return this.#touch(key) as EngineAnswer<K>;
     const v = await this.rpc.callIn(lang, method, ...args);
     this.#store(key, v);
     this.cacheEpoch++;
@@ -741,30 +757,30 @@ export class Session {
     }
   }
 
-  author(method: string, ...args: unknown[]): Promise<string | null> {
+  author<K extends AuthorMethod>(method: K, ...args: EngineArgs<K>): Promise<string | null> {
     return this.rpc.call(method, ...args).then(
-      (err) => err,
+      (err) => err as string | null,
       (e) => (e instanceof Error ? e.message : String(e)),
     );
   }
 
   async warmStudyHub(): Promise<void> {
     const day = dayStamp();
-    const reads: [string, ...unknown[]][] = [
-      ["plans", ""],
-      ["memoryDue", day],
-      ["suggestedWeaves"],
-      ["readingBooks", day],
-      ["userNotes"],
-      ["threads"],
-      ["tags"],
-      ["weaves"],
-      ["hymnal"],
-      ["hymnFavourites"],
+    const reads: (() => Promise<unknown>)[] = [
+      () => this.fetchQ("plans", ""),
+      () => this.fetchQ("memoryDue", day),
+      () => this.fetchQ("suggestedWeaves"),
+      () => this.fetchQ("readingBooks", day),
+      () => this.fetchQ("userNotes"),
+      () => this.fetchQ("threads"),
+      () => this.fetchQ("tags"),
+      () => this.fetchQ("weaves"),
+      () => this.fetchQ("hymnal"),
+      () => this.fetchQ("hymnFavourites"),
     ];
-    for (const [method, ...args] of reads) {
+    for (const read of reads) {
       try {
-        await this.fetchQ(method, ...args);
+        await read();
       } catch {
       }
     }
@@ -816,7 +832,7 @@ export class Session {
     this.cacheEpoch++;
   }
 
-  invalidateOnly(...methods: string[]): void {
+  invalidateOnly(...methods: EngineMethod[]): void {
     for (const key of [...this.#cache.keys()])
       if (methods.some((m) => key.startsWith(m + KEY_SEP))) {
         this.#cache.delete(key);
@@ -928,7 +944,7 @@ export class Session {
     });
   }
 
-  shareOptions(): any {
+  shareOptions() {
     return this.q("shareOptions", this.shareDraft.lang || lang(), lang());
   }
 
@@ -997,20 +1013,20 @@ export class Session {
   setChurch(c: Church): void {
     const cleaned = cleanChurch(c);
     if (cleaned.service !== null) this.config.sundayService = cleaned.service;
-    this.config.church = { ...cleaned, service: null };
+    this.config.church = { ...cleaned, service: undefined };
     this.saveConfig();
   }
 
   bookName(book: string): string {
-    return this.q("toc")?.books?.find((b: any) => b.id === book)?.name ?? book;
+    return this.q("toc")?.books?.find((b) => b.id === book)?.name ?? book;
   }
 
   chapterCount(book: string): number {
-    const b = this.q("toc")?.books?.find((x: any) => x.id === book);
+    const b = this.q("toc")?.books?.find((x) => x.id === book);
     return Number(b?.chapters ?? 0) || 0;
   }
 
-  constructor(rpc: EngineRpc, boot: BootInfo, palettes: Record<string, any>, bundledOn: boolean) {
+  constructor(rpc: EngineRpc, boot: BootInfo, palettes: Record<string, Palette>, bundledOn: boolean) {
     this.rpc = rpc;
     this.#palettes = palettes;
     this.bundledOn = bundledOn;
@@ -1018,10 +1034,10 @@ export class Session {
     this.engineVersion = boot.version;
     this.engine = new Proxy(
       {},
-      { get: (_, m: string) => (...args: unknown[]) => rpc.call(m, ...args) },
+      { get: (_, m: string) => (...args: unknown[]) => rpc.callNamed(m, args) },
     ) as Session["engine"];
 
-    const loaded = boot.config ?? {};
+    const loaded = boot.config ?? ({} as W.WireConfigState);
     this.config = loaded;
     try {
       const cachedTheme = localStorage.getItem("plumbline:themeChoice");
@@ -1041,7 +1057,7 @@ export class Session {
     const wasActive = Math.min(loaded.activePane ?? 0, saved.length - 1);
     const from = saved.length <= this.maxPanes ? 0 : Math.min(wasActive, saved.length - this.maxPanes);
     const restored = saved.slice(from, from + this.maxPanes);
-    this.panes = restored.map((p: any) => ({
+    this.panes = restored.map((p) => ({
       book: p.book,
       chapter: p.chapter,
       targetVerse: p.verse && p.verse > 1 ? p.verse : null,
@@ -1111,7 +1127,7 @@ export class Session {
       this.studyEpoch++;
       this.scheduleStudyWarm();
     };
-    (globalThis as any).__plumbline = this;
+    (globalThis as { __plumbline?: unknown }).__plumbline = this;
 
     rpc.onPersistFailed = (info) => (this.persistFailed = info);
     rpc.onPersistOk = () => (this.persistFailed = null);
@@ -1154,7 +1170,7 @@ export class Session {
   restoring = false;
   seated = $state(false);
 
-  #configSnapshot(): any {
+  #configSnapshot(): W.WireConfigState {
     this.config.openPanes = this.panes.map((p, i) => ({
       book: p.book,
       chapter: p.chapter,
@@ -1171,7 +1187,7 @@ export class Session {
         ...(verse ? { verse } : {}),
       };
     }
-    this.config.firstRun = undefined;
+    this.config.firstRun = false;
     return JSON.parse(JSON.stringify(this.config));
   }
 
@@ -1324,7 +1340,7 @@ export class Session {
   }
 
   #pushHistory(book: string, chapter: number): void {
-    const h: any[] = (this.config.history ??= []);
+    const h = (this.config.history ??= []);
     const slot = this.slot && this.slot !== "other" ? this.slot : "";
     const without = h.filter((e) => !(e.book === book && e.chapter === chapter && (e.slot ?? "") === slot));
     const seen: Record<string, number> = {};
@@ -1363,7 +1379,7 @@ export class Session {
     this.slot = slot;
     if (!restore || slot === before) return;
     if (gen !== this.#navGen) return;
-    const seat = (this.config.slots as Record<string, any> | undefined)?.[slot];
+    const seat = this.config.slots?.[slot];
     if (!seat?.book) return;
     const pane = this.panes[this.activePane] ?? this.panes[0];
     if (!pane) return;
@@ -1430,7 +1446,7 @@ export class Session {
   get conceptStudyTag(): string | null {
     const id = this.conceptStudyId;
     if (!id) return null;
-    const run = (this.q("plans", "")?.running ?? []).find((p: any) => p.id === id);
+    const run = (this.q("plans", "")?.running ?? []).find((p) => p.id === id);
     return run?.tag ?? null;
   }
 
@@ -1473,7 +1489,7 @@ export class Session {
     const id = this.conceptStudyId;
     if (!id) return null;
     const plans = await this.rpc.call("plans", "").catch(() => null);
-    return (plans as any)?.running?.find((p: any) => p.id === id)?.tag ?? null;
+    return plans?.running?.find((p) => p.id === id)?.tag ?? null;
   }
 
   async conceptStudyTagVerse(refKey: string): Promise<void> {
@@ -1490,7 +1506,7 @@ export class Session {
   }
 
   async startPlan(b: { id: string; class: string; name: string }): Promise<boolean> {
-    const running = (this.q("plans", "")?.running ?? []) as any[];
+    const running = this.q("plans", "")?.running ?? [];
     const conflict = running.find((p) => p.class === b.class && p.id !== b.id);
     if (conflict) {
       const ok = await this.askConfirm(t("plans.replaceAsk", { name: b.name }), t("plans.replaceBody"), t("plans.replaceVerb"));
@@ -1605,7 +1621,7 @@ export class Session {
     const count = this.chapterCount(pane.book) || 1;
     const chapter = pane.chapter + dir;
     if (chapter >= 1 && chapter <= count) return { book: pane.book, chapter };
-    const books: any[] = this.q("toc")?.books ?? [];
+    const books = this.q("toc")?.books ?? [];
     const i = books.findIndex((b) => b.id === pane.book);
     const adj = books[i + dir];
     if (!adj) return null;
@@ -1630,7 +1646,7 @@ export class Session {
     const m = /^#\/([^/]+)\/(\d{1,3})$/.exec(raw);
     if (!m) return null;
     const want = m[1].toLowerCase().replace(/\s+/g, "");
-    const books: any[] = this.q("toc")?.books ?? [];
+    const books = this.q("toc")?.books ?? [];
     const hit =
       books.find((b) => String(b.id).toLowerCase() === want) ??
       books.find((b) => String(b.name).toLowerCase().replace(/\s+/g, "") === want);
@@ -1808,7 +1824,7 @@ let session: Session | null = null;
 export function initSession(
   rpc: EngineRpc,
   boot: BootInfo,
-  palettes: Record<string, any>,
+  palettes: Record<string, Palette>,
   bundledOn: boolean,
 ): Session {
   session = new Session(rpc, boot, palettes, bundledOn);
