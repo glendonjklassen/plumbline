@@ -129,7 +129,13 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
   // scratch because nothing an engine builds survives the tab, so a study opened
   // mid-warm returns only the sections whose indexes exist and fills in at
   // `warmReady`. The fix is to persist them the way `kjv.jsonl.idxcache` already
-  // spares the corpus. Until then this fails on the BLOCK COUNT, not the clock.
+  // spares the corpus. Until then this fails on the ANSWER, not the clock.
+  //
+  // The answer itself is compared, not its length (2026-12-20). A study without
+  // the dictionary says "(not in the dictionary)" where the settled one names
+  // the original word: one block either way since the card stopped showing
+  // definitions, so a count called the hollow answer warm and this marker
+  // "passed" with the bug still open.
   test.fail();
   await boot(page);
   await settleBackground(page);
@@ -139,7 +145,7 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
     const s = (window as any).__plumbline;
     const t = performance.now();
     const b = await s.engine.wordStudyBlocks("John 3:16", 1);
-    return { ms: performance.now() - t, blocks: b?.blocks?.length ?? 0 };
+    return { ms: performance.now() - t, blocks: b?.blocks?.length ?? 0, study: JSON.stringify(b?.blocks ?? []) };
   });
   expect(settled.blocks, "the settled engine answers a word study at all").toBeGreaterThan(0);
 
@@ -151,7 +157,7 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
     const s = (window as any).__plumbline;
     const t = performance.now();
     const b = await s.engine.wordStudyBlocks("John 3:16", 1);
-    return { ms: performance.now() - t, blocks: b?.blocks?.length ?? 0 };
+    return { ms: performance.now() - t, blocks: b?.blocks?.length ?? 0, study: JSON.stringify(b?.blocks ?? []) };
   });
 
   // Derived from the settled click on this same machine, so a loaded CI box moves
@@ -165,10 +171,10 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
       `downloaded — this is the engine rebuilding indexes it already built last launch.`,
   ).toBeLessThan(budget);
   expect(
-    relaunch.blocks,
+    relaunch.study,
     "the relaunched engine answered FAST but with a thinner study than the settled one — " +
       "it replied before its data was in, which is not the same thing as being warm",
-  ).toBe(settled.blocks);
+  ).toBe(settled.study);
 });
 
 // The AKJV overlay: modern wording laid over the KJV's own tokens, off until

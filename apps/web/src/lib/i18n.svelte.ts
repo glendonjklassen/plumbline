@@ -246,12 +246,6 @@ export function hasOwnBible(code: string): boolean {
   return role !== undefined && role !== "corpusCache";
 }
 
-
-/** Whether the language being painted has a dictionary of its own. */
-export function hasOwnLexicon(): boolean {
-  return choices.find((l) => l.code === code)?.hasLexicon === true;
-}
-
 /** What may be substituted into a placeholder. `null`/`undefined` leave the
  *  brace on screen, the same as omitting the argument, so a caller with an
  *  optional label needs neither a cast nor an invented empty string. */

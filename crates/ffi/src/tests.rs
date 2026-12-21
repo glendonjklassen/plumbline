@@ -207,9 +207,12 @@ fn strongs_entry_and_occurrences() {
             serde_json::from_str(&take(plumbline_engine_strongs_json(e, c"G2316".as_ptr())).unwrap()).unwrap();
         assert_eq!(entry["code"], "G2316");
         assert_eq!(entry["lemma"], "θεός");
-        assert_eq!(entry["kjv"], "God");
-        // Derived / pron absent-vs-present handled as null.
-        assert_eq!(entry["deriv"], Value::Null);
+        assert_eq!(entry["pron"], "theh'-os");
+        // The entry has a definition and a list of renderings on file ("a deity",
+        // "God"); none of the dictionary's prose crosses the wire.
+        for prose in ["kjv", "def", "deriv"] {
+            assert_eq!(entry[prose], Value::Null, "the dictionary's {prose} was sent to the shell");
+        }
 
         // Unknown code → null.
         assert!(plumbline_engine_strongs_json(e, c"H9999".as_ptr()).is_null());
@@ -3256,25 +3259,13 @@ fn spanish_corpus_opens_at_the_kjv_addresses_and_reads_spanish() {
             "the Spanish study card has no Spanish tag action: {blocks}"
         );
 
-        // The definitions are Spanish, and `machine_translated: true` on the registry
-        // row brings the AI caveat with them, named for the reader's own Bible and
-        // carrying the report link. The discovery loop above lands on token 0,
-        // "Porque" (G1063), so the card carries that entry.
-        assert!(blocks.contains("asignando una razón"), "G1063's Spanish definition did not serve: {blocks}");
-        assert!(
-            !blocks.contains("assigning a reason"),
-            "the English definition leaked past the Spanish dictionary: {blocks}"
-        );
-        let caveat = plumbline_core::i18n::t(
-            plumbline_core::i18n::Lang::Es,
-            "study.lexCaveat",
-            &[("bible", plumbline_core::i18n::Lang::Es.corpus().label)],
-        );
-        assert!(blocks.contains(&caveat), "the machine-translation caveat is missing: {blocks}");
-        assert!(
-            blocks.contains("ext:https://github.com/glendonjklassen/plumbline/issues"),
-            "the report link is missing: {blocks}"
-        );
+        // No dictionary prose in either language: a word is studied by the verses
+        // that use it (maintainer, 2026-12-20). The discovery loop above lands on
+        // token 0, "Porque" (G1063), whose entry has a definition in both
+        // dictionaries, so its absence here is the card leaving it out.
+        for prose in ["asignando una razón", "assigning a reason"] {
+            assert!(!blocks.contains(prose), "a dictionary definition reached the study card: {blocks}");
+        }
 
         // No printed-numbering annotation anywhere, since Reina-Valera agrees with the
         // KJV's breaks. Malachi 4:1 is the verse German annotates, so it proves the
@@ -3288,16 +3279,15 @@ fn spanish_corpus_opens_at_the_kjv_addresses_and_reads_spanish() {
     }
 }
 
-/// The German dictionary: with `strongs-de.json` in the home, a German reader's
-/// word study serves the German entry — renderings labelled for Luther, the
-/// machine-translation caveat and its report link attached — and the English
-/// dictionary demonstrably did not win the pick.
+/// With both dictionaries in the home, a German reader's word study shows
+/// neither one's definition or renderings: only the original word and the way
+/// to its verses (maintainer, 2026-12-20).
 ///
 /// `#[ignore]`d with its siblings: it flips the process-global language, which
 /// must not race the parallel default suite.
 #[test]
 #[ignore]
-fn german_corpus_lexicon_serves_the_german_dictionary_with_caveat() {
+fn a_german_word_study_shows_no_dictionary_prose() {
     let home = std::env::temp_dir().join(format!("plumbline-ffi-de-lex-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(home.join("data")).unwrap();
@@ -3313,7 +3303,8 @@ fn german_corpus_lexicon_serves_the_german_dictionary_with_caveat() {
     )
     .unwrap();
     std::fs::write(home.join("data").join("kjv.jsonl"), KJV).unwrap();
-    // BOTH dictionaries, so the assertion proves the pick rather than a fallback.
+    // BOTH dictionaries, each with a definition, so neither's can be on the card
+    // by being the one that was not picked.
     std::fs::write(
         home.join("data").join("strongs-de.json"),
         r#"{"G2316":{"lemma":"θεός","strongs_def":"Gott, Gottheit","kjv_def":"Gott, Gottes"}}"#,
@@ -3333,21 +3324,11 @@ fn german_corpus_lexicon_serves_the_german_dictionary_with_caveat() {
         assert!(!e.is_null(), "German open failed: {:?}", opt_str(err));
 
         let blocks = take(plumbline_engine_word_study_blocks_json(e, c"John 3:16".as_ptr(), 1)).unwrap();
-        assert!(blocks.contains("Gott, Gottheit"), "the German definition did not serve: {blocks}");
-        assert!(!blocks.contains("a deity"), "the English definition leaked past the German dictionary: {blocks}");
-        assert!(blocks.contains("Luther:"), "the renderings are not labelled for the reader's Bible: {blocks}");
-        // Named for the Bible the renderings came out of, from the language's registry
-        // row rather than a "Luther" spelled into each catalogue.
-        let caveat = plumbline_core::i18n::t(
-            plumbline_core::i18n::Lang::De,
-            "study.lexCaveat",
-            &[("bible", plumbline_core::i18n::Lang::De.corpus().label)],
-        );
-        assert!(blocks.contains(&caveat), "the machine-translation caveat is missing: {blocks}");
-        assert!(
-            blocks.contains("ext:https://github.com/glendonjklassen/plumbline/issues"),
-            "the report link is missing: {blocks}"
-        );
+        for prose in ["Gott, Gottheit", "Gott, Gottes", "a deity", "Luther:"] {
+            assert!(!blocks.contains(prose), "dictionary prose {prose:?} reached the study card: {blocks}");
+        }
+        assert!(blocks.contains("θεός"), "the original word is missing: {blocks}");
+        assert!(blocks.contains("occ:G2316"), "the way to the word's verses is missing: {blocks}");
 
         // The `ext:` verb routes as an external link — and only for https.
         let link: Value = serde_json::from_str(
@@ -3361,20 +3342,6 @@ fn german_corpus_lexicon_serves_the_german_dictionary_with_caveat() {
             take(plumbline_route_link_json(c"ext:javascript:alert(1)".as_ptr())).is_none(),
             "a non-https ext: link parsed"
         );
-
-        // The escape hatch: `strongsDeOff` in the config gives a German reader the
-        // English definitions back — applied at open, so a fresh engine sees it.
-        let cfg_dir = home.join("cfg");
-        std::fs::create_dir_all(cfg_dir.join("plumbline")).unwrap();
-        std::fs::write(cfg_dir.join("plumbline").join("config.json"), r#"{"strongsDeOff":true}"#).unwrap();
-        std::env::set_var("XDG_CONFIG_HOME", &cfg_dir);
-        let e2 = plumbline_engine_open(home_c.as_ptr(), &mut err);
-        assert!(!e2.is_null(), "open with strongsDeOff failed: {:?}", opt_str(err));
-        let blocks = take(plumbline_engine_word_study_blocks_json(e2, c"John 3:16".as_ptr(), 1)).unwrap();
-        assert!(blocks.contains("a deity"), "strongsDeOff did not return the English definitions: {blocks}");
-        assert!(!blocks.contains(&caveat), "the caveat rode along with the English dictionary: {blocks}");
-        plumbline_engine_free(e2);
-        std::env::remove_var("XDG_CONFIG_HOME");
 
         plumbline_engine_free(e);
         // English again, so nothing after this test inherits German.

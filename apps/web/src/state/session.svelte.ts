@@ -252,11 +252,12 @@ export class Session {
     return pal.dark === true && typeof own === "boolean" ? own : pal.glow === true;
   }
 
-  /** Choose a theme. A change of theme puts every glow back to the new
-   *  theme's own (maintainer, 2026-12-14): a theme that comes with the glow
-   *  (Phosphor, Synthwave, Revelation) comes with all of it, its own and the
-   *  one on tagged verses, on verses with a note and on verses being
-   *  memorized; every other theme comes with none. The switches are for the
+  /** Choose a theme. A change of theme puts every glow back to where a new
+   *  home has it (maintainer, 2026-12-14): the theme's own to what its
+   *  palette says, the one on tagged verses on for a theme that comes with
+   *  the glow (Phosphor, Synthwave, Revelation) and off for every other, and
+   *  the ones on verses with a note and verses being memorized on in every
+   *  theme, which is their default since 2026-12-20. The switches are for the
    *  theme the reader is looking at. The theme's own was kept per theme, so a
    *  glow turned on once came back with that theme weeks later. The colours
    *  and the strength are not the theme's and stay. Picking the theme already
@@ -266,8 +267,8 @@ export class Session {
       const lit = (this.#palettes[this.#resolveTheme(token)] ?? {}).glow === true ? true : undefined;
       this.config.glowThemes = undefined;
       this.config.glowTagged = lit;
-      this.config.glowNotes = lit;
-      this.config.glowMemorized = lit;
+      this.config.glowNotesOff = undefined;
+      this.config.glowMemorizedOff = undefined;
     }
     this.config.theme = token;
     this.saveConfig();
@@ -605,6 +606,14 @@ export class Session {
   /** "Mark chapter read…" dialog target — the by-hand date for a paper-Bible
    *  read (core::reading::mark_read). */
   markReadFor = $state<{ book: string; chapter: number } | null>(null);
+  /** The chapter whose reading pass was completed in this visit, most recent
+   *  only, and when (`performance.now()`): the reader says so under its last
+   *  verse, and a plan day closed by it is named in a toast (Shell.svelte). */
+  readJust = $state<{ book: string; chapter: number; at: number } | null>(null);
+  /** The day (`dayStamp()`) on which the Pray screen was last opened in this
+   *  visit: the reader has then seen the answers remembered that day, and
+   *  the reader's chip for them retires until the next. */
+  answersSeenOn = $state<string | null>(null);
   /** Present mode — fullscreen, high-contrast thread presentation. */
   showPresent = $state(false);
   /** Present opens straight into this thread when set (first-run "Sharing
@@ -2697,22 +2706,25 @@ export class Session {
     this.saveConfig();
   }
 
+  /** The chapter one step from a pane's, crossing into the adjacent book of
+   *  the canon; null at either end of the Bible. */
+  adjacentChapter(paneIdx: number, dir: -1 | 1): { book: string; chapter: number } | null {
+    const pane = this.panes[paneIdx];
+    if (!pane) return null;
+    const count = this.chapterCount(pane.book) || 1;
+    const chapter = pane.chapter + dir;
+    if (chapter >= 1 && chapter <= count) return { book: pane.book, chapter };
+    const books: any[] = this.q("toc")?.books ?? [];
+    const i = books.findIndex((b) => b.id === pane.book);
+    const adj = books[i + dir];
+    if (!adj) return null;
+    return { book: adj.id, chapter: dir < 0 ? Number(adj.chapters) || 1 : 1 };
+  }
+
   /** ±1 chapter with cross-book stepping (canon-adjacent, like the desktops). */
   stepChapter(paneIdx: number, dir: -1 | 1): void {
-    const pane = this.panes[paneIdx];
-    if (!pane) return;
-    const count = this.chapterCount(pane.book) || 1;
-    let book = pane.book;
-    let chapter = pane.chapter + dir;
-    if (chapter < 1 || chapter > count) {
-      const books: any[] = this.q("toc")?.books ?? [];
-      const i = books.findIndex((b) => b.id === pane.book);
-      const adj = books[i + dir];
-      if (!adj) return;
-      book = adj.id;
-      chapter = dir < 0 ? Number(adj.chapters) || 1 : 1;
-    }
-    this.navigate(paneIdx, book, chapter);
+    const to = this.adjacentChapter(paneIdx, dir);
+    if (to) this.navigate(paneIdx, to.book, to.chapter);
   }
 
   // ── the address bar: one bookmarkable address per chapter ───────────────────

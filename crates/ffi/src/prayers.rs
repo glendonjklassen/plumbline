@@ -36,6 +36,10 @@ struct WirePrayer {
     answer: Option<String>,
     /// Marked ongoing. In `answered`, the prayer was archived, not answered.
     ongoing: bool,
+    /// Today is this many years to the day since it was answered
+    /// ([`prayer::answered_years_ago`]); absent on every other day (additive).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    years_ago: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -105,13 +109,14 @@ fn wire(p: &prayer::Prayer, today: &str) -> WirePrayer {
         answered: p.answered.clone(),
         answer: p.answer.clone(),
         ongoing: p.ongoing,
+        years_ago: prayer::answered_years_ago(p, today),
     }
 }
 
 /// The prayer list at `today` (`YYYY-MM-DD`) as
 /// `{praying:[…],answered:[…],kinds:[…],confession:[{label,verses}]}`, each prayer
 /// `{id,title,kind,created,prayedDays,prayedToday,lastPrayed?,answered?,
-/// answer?,ongoing}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
+/// answer?,ongoing,yearsAgo?}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
 /// are newest first: `praying` by the day added, `answered` by the day
 /// answered. Never null on a live engine.
 ///

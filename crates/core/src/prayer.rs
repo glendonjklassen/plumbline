@@ -358,6 +358,26 @@ pub fn today<'a>(prayers: &'a [LoadedPrayer], today: &str, cap: u32) -> Vec<&'a 
     on
 }
 
+/// How many years ago to the day a prayer was answered, when `today`
+/// (`YYYY-MM-DD`, the reader's own day) is an anniversary of it: 1 on the same
+/// date a year on, 2 the year after. `None` on any other day, on the day it
+/// was answered, and for a prayer that is not answered.
+///
+/// An archived prayer has none: `answered` with `ongoing` set is the day it
+/// was put away, not a day God answered ([`answer`], [`set_ongoing`]). An
+/// answer on 29 February is remembered on 28 February in a year without one,
+/// so it is not remembered once in four years.
+pub fn answered_years_ago(p: &Prayer, today: &str) -> Option<u32> {
+    if p.ongoing {
+        return None;
+    }
+    let (ay, am, ad) = crate::civil::civil_from_days(date_to_days(p.answered.as_deref()?)?);
+    let (ty, tm, td) = crate::civil::civil_from_days(date_to_days(today)?);
+    let leap = |y: i64| (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let ad = if (am, ad) == (2, 29) && !leap(ty) { 28 } else { ad };
+    ((tm, td) == (am, ad) && ty > ay).then(|| (ty - ay) as u32)
+}
+
 /// One window of prayer activity: the last `days` calendar days through today.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -687,6 +707,43 @@ mod tests {
         answer(&home, ID_A, None, "2026-11-13", "2026-11-13T09:00:00Z").unwrap();
         assert_eq!(titles("2026-11-13", 3), "bdc");
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// An answered prayer is remembered on its date in every later year and on
+    /// no other day. Can it fail? There was no such thing. Each refusal here is
+    /// a way a looser rule would speak when it should not: the day itself (0
+    /// years is not an anniversary), a neighbouring day, an archived prayer
+    /// (which has `answered` set too), and 29 February, which a plain
+    /// month-and-day match remembers once in four years.
+    #[test]
+    fn an_answered_prayer_is_remembered_on_its_date_in_later_years() {
+        let p = |answered: Option<&str>, ongoing: bool| Prayer {
+            format: FORMAT.to_string(),
+            id: ID_A.to_string(),
+            title: "t".to_string(),
+            kind: "request".to_string(),
+            created: "2024-01-01T00:00:00Z".to_string(),
+            updated: String::new(),
+            prayed: Vec::new(),
+            answered: answered.map(str::to_string),
+            answer: None,
+            ongoing,
+            extra: Map::new(),
+        };
+        let a = p(Some("2025-12-20"), false);
+        assert_eq!(answered_years_ago(&a, "2026-12-20"), Some(1));
+        assert_eq!(answered_years_ago(&a, "2028-12-20"), Some(3));
+        assert_eq!(answered_years_ago(&a, "2025-12-20"), None, "the day itself");
+        assert_eq!(answered_years_ago(&a, "2026-12-19"), None);
+        assert_eq!(answered_years_ago(&a, "2026-12-21"), None);
+        assert_eq!(answered_years_ago(&a, "2026-11-20"), None);
+        assert_eq!(answered_years_ago(&p(None, false), "2026-12-20"), None, "not answered");
+        assert_eq!(answered_years_ago(&p(Some("2025-12-20"), true), "2026-12-20"), None, "archived");
+        let leap = p(Some("2024-02-29"), false);
+        assert_eq!(answered_years_ago(&leap, "2025-02-28"), Some(1));
+        assert_eq!(answered_years_ago(&leap, "2025-03-01"), None);
+        assert_eq!(answered_years_ago(&leap, "2028-02-29"), Some(4));
+        assert_eq!(answered_years_ago(&leap, "2028-02-28"), None, "a leap year has the day itself");
     }
 
     /// Unreadable bytes are reported, not silently treated as "no prayer".

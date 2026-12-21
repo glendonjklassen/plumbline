@@ -37,15 +37,17 @@ export interface TodayPlan {
  *  `today` is null once a plan is finished, so a finished plan simply drops
  *  out — and a PAUSED plan asks nothing anywhere, so it drops out here too.
  *  Concept studies never appear — they have no days. */
+/** A plan's display name. A custom or renamed plan carries its name on the
+ *  wire (the engine spells it in the reader's language); a built-in's is its
+ *  catalogue key. */
+export function planName(plans: any, p: any): string {
+  if (typeof p.name === "string" && p.name) return p.name;
+  const b = ((plans?.builtins ?? []) as any[]).find((x) => x.id === p.id);
+  return b ? t(b.nameKey) : p.id;
+}
+
 export function todayPlans(plans: any): TodayPlan[] {
-  const builtins = (plans?.builtins ?? []) as any[];
-  // A custom plan carries its name on the wire (the engine spells it in the
-  // reader's language); a built-in's is its catalogue key.
-  const nameOf = (p: any): string => {
-    if (typeof p.name === "string" && p.name) return p.name;
-    const b = builtins.find((x) => x.id === p.id);
-    return b ? t(b.nameKey) : p.id;
-  };
+  const nameOf = (p: any): string => planName(plans, p);
   return ((plans?.running ?? []) as any[])
     .filter((p) => p.kind === "schedule" && p.today && !p.paused)
     .map((p) => ({

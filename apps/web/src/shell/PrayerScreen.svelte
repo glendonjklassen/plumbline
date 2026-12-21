@@ -49,6 +49,8 @@
     answer?: string;
     /** Marked ongoing; on Answered, archived and not answered. */
     ongoing?: boolean;
+    /** Today is this many years to the day since it was answered. */
+    yearsAgo?: number;
   };
 
   // `localDay()` is part of the cache key, so the list re-reads on a new day.
@@ -58,6 +60,16 @@
   const listQ = $derived(s.qStale("prayers", localDay()));
   const praying = $derived((listQ?.praying ?? []) as Prayer[]);
   const answered = $derived((listQ?.answered ?? []) as Prayer[]);
+  // Answers remembered today: a prayer answered on this date in an earlier
+  // year (`prayer::answered_years_ago`), the oldest first. They lead the
+  // screen on either tab, and opening the screen is having seen them, which
+  // retires the reader's chip for the day.
+  const remembered = $derived(
+    answered.filter((p) => typeof p.yearsAgo === "number").sort((a, b) => (b.yearsAgo ?? 0) - (a.yearsAgo ?? 0)),
+  );
+  $effect(() => {
+    if (remembered.length > 0) s.answersSeenOn = localDay();
+  });
   const kinds = $derived((listQ?.kinds ?? []) as Kind[]);
   // Confession is in the picker and is not a type: picking it shows verses to
   // read and takes the field away, so nothing confessed is ever put on a list.
@@ -288,6 +300,20 @@
         </button>
       </div>
     </div>
+
+    {#if remembered.length > 0}
+      <ul class="list remembered" data-surface="prayer-remembered">
+        {#each remembered as p (p.id)}
+          <li class="item" data-years={p.yearsAgo}>
+            <span class="when">
+              {plural("prayer.yearsAgo.one", "prayer.yearsAgo.other", p.yearsAgo ?? 0, { n: nf.format(p.yearsAgo ?? 0) })}
+            </span>
+            <span class="title">{p.title}</span>
+            {#if p.answer}<p class="answer">{p.answer}</p>{/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     {#if listQ != null && rows.length === 0}
       <p class="empty">{t(view === "list" ? "prayer.empty" : "prayer.answeredEmpty")}</p>
@@ -855,6 +881,24 @@
   .note {
     font-size: calc(12.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
+  }
+  /* Answers remembered today: set apart from the list under them by a rule
+     in the accent, and nothing else. */
+  .remembered {
+    margin-bottom: 14px;
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid var(--gold, #9e7d38);
+  }
+  .remembered .item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0;
+    border: 0;
+  }
+  .when {
+    font-size: calc(12.5px * var(--uiScale, 1));
+    color: var(--gold, #9e7d38);
   }
   .answer {
     margin: 2px 0;

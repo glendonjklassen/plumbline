@@ -219,6 +219,22 @@
     const left = praying.filter((p) => !p.prayedToday && (!asked || asked.has(p.id))).length;
     return (heldPrayer = left > 0 ? { left } : null);
   });
+  /** An answer remembered today: a prayer answered on this date in an earlier
+   *  year. The chip names the oldest and opens Pray, where each is shown with
+   *  the note written at the time; having opened Pray today retires it
+   *  (`Session.answersSeenOn`). Held through a refetch like the rest. */
+  let heldAnswer: number | null = null;
+  const answerYears = $derived.by(() => {
+    void s.studyEpoch;
+    const q = s.q("prayers", localDay());
+    if (q == null) return heldAnswer;
+    const years = ((q.answered ?? []) as { yearsAgo?: number }[]).map((p) => p.yearsAgo ?? 0);
+    return (heldAnswer = Math.max(0, ...years) || null);
+  });
+  const answerTile = $derived(answerYears !== null && s.answersSeenOn !== localDay() ? answerYears : null);
+  const answerLabel = $derived(
+    answerTile === null ? "" : plural("prayer.yearsAgo.one", "prayer.yearsAgo.other", answerTile, { n: answerTile }),
+  );
   const prayerLabel = $derived(
     !prayerTile ? "" : "add" in prayerTile ? t("prayer.chipAdd") : plural("prayer.chip.one", "prayer.chip.other", prayerTile.left),
   );
@@ -297,7 +313,7 @@
   }
 </script>
 
-{#if (planTiles.length > 0 || devotionalTiles.length > 0 || slotTiles.length > 0 || memoryTile || memoryFind || prayerTile || spotTile) && !s.inConceptStudy}
+{#if (planTiles.length > 0 || devotionalTiles.length > 0 || slotTiles.length > 0 || memoryTile || memoryFind || prayerTile || answerTile !== null || spotTile) && !s.inConceptStudy}
   <div class="plan-chip-row">
     <div class="tiles">
       {#each planTiles as p (p.key)}
@@ -352,6 +368,21 @@
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.memory} /></svg>
           <span class="ref">{t("memorize.chipFind")}</span>
+        </button>
+      {/if}
+      {#if answerTile !== null}
+        <button
+          class="answer-chip"
+          data-years={answerTile}
+          aria-label="{t('prayer.title')} · {answerLabel}"
+          title="{t('prayer.title')} · {answerLabel}"
+          onclick={() => {
+            s.dismissTransient();
+            s.screen = "prayer";
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.prayer} /></svg>
+          <span class="ref">{answerLabel}</span>
         </button>
       {/if}
       {#if prayerTile}
@@ -429,6 +460,7 @@
      chips by that class, and a reminder that is always there would be counted. */
   .plan-chip,
   .prayer-chip,
+  .answer-chip,
   .find-chip,
   .bm-tile,
   .spot-chip {
@@ -449,6 +481,7 @@
   }
   .plan-chip svg,
   .prayer-chip svg,
+  .answer-chip svg,
   .find-chip svg,
   .bm-tile svg,
   .spot-chip svg {
@@ -466,6 +499,7 @@
   }
   .plan-chip:hover,
   .prayer-chip:hover,
+  .answer-chip:hover,
   .find-chip:hover,
   .bm-tile:hover,
   .spot-chip:hover {

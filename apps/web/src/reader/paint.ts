@@ -57,8 +57,9 @@ export interface PaintOverlays {
   weaveDotVerses?: Set<number>;
   /** Verses with a personal note — square gutter mark left of the dot. */
   noteVerses?: Set<number>;
-  /** Verses whose whole text is lit (`config.glowTagged`, `config.glowNotes`,
-   *  `config.glowMemorized`):
+  /** Verses whose whole text is lit (`config.glowTagged`, and unless
+   *  `config.glowNotesOff` or `config.glowMemorizedOff` says not, ones with a
+   *  note and ones being memorized):
    *  the number and every word carry the halo, in the colour given, or with
    *  null in the default (each text's own; gold on a light theme). */
   glowVerses?: Map<number, string | null>;
