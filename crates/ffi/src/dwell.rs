@@ -1,13 +1,17 @@
 use std::ffi::c_char;
 use std::ptr;
 
-use plumbline_core::{canon, reading};
+use plumbline_core::{canon, config, reading};
 
 use crate::{guard, opt_str, out_json, wire, PlumblineEngine};
 
+pub(crate) fn reader_rate() -> f32 {
+    reading::words_per_minute(config::load().0.reading_words_per_minute)
+}
+
 #[no_mangle]
 pub extern "C" fn plumbline_reading_spec_json() -> *mut c_char {
-    guard(ptr::null_mut(), || out_json(&reading::spec()))
+    guard(ptr::null_mut(), || out_json(&reading::spec(reader_rate())))
 }
 
 #[no_mangle]
@@ -38,9 +42,13 @@ pub unsafe extern "C" fn plumbline_engine_reading_tick_json(
         let Some(home) = e.home.clone() else { return ptr::null_mut() };
         let _ = reading::ensure_since(&home, now);
         let words = e.reading_words.get_or_init(|| reading::ChapterWords::build(&e.corpus));
-        match reading::record_spans(&home, &e.corpus, words, &report.book, report.chapter, &report.spans, now) {
+        let rate = reader_rate();
+        match reading::record_spans(&home, &e.corpus, words, &report.book, report.chapter, &report.spans, now, rate) {
             Ok(recorded) => {
                 if recorded.completed {
+                    if let Ok(mut tracker) = e.dwell.lock() {
+                        tracker.finish(&recorded.book, recorded.chapter);
+                    }
                     e.note_read(&recorded.book, recorded.chapter, &reading::day_of(now), recorded.first_pass);
                 }
                 out_json(&wire::WireReadingRecorded { recorded })

@@ -46,7 +46,7 @@ export type SectionReads = { id: string, name: string, depth: number, chapters: 
 
 export type SharePreset = { name: string, thread?: string, devotional?: string, at?: string, lang?: string, church?: boolean, };
 
-export type Spec = { wordsPerMinute: number, completeAt: number, freshDays: number, staleDays: number, graceSeconds: number, tickSeconds: number, idleSeconds: number, };
+export type Spec = { wordsPerMinute: number, defaultWordsPerMinute: number, slowestWordsPerMinute: number, fastestWordsPerMinute: number, completeAt: number, freshDays: number, staleDays: number, graceSeconds: number, tickSeconds: number, idleSeconds: number, };
 
 export type Spotlight = { week: string, id: string, done: boolean, };
 
@@ -68,7 +68,7 @@ export type WireBlock = { "kind": "section", title: string, markGlyph: string | 
 
 export type WireBooklet = { id: string, name: string, days: number, newBeliever: boolean, translated: boolean, sections: Array<WireSection>, };
 
-export type WireBuiltin = { id: string, nameKey: string, class: string, kind: Kind, icon: string, };
+export type WireBuiltin = { id: string, nameKey: string, class: string, kind: Kind, icon: string, retired?: boolean, };
 
 export type WireCanonSegment = { label: string, first: number, last: number, };
 
@@ -82,7 +82,7 @@ export type WireChordPair = { a: number, b: number, count: number, };
 
 export type WireChurch = { name: string, service?: number, url: string, };
 
-export type WireConfigState = { studyMode: string, bodySize: number, openPanes: Array<WirePaneRef>, activePane: number, slots?: { [key in string]: WirePaneRef }, bibleReads: number, bibleReadsCredited: boolean, versePerLine: boolean, pageTurn: boolean, verseNumbersSunday: boolean, serviceDetectionOff?: boolean, glowThemes?: { [key in string]: boolean }, glowTagged?: boolean, glowNotesOff?: boolean, glowMemorizedOff?: boolean, glowStrength?: string, glowColors?: { [key in string]: string }, weaveDotsOff?: boolean, sundayService?: number, verseNumbers: boolean, addedItalics: boolean, theme: string, textFont?: string, chromeFont?: string, copyStyle: string, sideMargin: number, lineSpacing: number, history: Array<WirePaneRef>, church?: WireChurch, akjvOverlay?: boolean, memorizePerDay?: number, prayersPerDay?: number, language?: string, conceptStudy?: string, gospelThread?: string, shareOrigin?: string, sharePresets?: Array<SharePreset>, spotlight?: Spotlight, firstRun: boolean, };
+export type WireConfigState = { studyMode: string, bodySize: number, openPanes: Array<WirePaneRef>, activePane: number, slots?: { [key in string]: WirePaneRef }, bibleReads: number, bibleReadsCredited: boolean, versePerLine: boolean, pageTurn: boolean, verseNumbersSunday: boolean, serviceDetectionOff?: boolean, glowThemes?: { [key in string]: boolean }, glowTagged?: boolean, glowNotesOff?: boolean, glowMemorizedOff?: boolean, glowStrength?: string, glowColors?: { [key in string]: string }, weaveDotsOff?: boolean, sundayService?: number, verseNumbers: boolean, addedItalics: boolean, theme: string, textFont?: string, chromeFont?: string, copyStyle: string, sideMargin: number, lineSpacing: number, history: Array<WirePaneRef>, church?: WireChurch, akjvOverlay?: boolean, memorizePerDay?: number, prayersPerDay?: number, readingWordsPerMinute?: number, language?: string, conceptStudy?: string, gospelThread?: string, shareOrigin?: string, sharePresets?: Array<SharePreset>, spotlight?: Spotlight, firstRun: boolean, };
 
 export type WireConstellation = { lanes: Array<WireConstellationLane>, nPins: number, freeTotal: number, page: number, maxPage: number, caption: string, laneCapacity: number, };
 

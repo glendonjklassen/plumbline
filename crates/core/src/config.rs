@@ -92,6 +92,7 @@ pub struct Config {
     pub akjv_overlay: bool,
     pub memorize_per_day: u32,
     pub prayers_per_day: u32,
+    pub reading_words_per_minute: u32,
     pub language: String,
     pub concept_study: String,
     pub gospel_thread: String,
@@ -228,6 +229,7 @@ impl Default for Config {
             akjv_overlay: false,
             memorize_per_day: 10,
             prayers_per_day: 0,
+            reading_words_per_minute: 0,
             language: String::new(),
             concept_study: String::new(),
             gospel_thread: String::new(),
@@ -311,6 +313,9 @@ struct ConfigWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     prayers_per_day: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    reading_words_per_minute: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     language: Option<String>,
@@ -508,6 +513,7 @@ impl Config {
             akjv_overlay: w.akjv_overlay.unwrap_or(false),
             memorize_per_day: w.memorize_per_day.unwrap_or(Config::default().memorize_per_day),
             prayers_per_day: w.prayers_per_day.unwrap_or(0),
+            reading_words_per_minute: w.reading_words_per_minute.unwrap_or(0),
             language: match w.language.as_deref() {
                 Some(code) if crate::i18n::Lang::ALL.iter().any(|l| l.code() == code) => code.to_string(),
                 _ => String::new(),
@@ -598,6 +604,7 @@ impl Config {
             akjv_overlay: Some(self.akjv_overlay),
             memorize_per_day: Some(self.memorize_per_day),
             prayers_per_day: Some(self.prayers_per_day).filter(|n| *n > 0),
+            reading_words_per_minute: Some(self.reading_words_per_minute).filter(|n| *n > 0),
             language: (!self.language.is_empty()).then(|| self.language.clone()),
             concept_study: (!self.concept_study.is_empty()).then(|| self.concept_study.clone()),
             gospel_thread: (!self.gospel_thread.is_empty()).then(|| self.gospel_thread.clone()),
@@ -793,6 +800,7 @@ mod tests {
             akjv_overlay: true,
             memorize_per_day: 25,
             prayers_per_day: 5,
+            reading_words_per_minute: 250,
             language: "de".to_string(),
             concept_study: "run-grace".to_string(),
             gospel_thread: "My Gospel Walk".to_string(),

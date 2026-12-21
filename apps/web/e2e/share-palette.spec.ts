@@ -192,3 +192,10 @@ test("a preset stores the choices, not the finished link", async ({ page }) => {
   await expect.poll(() => builtLink(page)).toContain("church=New+Name");
   expect(await builtLink(page)).not.toContain("Old+Name");
 });
+
+test("Present is the first card on the Share screen", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Share", exact: true }).click();
+  const first = page.locator(".screen .content > .card").first();
+  await expect(first).toHaveAttribute("data-surface", "share present");
+});

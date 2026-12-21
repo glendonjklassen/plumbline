@@ -1050,6 +1050,9 @@ pub struct WireConfigState {
     pub prayers_per_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
+    pub reading_words_per_minute: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -1205,6 +1208,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         akjv_overlay: Some(cfg.akjv_overlay),
         memorize_per_day: Some(cfg.memorize_per_day),
         prayers_per_day: Some(cfg.prayers_per_day).filter(|n| *n > 0),
+        reading_words_per_minute: Some(cfg.reading_words_per_minute).filter(|n| *n > 0),
         language: (!cfg.language.is_empty()).then(|| cfg.language.clone()),
         concept_study: (!cfg.concept_study.is_empty()).then(|| cfg.concept_study.clone()),
         gospel_thread: (!cfg.gospel_thread.is_empty()).then(|| cfg.gospel_thread.clone()),
@@ -1300,6 +1304,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         akjv_overlay: w.akjv_overlay.unwrap_or(false),
         memorize_per_day: w.memorize_per_day.unwrap_or(Config::default().memorize_per_day),
         prayers_per_day: w.prayers_per_day.unwrap_or(0),
+        reading_words_per_minute: w.reading_words_per_minute.unwrap_or(0),
         language: match w.language.as_deref() {
             Some(code) if i18n::Lang::ALL.iter().any(|l| l.code() == code) => code.to_string(),
             _ => String::new(),

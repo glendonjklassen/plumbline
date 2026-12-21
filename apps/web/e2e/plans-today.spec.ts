@@ -68,6 +68,31 @@ test("the chronological plan is offered, starts, and day 1 begins at Genesis 1",
   await expect(page.locator(".plan-chip-row .plan-chip").first()).toHaveAttribute("aria-label", /Day 1 · /);
 });
 
+test("Psalms and Proverbs in a month is offered once, and day 1 is five psalms and a proverb", async ({ page }) => {
+  await boot(page);
+
+  await page.evaluate(() => (((window as any).__plumbline as any).screen = "plans"));
+  const row = page.getByRole("button", { name: /Psalms & Proverbs in a month/ });
+  await expect(row).toHaveCount(1);
+  await row.click();
+
+  const readToday = () =>
+    page.evaluate(async () => {
+      const s = (window as any).__plumbline;
+      const plans = await s.fetchQ("plans", "");
+      return plans.running.find((p: any) => p.id === "psalms-proverbs-daily")?.today ?? null;
+    });
+  await expect.poll(async () => (await readToday())?.day ?? 0, { timeout: 10_000 }).toBe(1);
+  expect((await readToday()).chapters).toMatchObject([
+    { book: "Ps", chapter: 1 },
+    { book: "Ps", chapter: 31 },
+    { book: "Ps", chapter: 61 },
+    { book: "Ps", chapter: 91 },
+    { book: "Ps", chapter: 121 },
+    { book: "Prov", chapter: 1 },
+  ]);
+});
+
 test("a running plan takes its class off the picker", async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {

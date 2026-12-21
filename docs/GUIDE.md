@@ -121,9 +121,12 @@ morning says nothing, whether or not you got to the end of it — the map's ques
 is where you have *not* been lately, and you were just there. The glow is an
 invitation, never a scolding, and nobody sees it but you.
 
-Reading is counted generously: a chapter fills as you move through it at a natural
-pace (flipping past credits nothing, and neither does leaving it open), and 90%
-counts as read through. Read on paper? Long-press a chapter's first verse and
+Reading is counted by the verses on screen. Each second goes to those verses, in
+order, up to the time their words take at 300 words a minute. Flipping past
+credits nothing, leaving a chapter open credits only the verses in view, and
+nothing is counted while the study panel is open. A chapter is read at 85% of
+its words with its last verse reached, once per visit. The speed can be changed
+under Settings, Reading, Advanced. Read on paper? Long-press a chapter's first verse and
 choose **Mark chapter read…** to set the date yourself.
 
 The Study screen also shows your **pace** — words and chapters a day over the

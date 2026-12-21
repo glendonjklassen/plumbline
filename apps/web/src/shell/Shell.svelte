@@ -50,7 +50,7 @@
   $effect(() =>
     startReadingTracker({
       target: () => {
-        if (s.showPresent || s.screen !== "read" || s.mapPopup || s.inConceptStudy) return null;
+        if (s.showPresent || s.screen !== "read" || s.mapPopup || s.inConceptStudy || s.panel) return null;
         const p = s.panes[0];
         return p ? { book: p.book, chapter: p.chapter } : null;
       },

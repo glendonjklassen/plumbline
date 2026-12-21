@@ -277,6 +277,18 @@ export class Session {
     this.studyEpoch++;
   }
 
+  get readingWordsPerMinute(): number {
+    const n = Number(this.config?.readingWordsPerMinute);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  setReadingWordsPerMinute(n: number): void {
+    const v = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    if (v === this.readingWordsPerMinute) return;
+    this.config.readingWordsPerMinute = v > 0 ? v : undefined;
+    this.saveConfig();
+  }
+
   memoryToday() {
     void this.studyEpoch;
     return this.q("memoryToday", dayStamp(), this.memorizePerDay);

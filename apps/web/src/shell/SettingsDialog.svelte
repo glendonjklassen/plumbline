@@ -19,9 +19,11 @@
     plural,
     readerFace,
     script,
-    t, rememberLangChosen } from "../lib/i18n.svelte";
+    t, rememberLangChosen, dateLocale } from "../lib/i18n.svelte";
 
   const s = getSession();
+  const readingSpec = $derived(s.qs("readingSpec"));
+  const nf = $derived(new Intl.NumberFormat(dateLocale()));
 
   const GLOW_COLORS = $derived((s.q("plans", "")?.colors ?? []) as string[]);
   function serviceTimeValue(): string {
@@ -784,6 +786,27 @@
             s.config.serviceDetectionOff = s.config.serviceDetectionOff !== true ? true : undefined;
             s.saveConfig();
           }}
+        />
+      </label>
+      <hr />
+      <p class="label">{t("settings.advanced")}</p>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.readingSpeed")}</span>
+          <span class="desc">
+            {t("settings.readingSpeedDesc", { n: nf.format(readingSpec?.defaultWordsPerMinute ?? 0) })}
+          </span>
+        </span>
+        <input
+          type="number"
+          class="num"
+          min={readingSpec?.slowestWordsPerMinute}
+          max={readingSpec?.fastestWordsPerMinute}
+          step="10"
+          placeholder={String(readingSpec?.defaultWordsPerMinute ?? "")}
+          value={s.readingWordsPerMinute || ""}
+          onchange={(e) => s.setReadingWordsPerMinute(Number((e.currentTarget as HTMLInputElement).value))}
+          data-surface="reading-speed"
         />
       </label>
       {:else if page === "downloads"}

@@ -190,6 +190,23 @@
 <section class="screen" aria-label={t("nav.share")}>
   <ScreenBar top title={t("nav.share")} onBack={() => s.goRead()} onMenu={() => (s.menuOpen = true)} />
   <div class="content">
+    <div class="card" data-surface="share present">
+      <h3>{t("nav.present")}</h3>
+      <p class="desc">{t("preach.present.desc")}</p>
+      <div class="acts start">
+        <button
+          class="visit"
+          data-present="gospel"
+          onclick={() => {
+            s.presentThreadName = s.gospelThread();
+            s.showPresent = true;
+          }}
+        >
+          {t("share.presentGospel")}
+        </button>
+        <button class="visit" data-present="pick" onclick={() => (s.showPresent = true)}>{t("share.presentOther")}</button>
+      </div>
+    </div>
     <div class="card qr-card" data-surface="share app">
       <button
         class="gear"
@@ -359,23 +376,6 @@
         </div>
       </div>
     {/if}
-    <div class="card" data-surface="share present">
-      <h3>{t("nav.present")}</h3>
-      <p class="desc">{t("preach.present.desc")}</p>
-      <div class="acts start">
-        <button
-          class="visit"
-          data-present="gospel"
-          onclick={() => {
-            s.presentThreadName = s.gospelThread();
-            s.showPresent = true;
-          }}
-        >
-          {t("share.presentGospel")}
-        </button>
-        <button class="visit" data-present="pick" onclick={() => (s.showPresent = true)}>{t("share.presentOther")}</button>
-      </div>
-    </div>
     <div class="card" data-surface="share sermons">
       <h3>{t("explore.sermons")}</h3>
       <p class="desc">{t("explore.sermons.desc")}</p>
