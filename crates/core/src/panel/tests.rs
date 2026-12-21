@@ -1337,3 +1337,20 @@ fn occurrence_lines_are_scripture_verbatim() {
     let bolded: Vec<&str> = line.iter().filter(|r| r.bold).map(|r| r.text.as_str()).collect();
     assert_eq!(bolded, vec!["mercy"]);
 }
+
+#[test]
+fn the_guide_names_real_labels_and_real_figures_in_every_language() {
+    for lang in crate::i18n::Lang::ALL {
+        let text: Vec<String> = guide_blocks_in(lang).iter().map(text_of).collect();
+        for line in &text {
+            assert!(!line.contains('{') && !line.contains('}'), "{lang:?} leaves a name unfilled: {line}");
+        }
+        let all = text.join("\n");
+        let label = |key: &str| crate::i18n::t(lang, key, &[]);
+        for key in ["booknav.goTo", "booknav.markRead", "menu.addThread", "memorize.modeTyped", "shell.backup"] {
+            assert!(all.contains(&label(key)), "{lang:?} does not name {key} as the app does");
+        }
+        assert!(all.contains("85"), "{lang:?} does not give the share of a chapter that counts as read");
+        assert!(!all.contains("Ctrl+"), "{lang:?} still sends the reader to Ctrl+click");
+    }
+}

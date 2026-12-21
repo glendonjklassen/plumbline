@@ -105,11 +105,6 @@ matters, because the order is your point.
   The slow way a topic accumulates: tag a verse each time you run into the idea
   again, and the tag becomes the list you wished you had kept.
 
-> [!NOTE]
-> Highlighting was removed in v0.33.0. Tags, notes and threads all say *why* a
-> verse matters to you; a colour only says *that* it does, and three ways to mark
-> a verse was two too many. Nothing you tagged or wrote was touched.
-
 ## The reading map
 
 The book and chapter grids in **Go to…** tint themselves by how you have read:

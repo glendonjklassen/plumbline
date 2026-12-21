@@ -57,8 +57,7 @@ wording question can be settled later.
   page uses. Hymn texts are full of them — "'Tis", "pow'r", "e'er" — and web
   pages disagree about which character to print, so copying the source
   faithfully gives a book that is inconsistent line to line. `scripts/build-hymnal.mjs`
-  refuses a curly one. (Corrected across all 93 files by the maintainer,
-  2026-08-02; this rule is why it stays corrected.)
+  refuses a curly one.
 - `chorus` is a stanza-shaped string for hymns with a refrain, else null. The
   shells repeat it after every stanza.
 - `sources` — at least one URL per language actually consulted for the text.

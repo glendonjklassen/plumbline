@@ -27,12 +27,6 @@ All under the resolved data home (`core::home`) at `<home>/data/`:
 Every consumer degrades gracefully: a missing optional file means its feature
 simply doesn't appear. The reader runs with `kjv.jsonl` and `strongs.json`.
 
-The analysis artifacts — `cross-references.tsv`, `morphology.jsonl`, the
-`bridge/` witnesses, `source-priors.json`, `quotation-pairs.json`,
-`text-witness.json` and the concept vectors — were removed 2026-11-22 with the
-analysis tiers that read them. Their pipelines live in the reference `overlay`
-checkout; git history here has the files and this document's notes on them.
-
 ## How each artifact is produced
 
 - **`kjv.jsonl`** — the overlay importer's SWORD pass, then

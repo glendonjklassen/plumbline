@@ -1,10 +1,8 @@
 # `plumbline-ffi` — the one C ABI over the core
 
 A single, flat **C ABI** over `plumbline-core` + `plumbline-layout`. The web
-shell binds it compiled to `wasm32-wasip1` and reimplements no study logic. (The
-GTK/WinUI desktop shells were retired 2026-07-25 and the Compose/Kotlin one
-2026-08-30; the ABI is what survived them, and is what a future native shell
-would bind.)
+shell binds it compiled to `wasm32-wasip1` and reimplements no study logic. A native
+shell would bind the same ABI.
 
 ## Shape
 
@@ -65,14 +63,6 @@ Authoring writes go through `core::store`'s cross-platform atomic write (temp
 sibling → fsync → rename); the caller supplies UTC timestamps. An engine opened
 via `plumbline_engine_open_from_bytes` has no home and returns an error from the
 authoring calls (study data is read-only).
-
-**Breaking, removed 2026-11-22** with the analysis tiers: `_bridge_partners_json`,
-`_morph_json`, `_concept_json`, `_study_xrefs_json`, `_renderings_json`,
-`_rendering_concordance_blocks_json`, `_load_rnd_data`, and the gated
-`_word_study_blocks2_json` / `_code_study_blocks2_json`. The study-block
-endpoints lost their flags: `_word_study_blocks_json(ref, token)`,
-`_code_study_blocks_json(code)`, `_compare_blocks_json(index)`.
-
 Token flag bits are exported as `PLUMBLINE_FLAG_ADDED/DIVINE/TITLE/PARA`.
 
 ## Bindings
