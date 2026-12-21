@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Chord/arc "Weave map" (manifest §Chord/arc): the fold comes from the core
-  // (plumbline_engine_chord_map_json); the shell paints the canon axis, ribbons
-  // heaviest-first, and routes clicks x→book → active pane.
   import MapFrame from "./MapFrame.svelte";
   import { getSession } from "../state/session.svelte";
   import type { ZoomState } from "./zoomable";
@@ -13,7 +10,7 @@
 
   const model = $derived.by(() => {
     void s.studyEpoch;
-    return s.q("chordMap"); // {pairs:[{a,b,count}], max, otNtDivide, bookCount}
+    return s.q("chordMap");
   });
   const seg = $derived(s.q("canonSegments"));
   const toc = $derived(s.q("toc"));
@@ -21,21 +18,11 @@
   let canvas: HTMLCanvasElement;
   let host: HTMLDivElement | undefined = $state();
   let zoom: ZoomState = $state({ scale: 1, x: 0, y: 0 });
-  // A portrait viewport flips the whole map: the canon axis runs DOWN the left
-  // edge (top = Genesis) and the ribbons bulge right. Landscape gave a phone's
-  // 66 books a thumb's span of axis — useless (maintainer UAT, 2026-08-12).
-  // paint() always works in landscape logic; the rotation does the rest, so
-  // the two orientations cannot drift. Set at paint time, read by onClick.
   let portrait = false;
 
   $effect(() => {
     void model;
     void zoom;
-    // `!model` belongs here as much as the two element checks: the read-through
-    // cache answers null on the first open and fetches behind it, and paint()
-    // dereferences the model. Without it the effect THROWS, Svelte disables it,
-    // and the model landing a beat later repaints nothing — a permanently blank
-    // map. Constellation had this guard; this one did not.
     if (!canvas || !host || !model) return;
     const cssW = host.clientWidth;
     const cssH = host.clientHeight;
@@ -49,8 +36,6 @@
     ctx.fillRect(0, 0, cssW, cssH);
     ctx.translate(zoom.x, zoom.y);
     if (portrait) {
-      // Logical (x, y) → screen (cssW − y·sy, x·sx): the axis' baseline (large
-      // logical y) lands at the left edge, logical x runs down the screen.
       ctx.translate(cssW, 0);
       ctx.rotate(Math.PI / 2);
       ctx.scale(zoom.scale * (cssH / W), zoom.scale * (cssW / H));
@@ -66,7 +51,6 @@
     const n = m.bookCount;
     const xOf = (book: number) => ((book + 0.5) / n) * W;
 
-    // Canon axis: section bands + labels, gold baseline, OT/NT seam.
     ctx.textBaseline = "middle";
     ctx.font = '11px "EB Garamond", Georgia, serif';
     seg.segments.forEach((sec: any, i: number) => {
@@ -96,7 +80,6 @@
     ctx.lineTo(seamX, baseY + 30);
     ctx.stroke();
 
-    // Ribbons heaviest-first.
     const pairs = [...(m.pairs ?? [])].sort((p: any, q: any) => q.count - p.count);
     for (const pr of pairs) {
       const frac = m.max > 0 ? pr.count / m.max : 0;
@@ -130,8 +113,6 @@
   function onClick(e: MouseEvent): void {
     if (!host) return;
     const rect = canvas.getBoundingClientRect();
-    // The position ALONG the canon axis — screen x in landscape, screen y in
-    // portrait (the flipped map runs Genesis→Revelation down the screen).
     const along = portrait
       ? (e.clientY - rect.top - zoom.y) / (zoom.scale * (rect.height / W))
       : (e.clientX - rect.left - zoom.x) / (zoom.scale * (rect.width / W));

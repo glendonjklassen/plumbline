@@ -1,8 +1,3 @@
-//! A passage is memorized verse by verse, in order, in one place in the queue.
-//!
-//! Days are written out (`day(1)` is 2026-03-01) so a schedule can be read off
-//! the test: which verses come back on which morning is the feature.
-
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -10,7 +5,6 @@ use super::*;
 
 const TOK: &str = "kjv1769-tok2";
 
-/// Midday on the `n`th of March 2026.
 fn day(n: u32) -> String {
     format!("2026-03-{n:02}T12:00:00Z")
 }
@@ -23,7 +17,6 @@ fn keys(refs: &[VRef]) -> Vec<u16> {
     refs.iter().map(|r| r.verse).collect()
 }
 
-/// A home that is this test's alone: tests run in parallel in one process.
 struct Home(PathBuf);
 impl Home {
     fn new() -> Home {
@@ -41,7 +34,6 @@ impl Home {
     fn deck(&self) -> Deck {
         Deck::new(&self.cards())
     }
-    /// Psalm 119:`from`–`to`, added on `at`.
     fn passage(&self, from: u16, to: u16, at: &str) {
         add(&self.0, &self.cards(), &ps(from), &ps(to), TOK, at).unwrap();
     }
@@ -58,8 +50,6 @@ impl Home {
         names.sort();
         names
     }
-    /// A passage card as a build before the split wrote it: one schedule for
-    /// the chunk, no `perVerse`.
     fn undivided(&self, from: u16, to: u16, reviewed: &[(Grade, &str)]) -> Card {
         let mut card = Card::new_passage(ps(from), &ps(to), TOK, &day(1));
         card.per_verse = false;
@@ -76,8 +66,6 @@ impl Drop for Home {
     }
 }
 
-// ── one row, one place in the queue ──────────────────────────────────────────
-
 #[test]
 fn a_long_passage_is_one_row_and_one_place_in_the_queue() {
     let home = Home::new();
@@ -89,7 +77,6 @@ fn a_long_passage_is_one_row_and_one_place_in_the_queue() {
     assert_eq!(list.len(), 1);
     assert_eq!((list[0].label.as_str(), list[0].verses, list[0].learned), ("Ps 119:1\u{2013}38", 38, 0));
     assert!(list[0].due);
-    // Nothing is written ahead of the reader: one file until a verse is graded.
     assert_eq!(home.files(), ["ps-119-1.json"]);
 }
 
@@ -108,8 +95,6 @@ fn it_stays_one_row_however_many_of_its_verses_have_cards() {
     assert_eq!(deck.queue(&day(2)), [ps(1)]);
     assert_eq!(deck.today(&day(2), 0).refs, [ps(1)]);
 }
-
-// ── the run ──────────────────────────────────────────────────────────────────
 
 #[test]
 fn a_new_passage_offers_its_first_verse_and_nothing_to_review() {
@@ -143,8 +128,6 @@ fn again_does_not_open_the_next_verse() {
     home.passage(1, 8, &day(1));
     home.grade(1, Grade::Good, &day(1));
     home.grade(2, Grade::Again, &day(1));
-    // Verse 2 is still the one offered — now, and when the passage is opened
-    // again later, which is what a rule kept only in the shell would lose.
     let run = home.run(1, &day(1));
     assert_eq!(run.fresh[0], ps(2));
     assert_eq!(run.learned, 1);
@@ -156,9 +139,6 @@ fn again_does_not_open_the_next_verse() {
 
 #[test]
 fn the_maintainers_week() {
-    // "Maybe I get through 1–4 today, and 2 I really kill, so I mark it good.
-    //  Tomorrow it's gonna have me memorize 1, 3, 4, 5, and then I leave the app
-    //  for a month, well it just offers me 1–4 again."
     let home = Home::new();
     home.passage(1, 38, &day(1));
     home.grade(1, Grade::Hard, &day(1));
@@ -183,18 +163,14 @@ fn verses_known_well_drop_out_of_the_run_and_the_rest_do_not() {
     for v in 1..=3 {
         home.grade(v, Grade::Hard, &day(1));
     }
-    // Day 2: all three back. 1 is passed again (→ 6 days), 2 lapses, 3 is passed.
     assert_eq!(keys(&home.run(1, &day(2)).due), [1, 2, 3]);
     home.grade(1, Grade::Good, &day(2));
     home.grade(2, Grade::Again, &day(2));
     home.grade(3, Grade::Good, &day(2));
-    // Day 3: only the one that lapsed, then the new verse.
     let run = home.run(1, &day(3));
     assert_eq!(keys(&run.due), [2]);
     assert_eq!(run.fresh[0], ps(4));
-    // A lapsed verse was learned once: it is a review, not the frontier.
     assert_eq!(run.learned, 3);
-    // Day 8: 1 and 3 are due again (the 2nd + 6 days).
     home.grade(2, Grade::Good, &day(3));
     assert_eq!(keys(&home.run(1, &day(7)).due), [2]);
     assert_eq!(keys(&home.run(1, &day(8)).due), [1, 2, 3]);
@@ -204,9 +180,9 @@ fn verses_known_well_drop_out_of_the_run_and_the_rest_do_not() {
 fn due_verses_come_in_verse_order_whatever_order_they_fell_due() {
     let home = Home::new();
     home.passage(1, 5, &day(1));
-    home.grade(1, Grade::Easy, &day(1)); // due the 5th
-    home.grade(2, Grade::Hard, &day(1)); // due the 2nd
-    home.grade(3, Grade::Good, &day(1)); // due the 3rd
+    home.grade(1, Grade::Easy, &day(1));
+    home.grade(2, Grade::Hard, &day(1));
+    home.grade(3, Grade::Good, &day(1));
     assert_eq!(keys(&home.run(1, &day(2)).due), [2]);
     assert_eq!(keys(&home.run(1, &day(3)).due), [2, 3]);
     assert_eq!(keys(&home.run(1, &day(5)).due), [1, 2, 3]);
@@ -228,20 +204,15 @@ fn a_finished_passage_has_no_new_verse_and_leaves_the_queue_until_one_is_due() {
     assert_eq!(keys(&home.run(1, &day(5)).due), [1, 2, 3]);
 }
 
-// ── the queue and the day's cap ──────────────────────────────────────────────
-
 #[test]
 fn a_passage_worked_today_leaves_the_queue_though_it_has_verses_left() {
     let home = Home::new();
     home.passage(1, 38, &day(1));
     assert_eq!(home.deck().queue(&day(1)), [ps(1)]);
     home.grade(1, Grade::Good, &day(1));
-    // 37 verses are unlearned, and the day's run is done all the same:
-    // otherwise the tile would say "1 to review" every hour until verse 38.
     assert!(home.deck().queue(&day(1)).is_empty());
     assert!(!home.run(1, &day(1)).actionable());
     assert_eq!(home.deck().today(&day(1), 0).refs, Vec::<VRef>::new());
-    // The run itself still offers the next verse, for the reader who asks.
     assert_eq!(home.run(1, &day(1)).fresh[0], ps(2));
     assert_eq!(home.deck().queue(&day(2)), [ps(1)], "and it is back in the morning");
 }
@@ -264,12 +235,10 @@ fn a_whole_passage_spends_one_of_the_days_cap() {
     for v in [VRef::new("Gen", 1, 1), VRef::new("John", 3, 16)] {
         write_card(&home.0, &Card::new(v, TOK, &day(1))).unwrap();
     }
-    // Cap 2 of three rows: Genesis and the psalm, in reading order.
     let q = home.deck().today(&day(1), 2);
     assert_eq!((q.due_total, q.reviewed_today), (3, 0));
     assert_eq!(q.refs, [VRef::new("Gen", 1, 1), ps(1)]);
 
-    // Ten verses of the psalm in one sitting is one row worked, not ten.
     for v in 1..=10 {
         home.grade(v, Grade::Good, &day(1));
     }
@@ -288,19 +257,14 @@ fn a_run_left_part_way_is_offered_again_and_not_charged_twice() {
     }
     write_card(&home.0, &Card::new(VRef::new("John", 3, 16), TOK, &day(1))).unwrap();
     write_card(&home.0, &Card::new(VRef::new("Rom", 8, 28), TOK, &day(1))).unwrap();
-    // Day 2: verse 1 reviewed, then the reader puts the phone down.
     home.grade(1, Grade::Good, &day(2));
     let run = home.run(1, &day(2));
     assert!(run.worked_today);
     assert_eq!(keys(&run.due), [2, 3]);
 
-    // Cap 1 and one row worked: the cap is spent, and the unfinished run is
-    // still there. John and Romans wait.
     let q = home.deck().today(&day(2), 1);
     assert_eq!(q.reviewed_today, 1);
     assert_eq!(q.refs, [ps(1)]);
-    // Cap 2: the unfinished run, and ONE more — it took a place already. John
-    // leads: it has waited since the 1st, the psalm's verses since the 2nd.
     let q = home.deck().today(&day(2), 2);
     assert_eq!(q.refs, [VRef::new("John", 3, 16), ps(1)]);
     assert_eq!(q.due_total, 3);
@@ -310,18 +274,15 @@ fn a_run_left_part_way_is_offered_again_and_not_charged_twice() {
 fn the_most_overdue_row_leads_the_day() {
     let home = Home::new();
     home.passage(1, 4, &day(1));
-    home.grade(1, Grade::Hard, &day(1)); // due the 2nd
+    home.grade(1, Grade::Hard, &day(1));
     let mut gen = Card::new(VRef::new("Gen", 1, 1), TOK, &day(1));
-    review(&mut gen, Grade::Good, &day(8)); // due the 10th
+    review(&mut gen, Grade::Good, &day(8));
     write_card(&home.0, &gen).unwrap();
-    write_card(&home.0, &Card::new(VRef::new("Exod", 3, 14), TOK, &day(12))).unwrap(); // new today
+    write_card(&home.0, &Card::new(VRef::new("Exod", 3, 14), TOK, &day(12))).unwrap();
     let q = home.deck().today(&day(12), 0);
     assert_eq!(q.refs, [ps(1), VRef::new("Gen", 1, 1), VRef::new("Exod", 3, 14)]);
-    // Reading order is the hub's, and the plain queue's.
     assert_eq!(home.deck().queue(&day(12)), [VRef::new("Gen", 1, 1), VRef::new("Exod", 3, 14), ps(1)]);
 }
-
-// ── one verse is the passage of one ──────────────────────────────────────────
 
 #[test]
 fn a_single_verse_runs_as_a_passage_of_one() {
@@ -357,7 +318,6 @@ fn the_first_pass_spaces_by_how_well_it_went() {
         let mut c = Card::new(ps(1), TOK, &day(1));
         review(&mut c, g, &day(1));
         assert_eq!(c.interval_days, days, "{g:?}");
-        // A second pass graded Good is six days whatever the first was.
         review(&mut c, Grade::Good, &day(10));
         assert_eq!(c.interval_days, 6, "{g:?}");
     }
@@ -376,33 +336,24 @@ fn the_first_pass_spaces_by_how_well_it_went() {
 fn the_buttons_can_say_when_each_grade_brings_the_verse_back() {
     let home = Home::new();
     home.passage(1, 4, &day(1));
-    // New: tomorrow, tomorrow, 2 days, 4 days.
     let new = Card::new(ps(1), TOK, &day(1));
     assert_eq!(next_intervals(&new, &day(1)), [1, 1, 2, 4]);
-    // Asking changed nothing.
     assert_eq!(new, Card::new(ps(1), TOK, &day(1)));
-    // The second pass: three days, six, ten — and a lapse is tomorrow.
     let once = home.grade(1, Grade::Hard, &day(1));
     assert_eq!(next_intervals(&once, &day(2)), [1, 3, 6, 10]);
     let twice = home.grade(1, Grade::Good, &day(2));
     let [again, hard, good, easy] = next_intervals(&twice, &day(8));
     assert_eq!(again, 1);
     assert!(6 < hard && hard < good && good < easy, "{hard} {good} {easy}");
-    // What it says is what the grade then does.
     assert_eq!(home.grade(1, Grade::Good, &day(8)).interval_days, good);
 }
 
 #[test]
 fn no_two_passing_grades_ever_schedule_the_same_day() {
-    // Three buttons with one caption is the defect: SM-2 gave "6 days" to all
-    // three on the second pass, and from the third separated them only by the
-    // ease, which rounding swallows on a short interval. Walked down every
-    // path of grades four deep, at the ease floor too, where they sit closest.
     fn walk(card: &Card, depth: u32, path: &mut Vec<Grade>) {
         let [again, hard, good, easy] = next_intervals(card, &day(1));
         assert_eq!(again, 1, "{path:?}");
         assert!(hard < good && good < easy, "{path:?}: {hard} {good} {easy}");
-        // And a pass never brings a verse back sooner than it last did.
         if card.reps > 0 {
             assert!(hard > card.interval_days, "{path:?}: {hard} after {}", card.interval_days);
         }
@@ -422,8 +373,6 @@ fn no_two_passing_grades_ever_schedule_the_same_day() {
     walk(&floored, 4, &mut Vec::new());
 }
 
-// ── what is on disk ──────────────────────────────────────────────────────────
-
 #[test]
 fn a_verse_of_a_passage_is_filed_as_any_single_verse_is() {
     let home = Home::new();
@@ -433,7 +382,6 @@ fn a_verse_of_a_passage_is_filed_as_any_single_verse_is() {
     assert_eq!(home.files(), ["ps-119-1.json", "ps-119-2.json"]);
     let head = std::fs::read_to_string(home.0.join("memory/ps-119-1.json")).unwrap();
     assert!(head.contains("\"through\": \"Ps 119:4\"") && head.contains("\"perVerse\": true"), "{head}");
-    // What a build before the split reads: a plain card on verse 2.
     let second = std::fs::read_to_string(home.0.join("memory/ps-119-2.json")).unwrap();
     assert!(!second.contains("through") && !second.contains("perVerse"), "{second}");
     assert!(second.contains("\"format\": \"overlay-memory-v1\""));
@@ -454,12 +402,9 @@ fn grading_the_first_verse_keeps_the_passage_a_passage() {
 fn a_single_verse_card_never_gains_the_passage_key() {
     let card = Card::new(ps(1), TOK, &day(1));
     assert!(!to_json(&card).unwrap().contains("perVerse"));
-    // Nor does a card that claims it without an end to its passage.
     let stray = Card { per_verse: true, ..card };
     assert!(!to_json(&stray).unwrap().contains("perVerse"));
 }
-
-// ── passages from before the split ───────────────────────────────────────────
 
 #[test]
 fn an_undivided_passage_reads_as_every_verse_on_the_chunks_schedule() {
@@ -471,7 +416,6 @@ fn an_undivided_passage_reads_as_every_verse_on_the_chunks_schedule() {
     assert!(run.fresh.is_empty());
     assert_eq!(run.learned, 5);
     assert!(home.run(1, &day(8)).due.is_empty(), "and not before the chunk was due");
-    // Reading it wrote nothing.
     assert_eq!(home.files(), ["ps-119-1.json"]);
     assert!(!home.cards()[&ps(1)].per_verse);
 }
@@ -484,22 +428,17 @@ fn the_first_grade_splits_it_and_each_verse_then_goes_its_own_way() {
     assert_eq!(home.files().len(), 4, "a card for every verse");
     let cards = home.cards();
     assert!(cards[&ps(1)].per_verse);
-    // The graded verse lapsed; the others still hold the chunk's schedule.
     assert_eq!((cards[&ps(3)].reps, cards[&ps(3)].due.as_str()), (0, "2026-03-10"));
     for v in [1, 2, 4] {
         assert_eq!((cards[&ps(v)].reps, cards[&ps(v)].due.as_str()), (2, "2026-03-09"), "verse {v}");
     }
-    // The chunk's two reviews stay on the first verse and nowhere else.
     assert_eq!(cards[&ps(1)].reviews.len(), 2);
     assert_eq!(cards[&ps(2)].reviews.len(), 0);
     assert_eq!(cards[&ps(3)].reviews.len(), 1);
-    // Verse 3 lapsed with no pass in its own log: it is a review tomorrow, not
-    // a verse the passage has yet to teach.
     assert!(learned(&cards[&ps(3)]));
     assert_eq!(cards[&ps(3)].extra.get(SPLIT_FROM), Some(&Value::String("Ps 119:1".into())));
     assert_eq!(activity_by_day(&cards).iter().map(|d| d.reviews).sum::<u32>(), 3);
 
-    // Grading the first verse now moves the first verse only.
     home.grade(1, Grade::Good, &day(9));
     let cards = home.cards();
     assert_eq!(cards[&ps(1)].reps, 3);
@@ -514,8 +453,6 @@ fn splitting_twice_changes_nothing() {
     home.grade(2, Grade::Good, &day(3));
     let after_one: Vec<String> =
         home.files().iter().map(|f| std::fs::read_to_string(home.0.join("memory").join(f)).unwrap()).collect();
-    // A second device restores the undivided card over the split one; the next
-    // grade there must arrive at the same verse cards, not reset them.
     let mut head = home.cards()[&ps(1)].clone();
     head.per_verse = false;
     write_card(&home.0, &head).unwrap();
@@ -544,7 +481,6 @@ fn an_undivided_passage_never_reviewed_starts_at_its_first_verse() {
 #[test]
 fn an_undivided_passage_that_lapsed_is_still_learned() {
     let home = Home::new();
-    // Passed, then failed: `reps` is 0 and it was known once.
     home.undivided(1, 3, &[(Grade::Good, &day(1)), (Grade::Again, &day(3))]);
     let run = home.run(1, &day(4));
     assert_eq!(keys(&run.due), [1, 2, 3]);
@@ -589,8 +525,6 @@ fn a_file_without_the_key_loads_as_undivided_and_one_with_it_as_split() {
     assert_eq!((run.learned, keys(&run.fresh)), (1, vec![2, 3, 4]), "that review was verse 1's alone");
 }
 
-// ── adding ───────────────────────────────────────────────────────────────────
-
 #[test]
 fn a_verse_already_memorized_becomes_the_passages_first_verse_and_keeps_its_work() {
     let home = Home::new();
@@ -623,7 +557,6 @@ fn an_end_that_is_not_later_in_the_chapter_adds_the_one_verse() {
         let card = &home.cards()[&ps(3)];
         assert_eq!((card.through.clone(), card.per_verse), (None, false), "{}", bad.ref_key());
     }
-    // And never turns a verse already there into anything else.
     let home = Home::new();
     write_card(&home.0, &Card::new(ps(3), TOK, &day(1))).unwrap();
     let before = home.cards();
@@ -645,7 +578,6 @@ fn verses_memorized_singly_inside_a_new_passage_are_its_verses_not_rows_of_their
     assert_eq!(run.learned, 1);
     assert_eq!(keys(&run.fresh), [1, 2, 4, 5], "its work counts; the passage still starts at verse 1");
     assert_eq!(keys(&home.run(1, &day(5)).due), [3]);
-    // Its own ref still answers, as a run of one, so anything holding it works.
     let own = deck.run(&ps(3), &day(5)).unwrap();
     assert_eq!((own.label.as_str(), own.verses.len(), keys(&own.due)), ("Ps 119:3", 1, vec![3]));
 }
@@ -663,14 +595,11 @@ fn two_passages_over_the_same_verses_are_two_rows_sharing_the_cards() {
     assert_eq!(home.run(1, &day(2)).learned, 1);
     assert_eq!(home.run(3, &day(2)).learned, 1);
     assert_eq!(keys(&home.run(3, &day(2)).due), [3]);
-    // One verse, one card, however many passages hold it.
     assert_eq!(home.deck().verses().len(), 6);
     assert_eq!(home.deck().coverage(&day(2)).len(), 6);
     let head = &home.cards()[&ps(3)];
     assert_eq!((head.through.clone(), head.reviews.len()), (Some(ps(6)), 1), "still a passage after its grade");
 }
-
-// ── removing ─────────────────────────────────────────────────────────────────
 
 #[test]
 fn removing_a_passage_removes_every_verses_card() {
@@ -681,7 +610,6 @@ fn removing_a_passage_removes_every_verses_card() {
     }
     write_card(&home.0, &Card::new(ps(40), TOK, &day(1))).unwrap();
     let plan = removal(&home.cards(), &ps(1));
-    // The three with files; verses 4–6 never had one, and need no record.
     assert_eq!(keys(&plan.delete), [1, 2, 3]);
     assert_eq!(plan.rewrite, None);
     for v in &plan.delete {
@@ -695,7 +623,6 @@ fn removing_a_single_verse_removes_that_card() {
     let home = Home::new();
     write_card(&home.0, &Card::new(ps(40), TOK, &day(1))).unwrap();
     assert_eq!(removal(&home.cards(), &ps(40)), Removal { delete: vec![ps(40)], rewrite: None });
-    // Nothing there: the same plan, and deleting it is a no-op.
     assert_eq!(removal(&home.cards(), &ps(41)).delete, [ps(41)]);
 }
 
@@ -720,12 +647,9 @@ fn removing_one_of_two_overlapping_passages_keeps_what_the_other_covers() {
     for v in 1..=6 {
         home.grade(v, Grade::Good, &day(1));
     }
-    // 1–4 goes: verses 1 and 2 are its alone; 3 and 4 are the other's too.
     let plan = removal(&home.cards(), &ps(1));
     assert_eq!((keys(&plan.delete), plan.rewrite.clone()), (vec![1, 2], None));
 
-    // 3–6 goes instead: 5 and 6 are its alone, 4 is shared — and 3, its own
-    // first verse, is inside 1–4, so its card stays and stops being a passage.
     let plan = removal(&home.cards(), &ps(3));
     assert_eq!(keys(&plan.delete), [5, 6]);
     let kept = plan.rewrite.expect("verse 3's card is rewritten");
@@ -738,8 +662,6 @@ fn removing_one_of_two_overlapping_passages_keeps_what_the_other_covers() {
     assert_eq!(deck.slots().len(), 1);
     assert_eq!(home.run(1, &day(1)).learned, 4);
 }
-
-// ── the map, the sections, the pace ──────────────────────────────────────────
 
 #[test]
 fn the_map_holds_every_verse_and_shades_each_by_its_own_card() {
@@ -796,8 +718,6 @@ fn the_pace_counts_a_passages_verses_the_day_it_was_added() {
     let home = Home::new();
     home.passage(1, 10, &day(1));
     write_card(&home.0, &Card::new(VRef::new("John", 3, 16), TOK, &day(1))).unwrap();
-    // A week on, three verses are reached for the first time: their cards are
-    // created then, and they were added on the 1st.
     for v in 1..=3 {
         home.grade(v, Grade::Good, &day(8));
     }
@@ -805,15 +725,9 @@ fn the_pace_counts_a_passages_verses_the_day_it_was_added() {
     let get = |id: &str| windows.iter().find(|w| w.id == id).unwrap();
     assert_eq!((get("day").added, get("day").reviews), (0, 3));
     assert_eq!(get("all").added, 11, "ten in the passage and the one verse");
-    // Against the period before: today's is the 7 days before it, the 1st to
-    // the 7th, which hold the eleven verses added and no review. The last 7
-    // days reach back to the 2nd, and the 7 before those lie before the first
-    // card, so that window has no period.
     assert_eq!((get("day").prev_days, get("day").prev_added, get("day").prev_reviews), (7, 11, 0));
     assert_eq!((get("week").prev_days, get("week").prev_added), (0, 0));
 }
-
-// ── rows and labels ──────────────────────────────────────────────────────────
 
 #[test]
 fn rows_are_in_reading_order_passages_and_verses_together() {
@@ -828,7 +742,6 @@ fn rows_are_in_reading_order_passages_and_verses_together() {
 
 #[test]
 fn the_same_cards_always_read_as_the_same_rows() {
-    // Rows come out of a hash map; the order must not.
     let home = Home::new();
     home.undivided(1, 6, &[(Grade::Good, &day(1))]);
     home.undivided(4, 9, &[(Grade::Good, &day(1)), (Grade::Good, &day(3))]);
@@ -839,17 +752,10 @@ fn the_same_cards_always_read_as_the_same_rows() {
         assert_eq!(again.list(&day(9)), first.list(&day(9)));
         assert_eq!(again.coverage(&day(9)), first.coverage(&day(9)));
     }
-    // Where the two chunks overlap, the earlier one's schedule is the verse's.
     assert_eq!(spread(&home.cards())[&ps(5)].reps, 1);
     assert_eq!(spread(&home.cards())[&ps(7)].reps, 2);
 }
 
-/// Reviews kept up, day by day. Can it fail? A verse added on the 1st is owed
-/// that day and every day until it is graded on the 3rd: two days missed,
-/// which a measure counting reviews alone cannot see. "Good" on the 3rd puts
-/// the next review days off, so the 4th owes nothing and is free — a rule that
-/// called every day without a review missed fails there. The 2nd is missed
-/// even though it has no entry of its own, and days before the card are free.
 #[test]
 fn upkeep_tells_a_missed_day_from_a_day_that_owed_nothing() {
     let home = Home::new();
@@ -859,8 +765,6 @@ fn upkeep_tells_a_missed_day_from_a_day_that_owed_nothing() {
         recent(&cards, &day(2)).unwrap(),
         [DAY_FREE, DAY_FREE, DAY_FREE, DAY_FREE, DAY_FREE, DAY_MISSED, DAY_MISSED]
     );
-    // Graded on the 3rd, with the next review written in as five days off so
-    // the days can be read from the test whatever the scheduler would choose.
     let mut card = cards.values().next().unwrap().clone();
     review(&mut card, Grade::Good, &day(3));
     card.reviews.last_mut().unwrap().interval_days = 5;
@@ -872,35 +776,18 @@ fn upkeep_tells_a_missed_day_from_a_day_that_owed_nothing() {
         recent(&cards, &day(4)).unwrap(),
         [DAY_FREE, DAY_FREE, DAY_FREE, DAY_MISSED, DAY_MISSED, DAY_REVIEWED, DAY_FREE]
     );
-    // The verse was added on the 1st, so the 7 days through the 4th hold four
-    // days of memorization: two kept, of four. Today alone: kept, nothing
-    // owed. Can it fail? The three days before the verse existed owed nothing,
-    // and counted they read 5 of 7 — and 363 of 365 for the year, to a reader
-    // four days in (maintainer, 2026-12-16). The reader's time with the app
-    // (`since`) is longer than the memorization and must not widen it either.
     let windows = pace(&cards, &day(4), Some("2026-01-01")).unwrap();
     let get = |id: &str| windows.iter().find(|w| w.id == id).unwrap();
     assert_eq!((get("week").kept, get("week").kept_of), (2, 4));
     assert_eq!((get("day").kept, get("day").kept_of), (1, 1));
     assert_eq!((get("year").kept, get("year").kept_of), (2, 4));
     assert_eq!((get("all").kept, get("all").kept_of), (2, 4));
-    // No earlier period reaches back before the first verse.
     assert_eq!(get("day").prev_days, 0);
-    // Left alone it falls due on the 8th, and that day is missed.
     let eighth = date_to_days(&day(8)).unwrap();
     let upkeep = Upkeep::new(&cards, eighth);
     assert_eq!((upkeep.at(eighth - 1), upkeep.at(eighth)), (DAY_FREE, DAY_MISSED));
 }
 
-/// The review log: which rows were reviewed on which of the last 14 days. Can
-/// it fail? Seen from the 20th the days run from the 7th. The passage is
-/// graded on the 8th (verse 1, a pass) and the 19th (verse 2, "Again"): one
-/// row with two days marked, the second as forgotten — a log kept per verse
-/// has two rows, and one that only counts reviews cannot tell the two days
-/// apart. John 3:16 was last reviewed on the 2nd, before the days shown: no
-/// day marked, the date kept. Gen 1:1 has never been reviewed and comes last,
-/// though it is first in reading order; the passage, reviewed most recently,
-/// comes first.
 #[test]
 fn the_review_log_marks_each_row_on_the_days_it_was_reviewed() {
     let home = Home::new();
@@ -924,9 +811,6 @@ fn the_review_log_marks_each_row_on_the_days_it_was_reviewed() {
     assert_eq!((log[2].ref_key.as_str(), log[2].last.as_deref()), ("Gen 1:1", None));
 }
 
-/// The hub lists the least known first. Fails against reading order: the
-/// passage at verse 1 has been passed and the one at verse 10 never worked, and
-/// reading order puts verse 1 first.
 #[test]
 fn the_hub_lists_the_least_known_first() {
     let home = Home::new();

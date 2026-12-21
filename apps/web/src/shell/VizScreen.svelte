@@ -1,19 +1,4 @@
 <script lang="ts">
-  // VISUALIZATIONS — a page of its own under Study, the Android twin being the
-  // second MapOverlay in ui/StudyScreen.kt's ExploreScreen.
-  //
-  // This was an expanding card on the hub, with the two maps as indented
-  // sub-cards beneath it (UAT 2026-08-12 asked for the maps to be "one of N
-  // subitems of a visualization menu item", and in-place expansion was the
-  // reading of that). It is a page now, because the tree was the odd one out
-  // in a shell where a destination REPLACES what came before rather than
-  // unfolding inside it: Plans and Memorize are both pages under Study, and
-  // one card that grows a branch when tapped looked like a mechanism the rest
-  // of the app does not have.
-  //
-  // Being a page also buys the thing an expanding card could not: room. Each
-  // map gets its full sentence at the same size as every other tool, instead
-  // of an indented line competing with the card that spawned it.
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -25,8 +10,6 @@
     { id: "weaveMap", go: () => (s.mapPopup = { kind: "chord" }) },
   ];
 
-  // ‹ returns to the STUDY hub, not to the reader: this is one layer down from
-  // it, and the Plans/Memorize screens make the same call.
   const close = (): void => {
     s.screen = "explore";
   };
@@ -76,8 +59,6 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     align-content: start;
   }
-  /* The hub's card, to the pixel — this is the same kind of thing one layer
-     down, and a different card here would read as a different kind of choice. */
   .ex-card {
     min-height: auto;
     display: flex;

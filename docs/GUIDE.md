@@ -11,7 +11,7 @@ weaves, and where your work is kept. Install and shortcuts live in the
   and `‹ ›` steppers, and scrolls independently. Reading two passages side by
   side is the normal way to use it. The **active** pane (gold top border —
   click a pane to activate it) is where searches and jumps land.
-- **Parallel reading.** Hold `Shift` while scrolling (wheel or keys) to lock
+- **Parallel reading**: hold `Shift` while scrolling (wheel or keys) to lock
   every pane together.
 - **Canon strip.** The band along the bottom is the whole Bible front to back,
   banded by section (Law · History · Wisdom · Prophets ∣ Gospels · Acts ·
@@ -51,17 +51,13 @@ top to bottom:
 - **The word and where it is used** — every verse that uses it, in context,
   with a chip for each original word behind it; a chip switches the list to
   that Hebrew or Greek word's occurrences, widened to its family on request.
-- **The Strong's entry** — lemma, transliteration, pronunciation and
-  definition, with an *N occurrences ▸* link that pages through every verse
+- **The original word** is shown as lemma, transliteration and
+  pronunciation, with an *N occurrences ▸* link that pages through every verse
   carrying the code.
 - **Your own rows** — your notes on the verse, **＋ tag verse / ＋ add to
   thread**, the weaves the verse is in, and your **tags** on it.
 - **cross-references** — weave links touching this verse (yours and shipped).
-- The verse's **1769 margin notes**.
-
-The analysis sections — renderings, morphology, same root across testaments,
-appears alongside, most used in, leitwort, and the Treasury of Scripture
-Knowledge cross-references — were removed 2026-11-22.
+- The verse's **1769 margin notes** are listed last.
 
 ## Weaves
 
@@ -69,7 +65,7 @@ A weave is a set of verse-to-verse links tagged with a kind (`retelling`,
 `type`, `prophecy`, `quotation`). Because it's a graph, a verse mapping to two
 others is just two links, and combining weaves is a union.
 
-- **Ambient connectors.** Two panes showing linked passages draw gold curves
+- **Ambient connectors**: two panes showing linked passages draw gold curves
   across the gutter between them, at each verse's height. A linked verse
   scrolled off-screen keeps a dot pinned at the pane's top/bottom edge — a
   hint you can scroll it into view.

@@ -1,18 +1,9 @@
-// Minimal ZIP for study-data backups — no dependencies. Writes store-only archives
-// (the files are small JSON; portability beats bytes) and reads store or deflate
-// entries (deflate via DecompressionStream). The archive layout is the home's
-// authored dirs, unchanged from the one older Android builds wrote, so their
-// backups still restore. Reading is checked, not trusted: every offset is
-// bounds-checked and every entry's CRC-32 must match the central directory, because
-// whatever `zipRead` returns is written into the reader's home.
-
 const LOCAL_SIG = 0x04034b50;
 const CENTRAL_SIG = 0x02014b50;
 const EOCD_SIG = 0x06054b50;
 
 const enc = new TextEncoder();
 
-// CRC-32 (IEEE), table-driven.
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -28,7 +19,6 @@ function crc32(bytes: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Build a store-only zip from path → bytes. */
 export function zipWrite(files: Map<string, Uint8Array>): Uint8Array {
   const chunks: Uint8Array[] = [];
   const central: Uint8Array[] = [];
@@ -40,8 +30,8 @@ export function zipWrite(files: Map<string, Uint8Array>): Uint8Array {
 
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, LOCAL_SIG, true);
-    local.setUint16(4, 20, true); // version needed
-    local.setUint16(8, 0, true); // method: store
+    local.setUint16(4, 20, true);
+    local.setUint16(8, 0, true);
     local.setUint32(14, crc, true);
     local.setUint32(18, data.length, true);
     local.setUint32(22, data.length, true);
@@ -90,10 +80,8 @@ async function inflateRaw(data: Uint8Array, name: string): Promise<Uint8Array> {
   }
 }
 
-/** Read a zip into path → bytes (store + deflate entries). */
 export async function zipRead(buf: Uint8Array): Promise<Map<string, Uint8Array>> {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  // Find EOCD (scan back past any comment).
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65536); i--) {
     if (dv.getUint32(i, true) === EOCD_SIG) {
@@ -105,8 +93,6 @@ export async function zipRead(buf: Uint8Array): Promise<Map<string, Uint8Array>>
   const count = dv.getUint16(eocd + 10, true);
   let at = dv.getUint32(eocd + 16, true);
 
-  // Every offset is checked before it is read: `subarray` CLAMPS, so an over-long
-  // length would otherwise hand back a silently short file instead of failing.
   const fits = (start: number, len: number, what: string): void => {
     if (start < 0 || len < 0 || start + len > buf.length) throw new Error(`damaged backup: ${what}`);
   };
@@ -127,10 +113,6 @@ export async function zipRead(buf: Uint8Array): Promise<Map<string, Uint8Array>>
     fits(at + 46, nameLen + extraLen + commentLen, "the file list runs past the end of the zip");
     const name = dec.decode(buf.subarray(at + 46, at + 46 + nameLen));
 
-    // The local header's name/extra lengths can differ from the central
-    // directory's, so the data offset comes from the local header — but the
-    // sizes and the CRC come from the central directory, which is the copy a
-    // streamed zip (data descriptors) fills in correctly.
     fits(localAt, 30, `${name} is cut short`);
     if (dv.getUint32(localAt, true) !== LOCAL_SIG)
       throw new Error(`damaged backup: ${name} isn't where the zip says it is`);

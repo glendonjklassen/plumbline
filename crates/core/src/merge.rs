@@ -1,56 +1,21 @@
-//! Merge a backup into a device, so two devices' study data add together.
-//!
-//! A restore used to write the backup's files over the device's, so the same
-//! note or tag on both kept only the backup's copy. [`merge`] combines them
-//! instead, per kind of data:
-//!
-//! | Data | Same thing on both sides |
-//! |---|---|
-//! | notes | matched by id; the newer edit wins; different ids are all kept |
-//! | tags | matched by id (else name); members are a union; the newer tag names it |
-//! | weaves | matched by id (else name); links are a union |
-//! | threads, memory cards | the newer one wins, whole |
-//! | plans, devotional runs | done days are a union; a plan started again stands over its earlier run |
-//! | reading | per chapter: furthest reached, longest dwell, latest dates; the day ledger takes each day's larger count |
-//! | hymn favourites | a union, each star at its earlier stamp |
-//! | prayers | matched by id; the newer edit wins; days prayed are a union |
-//! | settings | the backup's, with both reading histories combined |
-//!
-//! Deletion records ([`crate::tombstone`]) from both sides are combined first,
-//! and anything a record is at least as new as is dropped — from the device as
-//! much as from the backup — so a restore neither resurrects what was deleted
-//! nor keeps what the other device deleted later.
-//!
-//! "Newer" compares the frozen `YYYY-MM-DDThh:mm:ssZ` stamps as strings, so it
-//! trusts each device's clock. Ties keep the device's copy.
-//!
-//! Works on raw JSON, so every field this build does not know survives a merge.
-//! A file it cannot read is never written over a readable one, and is kept
-//! where it is. Paths are home-relative (`notes/john-3-16-<id>.json`).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value};
 
 use crate::tombstone as tomb;
 
-/// Home-relative path → bytes.
 pub type Files = BTreeMap<String, Vec<u8>>;
 
-/// One side's files of one kind, borrowed.
 type Side<'a> = Vec<(&'a str, &'a [u8])>;
 
-/// How an array's elements are keyed for a union.
 type KeyOf = fn(&Value) -> Option<String>;
 
-/// What to do to the device's files.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Merged {
     pub write: Files,
     pub delete: Vec<String>,
 }
 
-/// Merge `incoming` (a backup) into `local` (the device). See the module docs.
 pub fn merge(local: &Files, incoming: &Files) -> Merged {
     let records_local = local.get(tomb::REL_PATH).map(|b| tomb::parse(b)).unwrap_or_default();
     let records_in = incoming.get(tomb::REL_PATH).map(|b| tomb::parse(b)).unwrap_or_default();
@@ -61,7 +26,6 @@ pub fn merge(local: &Files, incoming: &Files) -> Merged {
         out.put(tomb::REL_PATH.to_string(), tomb::to_bytes(&records));
     }
 
-    // Partition both sides by kind; anything unparsed falls to `other`.
     let mut buckets: BTreeMap<Kind, (Side, Side)> = BTreeMap::new();
     for (side, files) in [(0, local), (1, incoming)] {
         for (p, b) in files {
@@ -134,8 +98,6 @@ fn kind_of(path: &str) -> Kind {
     }
 }
 
-// ── output ───────────────────────────────────────────────────────────────────
-
 struct Out<'a> {
     local: &'a Files,
     write: Files,
@@ -143,8 +105,6 @@ struct Out<'a> {
 }
 
 impl Out<'_> {
-    /// Want `path` to hold `bytes`. Skipped when the device already holds the
-    /// same bytes or the same JSON, so a merge of identical sides writes nothing.
     fn put(&mut self, path: String, bytes: Vec<u8>) {
         self.delete.remove(&path);
         if let Some(have) = self.local.get(&path) {
@@ -157,7 +117,6 @@ impl Out<'_> {
     fn put_json(&mut self, path: String, v: &Value) {
         self.put(path, pretty(v));
     }
-    /// Want the device's `path` gone (a no-op if it does not have one).
     fn drop_local(&mut self, path: &str) {
         if self.local.contains_key(path) && !self.write.contains_key(path) {
             self.delete.insert(path.to_string());
@@ -184,7 +143,6 @@ fn str_of<'v>(v: &'v Value, key: &str) -> &'v str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-/// A JSON object with format `format`, or `None`.
 fn object_of(bytes: &[u8], format: &str) -> Option<Value> {
     let v: Value = serde_json::from_slice(bytes).ok()?;
     (v.is_object() && str_of(&v, "format") == format).then_some(v)
@@ -198,11 +156,6 @@ fn dir_of(path: &str) -> &str {
     path.rsplit_once('/').map(|(d, _)| d).unwrap_or("")
 }
 
-// ── fallback: whole files ────────────────────────────────────────────────────
-
-/// Whole-file union: a file on one side only is kept or taken; on both, the
-/// backup's copy wins, as a restore always has. `config` merges the reading
-/// history inside `config.json`.
 fn other(out: &mut Out, l: &[(&str, &[u8])], i: &[(&str, &[u8])], config: bool) {
     let lm: BTreeMap<&str, &[u8]> = l.iter().copied().collect();
     for (p, ib) in i {
@@ -221,16 +174,11 @@ fn other(out: &mut Out, l: &[(&str, &[u8])], i: &[(&str, &[u8])], config: bool) 
     }
 }
 
-/// The backup's settings, with both reading histories combined: the backup's
-/// first, then the device's entries it lacks, deduplicated by book and chapter
-/// and capped like the app caps it.
 fn config_json(local: &[u8], incoming: &[u8]) -> Option<Value> {
     let lv: Value = serde_json::from_slice(local).ok()?;
     let mut iv: Value = serde_json::from_slice(incoming).ok()?;
     let lh = lv.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
     let ih = iv.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
-    // The seating is part of what an entry is: a psalm read at church and the
-    // same psalm read on a Tuesday are two lines of history.
     let key = |e: &Value| {
         format!(
             "{}|{}|{}",
@@ -246,7 +194,6 @@ fn config_json(local: &[u8], incoming: &[u8]) -> Option<Value> {
             hist.push(e.clone());
         }
     }
-    // Capped as the app caps it: everyday entries, and each seating apart.
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     hist.retain(|e| {
         let slot = crate::config::named_slot(str_of(e, "slot"));
@@ -263,16 +210,11 @@ fn config_json(local: &[u8], incoming: &[u8]) -> Option<Value> {
     Some(iv)
 }
 
-/// Files of a known kind that did not parse go through here: kept where they
-/// are, never written over a readable file, taken from the backup only into an
-/// empty place.
 fn unparsed(out: &mut Out, local_paths: &BTreeSet<&str>, path: &str, bytes: &[u8]) {
     if !local_paths.contains(path) {
         out.put(path.to_string(), bytes.to_vec());
     }
 }
-
-// ── notes ────────────────────────────────────────────────────────────────────
 
 struct NoteItem<'a> {
     path: &'a str,
@@ -324,7 +266,6 @@ fn notes(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])],
             if winner.repr.format == crate::usernote::FORMAT && winner.path == path {
                 out.put(path.clone(), winner.bytes.to_vec());
             } else {
-                // A v1 note, or one at a stray path: written as v2 where it belongs.
                 let mut v: Value = serde_json::from_slice(winner.bytes).unwrap_or(Value::Null);
                 if let Some(o) = v.as_object_mut() {
                     o.insert("format".into(), Value::from(crate::usernote::FORMAT));
@@ -344,19 +285,12 @@ fn notes(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])],
     }
 }
 
-// ── tags, weaves, threads: named objects with an id ──────────────────────────
-
-/// How one kind of named object is merged.
 struct Named {
     dir: &'static str,
     format: &'static str,
     fallback_slug: &'static str,
     record: fn(&str) -> String,
-    /// The array whose elements are a union, and how an element is keyed.
-    /// `None`: the newer object wins whole.
     union: Option<(&'static str, KeyOf)>,
-    /// For tags: an element removed is recorded, and the record checked
-    /// against the element's `added`.
     element_record: Option<fn(&str, &str) -> String>,
 }
 
@@ -385,7 +319,6 @@ const NAMED_THREAD: Named = Named {
     element_record: None,
 };
 
-/// An undirected link: its two ends in order, with their spans, and its label.
 fn link_key(l: &Value) -> Option<String> {
     let (a, b) = (str_of(l, "a"), str_of(l, "b"));
     let (sa, sb) = (l.get("spanA").cloned().unwrap_or(Value::Null), l.get("spanB").cloned().unwrap_or(Value::Null));
@@ -429,13 +362,6 @@ fn named(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])],
             None => unparsed(out, &local_paths, p, b),
         }
     }
-    // Pair each incoming object with a local one: by identity, else by the file
-    // it would occupy (the same name, so the same thing to a reader). Among
-    // several candidates — a device can hold two files with one id after a
-    // rename met a restored copy of the old name (`store::resolve_duplicate_ids`)
-    // — the NEWEST is the pair, as it is the one load shows. Pairing the stale
-    // copy would let a backup older than the newest win against the stale one
-    // and then be written over the newest's file.
     let mut pairs: Vec<(Option<usize>, Option<usize>)> = Vec::new();
     let mut taken = vec![false; locals.len()];
     let newest = |taken: &[bool], pred: &dyn Fn(&Obj) -> bool| -> Option<usize> {
@@ -470,7 +396,6 @@ fn named(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])],
             (Some(a), Some(b)) => b.updated() > a.updated(),
         };
         let base = if take_incoming { io.unwrap() } else { lo.unwrap() };
-        // Deleted, under its id or (written before ids) its name?
         let ids: BTreeSet<String> =
             [lo, io].into_iter().flatten().flat_map(|o| [o.identity(), o.name_identity()]).collect();
         if ids.iter().any(|id| tomb::kills(records, &(k.record)(id), base.updated())) {
@@ -511,7 +436,6 @@ fn named(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])],
             }
         }
         let path = if take_incoming {
-            // The backup's name for it, placed as this build would name the file.
             format!("{}/{}.json", k.dir, crate::store::slug(str_of(&v, "name"), k.fallback_slug))
         } else {
             lo.unwrap().path.to_string()
@@ -531,8 +455,6 @@ fn named(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])],
     }
 }
 
-/// Suggested weaves: whole files, the device's copy when both have one, and a
-/// rejected (or approved) suggestion stays gone.
 fn suggested(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])], i: &[(&str, &[u8])]) {
     for (p, _) in l {
         if records.contains_key(&tomb::suggested(file_name(p))) {
@@ -547,9 +469,6 @@ fn suggested(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8
     }
 }
 
-// ── memory cards ─────────────────────────────────────────────────────────────
-
-/// When a card last saw any activity: its latest review, else its creation.
 fn card_activity(v: &Value) -> String {
     let mut latest = str_of(v, "created").to_string();
     for r in v.get("reviews").and_then(Value::as_array).into_iter().flatten() {
@@ -592,8 +511,6 @@ fn memory(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])]
     }
 }
 
-// ── plans and devotional runs: done days are a union ─────────────────────────
-
 fn runs(
     out: &mut Out,
     records: &BTreeMap<String, String>,
@@ -612,8 +529,6 @@ fn runs(
         let iv = im.get(p).and_then(|b| object_of(b, format));
         match (lv, iv) {
             (None, None) => {
-                // Neither side is a run this build reads — a devotional booklet,
-                // say. The device's copy stays; the backup's fills a gap.
                 if let Some(b) = im.get(p) {
                     unparsed(out, &local_paths, p, b);
                 }
@@ -630,12 +545,6 @@ fn runs(
                     }
                     continue;
                 };
-                // Two runs of one plan (v0.97.0): a plan started again keeps
-                // its file and counts reading from the day it began again
-                // (`countFrom`). The run counting from the later day stands
-                // whole; a union would hand it the days of the run it
-                // replaced. `started` cannot tell them apart: two devices
-                // following one plan each started it at their own moment.
                 if str_of(&lv, "countFrom") != str_of(&iv, "countFrom") {
                     if str_of(&iv, "countFrom") > str_of(&lv, "countFrom") {
                         out.put(p.to_string(), im[p].to_vec());
@@ -652,8 +561,6 @@ fn runs(
                 days.dedup();
                 let o = v.as_object_mut().unwrap();
                 o.insert("done".into(), Value::from(days));
-                // The plan's look (icon, colour; v0.84.0): the device's choice
-                // stands, and the backup's fills a device that never chose.
                 for key in ["icon", "color"] {
                     if !o.contains_key(key) {
                         if let Some(x) = iv.get(key) {
@@ -710,8 +617,6 @@ fn runs(
     }
 }
 
-// ── reading ──────────────────────────────────────────────────────────────────
-
 fn reading(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])], i: &[(&str, &[u8])]) {
     let fmt = crate::reading::FORMAT;
     let local_paths: BTreeSet<&str> = l.iter().map(|(p, _)| *p).collect();
@@ -722,9 +627,6 @@ fn reading(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])
         let lv: Option<Value> = lm.get(p).and_then(|b| serde_json::from_slice(b).ok());
         let iv: Option<Value> = im.get(p).and_then(|b| serde_json::from_slice(b).ok());
         if file_name(p) == crate::reading::LEDGER_FILE {
-            // The day ledger: each day's larger count. Not the sum — a backup
-            // restored twice would double every day — so two devices reading
-            // different chapters on one day under-count, and never over.
             let lv = lm.get(p).and_then(|b| crate::reading::parse_ledger(b));
             let iv = im.get(p).and_then(|b| crate::reading::parse_ledger(b));
             match (lv, iv) {
@@ -746,7 +648,6 @@ fn reading(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])
             continue;
         }
         if file_name(p) == "_since.json" {
-            // When the reader started: the earlier of the two.
             match (&lv, &iv) {
                 (Some(a), Some(b)) if str_of(b, "since") < str_of(a, "since") && !str_of(b, "since").is_empty() => {
                     out.put(p.to_string(), im[p].to_vec())
@@ -791,12 +692,6 @@ fn reading(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])
     }
 }
 
-// ── hymn favourites ──────────────────────────────────────────────────────────
-
-/// One file, a map of hymn id → stamp. The union of both sides, each star at
-/// its earlier stamp (the first device to star it is when it was starred), minus
-/// any star a deletion record is at least as new as — so a hymn unstarred on the
-/// phone after the laptop starred it stays unstarred.
 fn hymn_favourites(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])], i: &[(&str, &[u8])]) {
     let path = crate::hymnal::FAVOURITES_REL_PATH;
     let lm = l.iter().find(|(p, _)| *p == path).map(|(_, b)| crate::hymnal::parse_favourites(b));
@@ -819,12 +714,6 @@ fn hymn_favourites(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str
     out.put(path.to_string(), crate::hymnal::favourites_to_bytes(&merged));
 }
 
-// ── prayers ──────────────────────────────────────────────────────────────────
-
-/// One file per prayer, `prayers/<id>.json`, so a path is an identity. The
-/// newer edit wins whole — title and answer — and the days prayed are
-/// the union of both sides, since marking a day is not an edit and stamps
-/// nothing. A deleted prayer stays deleted unless it was edited afterwards.
 fn prayers(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])], i: &[(&str, &[u8])]) {
     let fmt = crate::prayer::FORMAT;
     let local_paths: BTreeSet<&str> = l.iter().map(|(p, _)| *p).collect();
@@ -850,7 +739,6 @@ fn prayers(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])
             out.drop_local(p);
             continue;
         }
-        // The device holds something here this build cannot read: it stays.
         if take_incoming && loser.is_none() && lm.contains_key(p) {
             continue;
         }
@@ -872,11 +760,6 @@ fn prayers(out: &mut Out, records: &BTreeMap<String, String>, l: &[(&str, &[u8])
     }
 }
 
-/// One chapter read on two devices: the most passes and the latest dates. The
-/// pass under way — `reached` and `dwell` — and every other key come whole from
-/// the record touched later. Maxing the pass state instead would graft a stale
-/// partial pass onto one the other device has since completed (and reset), and
-/// the next short read would complete it a second time.
 fn merge_chapter(a: &Value, b: &Value) -> Value {
     let rank = |v: &Value| {
         (
@@ -886,8 +769,6 @@ fn merge_chapter(a: &Value, b: &Value) -> Value {
             v.get("reached").and_then(Value::as_u64).unwrap_or(0),
         )
     };
-    // Ties fall to the further pass, so the result does not depend on which
-    // device restored which.
     let later = if rank(b) > rank(a) { b } else { a };
     let mut out = later.clone();
     let o = out.as_object_mut().unwrap();
@@ -901,6 +782,22 @@ fn merge_chapter(a: &Value, b: &Value) -> Value {
         if !m.is_empty() {
             o.insert(k.into(), Value::from(m));
         }
+    }
+    let pass = |v: &Value| (str_of(v, "lastRead").to_string(), v.get("reads").and_then(Value::as_u64).unwrap_or(0));
+    let verses = |v: &Value| -> Vec<u64> {
+        v.get("perVerse")
+            .and_then(Value::as_array)
+            .map(|l| l.iter().map(|n| n.as_u64().unwrap_or(0)).collect())
+            .unwrap_or_default()
+    };
+    let (va, vb) = (verses(a), verses(b));
+    if pass(a) == pass(b) && !va.is_empty() && !vb.is_empty() {
+        let both: Vec<Value> = (0..va.len().max(vb.len()))
+            .map(|i| Value::from(va.get(i).copied().unwrap_or(0).max(vb.get(i).copied().unwrap_or(0))))
+            .collect();
+        o.insert("perVerse".into(), Value::Array(both));
+        let reached = [a, b].iter().filter_map(|v| v.get("reached").and_then(Value::as_u64)).max().unwrap_or(0);
+        o.insert("reached".into(), Value::from(reached));
     }
     out
 }

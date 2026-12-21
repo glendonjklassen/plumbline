@@ -1,12 +1,3 @@
-//! The 1769 KJV translators' margin notes (`kjv-notes.jsonl`).
-//!
-//! One JSON object per line — `{"b":OSIS,"c":ch,"v":vs,"note":text}` — with no
-//! header (unlike the corpus). Ported from overlay `Config.loadNotes`: lines
-//! that don't decode are skipped, a missing file yields no notes (they are
-//! optional), and multiple notes on one verse keep their file order. The result
-//! feeds `search::run_search` (notes are its last-searched tier) and the
-//! reader's per-verse note display.
-
 use std::path::Path;
 
 use serde::Deserialize;
@@ -23,8 +14,6 @@ struct NoteRec {
     note: String,
 }
 
-/// Load notes from `kjv-notes.jsonl`. A missing file is **not** an error —
-/// notes are optional — and yields an empty map; other I/O errors propagate.
 pub fn load_notes(path: impl AsRef<Path>) -> Result<Notes, Error> {
     let path = path.as_ref();
     match std::fs::read_to_string(path) {
@@ -34,8 +23,6 @@ pub fn load_notes(path: impl AsRef<Path>) -> Result<Notes, Error> {
     }
 }
 
-/// Parse notes from an in-memory JSONL string. Lines that don't decode as a
-/// note record are skipped; notes on the same verse keep their file order.
 pub fn notes_from_str(raw: &str) -> Notes {
     let mut notes: Notes = Notes::new();
     for line in raw.lines() {
@@ -67,9 +54,7 @@ mod tests {
     #[test]
     fn parses_groups_and_skips_bad_lines() {
         let notes = notes_from_str(SAMPLE);
-        // Two verses have notes; the blank + garbage lines are skipped.
         assert_eq!(notes.len(), 2);
-        // Multiple notes on one verse keep file order.
         let gen = notes.get(&VRef::new("Gen", 1, 4)).unwrap();
         assert_eq!(gen, &["first note on 1:4", "second note on 1:4"]);
         assert_eq!(notes.get(&VRef::new("John", 3, 16)).unwrap().len(), 1);

@@ -1,14 +1,3 @@
-//! Encrypted backups over the ABI: seal bytes under a phrase, open them again,
-//! and make a phrase. Pure functions of their arguments — no engine, no home —
-//! so a shell can back up before, or without, an engine.
-//!
-//! The format is age (`plumbline_core::backup`): a reader with the `age` CLI
-//! and their phrase can open the file without this app.
-//!
-//! Byte buffers come back caller-owned with their length written through
-//! `out_len`; free them with [`plumbline_bytes_free`]. Strings follow the usual
-//! rule ([`plumbline_string_free`](crate::plumbline_string_free)).
-
 use std::ffi::c_char;
 use std::ptr;
 
@@ -16,16 +5,9 @@ use plumbline_core::backup;
 
 use crate::{guard, opt_str, out_string};
 
-/// Random bytes [`plumbline_backup_encrypt`] needs from the shell's CSPRNG.
-/// (A literal, not the core's name: cbindgen cannot evaluate a path, and a test
-/// below keeps the two equal.)
 pub const PLUMBLINE_BACKUP_ENTROPY_LEN: usize = 48;
-/// Random bytes [`plumbline_backup_phrase`] needs from the shell's CSPRNG.
 pub const PLUMBLINE_BACKUP_PHRASE_ENTROPY_LEN: usize = 8;
 
-/// Errors cross as JSON `{kind, message}`. `kind` is one of `entropy`,
-/// `notEncrypted`, `wrongPhrase`, `damaged`: a shell asks for the phrase again
-/// on `wrongPhrase` and reports the others in `message`'s words.
 fn err_json(e: &backup::Error) -> *mut c_char {
     use backup::Error::*;
     let kind = match e {
@@ -38,10 +20,6 @@ fn err_json(e: &backup::Error) -> *mut c_char {
     out_string(format!(r#"{{"kind":"{kind}","message":{message}}}"#))
 }
 
-/// A borrowed byte argument; null or zero-length is the empty slice.
-///
-/// # Safety
-/// `p` points at `n` readable bytes for the call, or is null.
 unsafe fn bytes_in<'a>(p: *const u8, n: usize) -> &'a [u8] {
     if p.is_null() || n == 0 {
         &[]
@@ -50,20 +28,12 @@ unsafe fn bytes_in<'a>(p: *const u8, n: usize) -> &'a [u8] {
     }
 }
 
-/// Hand a buffer to the caller, its length through `out_len` (checked non-null by
-/// the entry point).
 unsafe fn bytes_out(v: Vec<u8>, out_len: *mut usize) -> *mut u8 {
     let b = v.into_boxed_slice();
     unsafe { *out_len = b.len() };
     Box::into_raw(b) as *mut u8
 }
 
-/// Free a buffer returned by [`plumbline_backup_encrypt`] or
-/// [`plumbline_backup_decrypt`]. `len` is the length that call reported. Null is
-/// a no-op.
-///
-/// # Safety
-/// `ptr`/`len` came from one of those calls and are freed once.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_bytes_free(ptr: *mut u8, len: usize) {
     if !ptr.is_null() {
@@ -71,13 +41,6 @@ pub unsafe extern "C" fn plumbline_bytes_free(ptr: *mut u8, len: usize) {
     }
 }
 
-/// Seal `data` under `phrase` as an age file. `entropy` is at least
-/// [`PLUMBLINE_BACKUP_ENTROPY_LEN`] bytes from a CSPRNG, fresh for every call.
-/// Returns the file, its length in `*out_len`; null with `*out_err` set (JSON,
-/// see above) on failure. `out_len` must not be null.
-///
-/// # Safety
-/// Pointers are valid for the call; `phrase` is NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_backup_encrypt(
     data: *const u8,
@@ -110,12 +73,6 @@ pub unsafe extern "C" fn plumbline_backup_encrypt(
     })
 }
 
-/// Open an age file sealed with `phrase`. Returns the plaintext, its length in
-/// `*out_len`; null with `*out_err` set on failure — `kind: "wrongPhrase"` is
-/// the one to ask again on. `out_len` must not be null.
-///
-/// # Safety
-/// Pointers are valid for the call; `phrase` is NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_backup_decrypt(
     data: *const u8,
@@ -145,12 +102,6 @@ pub unsafe extern "C" fn plumbline_backup_decrypt(
     })
 }
 
-/// Five words for a new backup phrase, from at least
-/// [`PLUMBLINE_BACKUP_PHRASE_ENTROPY_LEN`] bytes of CSPRNG output. Null if the
-/// entropy is short. Caller-freed.
-///
-/// # Safety
-/// `entropy` points at `entropy_len` readable bytes, or is null.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_backup_phrase(entropy: *const u8, entropy_len: usize) -> *mut c_char {
     guard(ptr::null_mut(), || match backup::phrase(unsafe { bytes_in(entropy, entropy_len) }) {
@@ -159,26 +110,11 @@ pub unsafe extern "C" fn plumbline_backup_phrase(entropy: *const u8, entropy_len
     })
 }
 
-/// 1 if `data` is an age file (an encrypted backup), 0 if not (a plain zip, say).
-///
-/// # Safety
-/// `data` points at `len` readable bytes, or is null.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_backup_is_encrypted(data: *const u8, len: usize) -> i32 {
     guard(0, || backup::is_encrypted(unsafe { bytes_in(data, len) }) as i32)
 }
 
-/// Merge a backup into this device's study data (`plumbline_core::merge`), so
-/// two devices' data add together rather than the backup's copy winning.
-///
-/// `request` is `{"local":{path:text}, "incoming":{path:text}}` — home-relative
-/// paths (`notes/…`, `tags/…`) and each file's UTF-8 text, the device's and the
-/// backup's. Answers `{"write":{path:text}, "delete":[path]}`: what to write over
-/// the device and what to remove from it. Null only when `request` is not that
-/// JSON.
-///
-/// # Safety
-/// `request` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_backup_merge_json(request: *const c_char) -> *mut c_char {
     use std::collections::BTreeMap;
@@ -248,7 +184,6 @@ mod tests {
         assert_eq!(unsafe { bytes_in(opened, out_len) }, plain);
         unsafe { plumbline_bytes_free(opened, out_len) };
 
-        // The wrong phrase names itself, so the shell knows to ask again.
         let wrong = CString::new("harbor pencil olive drum acorn").unwrap();
         let none = unsafe { plumbline_backup_decrypt(sealed, len, wrong.as_ptr(), &mut out_len, &mut err) };
         assert!(none.is_null());
@@ -257,7 +192,6 @@ mod tests {
         assert!(e["message"].as_str().unwrap().contains("phrase"));
         unsafe { plumbline_bytes_free(sealed, len) };
 
-        // A plain zip handed to decrypt is not an encrypted backup.
         let mut err: *mut c_char = ptr::null_mut();
         let none =
             unsafe { plumbline_backup_decrypt(plain.as_ptr(), plain.len(), phrase.as_ptr(), &mut out_len, &mut err) };
@@ -265,7 +199,6 @@ mod tests {
         let e: serde_json::Value = serde_json::from_str(&take(err).unwrap()).unwrap();
         assert_eq!(e["kind"], "notEncrypted");
 
-        // Short entropy is refused rather than used.
         let mut err: *mut c_char = ptr::null_mut();
         let none = unsafe {
             plumbline_backup_encrypt(
@@ -282,7 +215,6 @@ mod tests {
         let e: serde_json::Value = serde_json::from_str(&take(err).unwrap()).unwrap();
         assert_eq!(e["kind"], "entropy");
 
-        // Nulls are tolerated, not dereferenced.
         unsafe { plumbline_bytes_free(ptr::null_mut(), 0) };
         assert!(unsafe {
             plumbline_backup_encrypt(

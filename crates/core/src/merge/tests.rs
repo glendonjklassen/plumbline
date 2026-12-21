@@ -5,7 +5,6 @@ fn files(entries: &[(&str, Value)]) -> Files {
     entries.iter().map(|(p, v)| (p.to_string(), pretty(v))).collect()
 }
 
-/// The device after the merge is applied.
 fn apply(local: &Files, m: &Merged) -> Files {
     let mut out = local.clone();
     for p in &m.delete {
@@ -17,7 +16,6 @@ fn apply(local: &Files, m: &Merged) -> Files {
     out
 }
 
-/// Files compared as JSON, so key order and whitespace do not matter.
 fn as_json(f: &Files) -> BTreeMap<String, Value> {
     f.iter().map(|(p, b)| (p.clone(), serde_json::from_slice(b).unwrap_or(Value::Null))).collect()
 }
@@ -60,20 +58,17 @@ fn the_same_note_edited_keeps_the_newer_edit_either_way_round() {
 #[test]
 fn a_note_deleted_on_one_device_stays_deleted_and_one_written_after_survives() {
     let (tp, tv) = tombs(&[("note:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "2026-04-01T00:00:00Z")]);
-    // The device still has it; the backup records its deletion.
     let device = files(&[(&note_path(A), note(A, "John 3:16", "old", "2026-02-01T00:00:00Z"))]);
     let backup = files(&[(&tp, tv.clone())]);
     let after = apply(&device, &merge(&device, &backup));
     assert!(!after.contains_key(&note_path(A)), "the deletion did not reach the device");
     assert!(after.contains_key(tomb::REL_PATH), "the record must travel too, or the next merge resurrects it");
 
-    // The other way round: the device deleted it, the backup is older.
     let device = files(&[(&tp, tv.clone())]);
     let backup = files(&[(&note_path(A), note(A, "John 3:16", "old", "2026-02-01T00:00:00Z"))]);
     let after = apply(&device, &merge(&device, &backup));
     assert!(!after.contains_key(&note_path(A)), "an older backup resurrected a deleted note");
 
-    // Written again after the deletion: it is a new life, and it stays.
     let backup = files(&[(&note_path(A), note(A, "John 3:16", "again", "2026-05-01T00:00:00Z"))]);
     let after = apply(&device, &merge(&device, &backup));
     assert!(after.contains_key(&note_path(A)));
@@ -102,7 +97,6 @@ fn a_v1_note_meets_its_own_v2_edit_and_the_verse_holds_it_once() {
 
 #[test]
 fn a_backup_v1_note_beside_a_different_device_note_on_the_verse_is_kept_as_v2() {
-    // Same verse, same v1 path, different notes (different creation): both stay.
     let mine = json!({"format":"pure-note-v1","ref":"John 3:16","text":"mine","created":"2025-01-01T00:00:00Z","updated":"2025-01-01T00:00:00Z"});
     let theirs = json!({"format":"pure-note-v1","ref":"John 3:16","text":"theirs","created":"2025-06-01T00:00:00Z","updated":"2025-06-01T00:00:00Z"});
     let device = files(&[("notes/john-3-16.json", mine)]);
@@ -189,17 +183,38 @@ fn reading_in_one_book_on_two_devices_adds_up_by_chapter() {
     let after = as_json(&apply(&phone, &merge(&phone, &laptop)));
     let ch = after["reading/gen.json"]["chapters"].as_array().unwrap().clone();
     assert_eq!(ch.iter().map(|c| c["c"].as_u64().unwrap()).collect::<Vec<_>>(), [1, 2, 3]);
-    // The pass under way is the later device's, whole.
     assert_eq!(ch[1]["reached"], 20);
     assert_eq!(ch[1]["dwell"], 10.0);
     assert_eq!(ch[1]["touched"], "2026-01-05");
 }
 
 #[test]
+fn one_pass_read_on_two_devices_keeps_what_either_saw_of_each_verse() {
+    let phone = files(&[(
+        "reading/gen.json",
+        book(json!([{"c":2,"reached":2,"dwell":4.0,"touched":"2026-01-02","perVerse":[1000,400]}])),
+    )]);
+    let tablet = files(&[(
+        "reading/gen.json",
+        book(json!([{"c":2,"reached":4,"dwell":3.0,"touched":"2026-01-05","perVerse":[0,700,0,1000]}])),
+    )]);
+    for (here, there) in [(&phone, &tablet), (&tablet, &phone)] {
+        let after = as_json(&apply(here, &merge(here, there)));
+        let ch = &after["reading/gen.json"]["chapters"][0];
+        assert_eq!(ch["perVerse"], json!([1000, 700, 0, 1000]));
+        assert_eq!(ch["reached"], 4);
+        assert_eq!(ch["touched"], "2026-01-05");
+    }
+    let finished = files(&[(
+        "reading/gen.json",
+        book(json!([{"c":2,"lastRead":"2026-01-03","touched":"2026-01-05","reached":1,"dwell":1.0,"perVerse":[500]}])),
+    )]);
+    let after = as_json(&apply(&phone, &merge(&phone, &finished)));
+    assert_eq!(after["reading/gen.json"]["chapters"][0]["perVerse"], json!([500]));
+}
+
+#[test]
 fn a_completed_pass_is_not_given_back_a_stale_partial_one() {
-    // The laptop finished the chapter (its pass reset to nothing); the phone still
-    // holds an older pass, half done. Maxing them would hand the finished chapter
-    // a half-done pass, and the next short read would count a second completion.
     let phone =
         files(&[("reading/gen.json", book(json!([{"c":1,"reached":20,"dwell":100.0,"touched":"2026-01-01"}])))]);
     let laptop = files(&[("reading/gen.json", book(json!([{"c":1,"lastRead":"2026-01-03","touched":"2026-01-03"}])))]);
@@ -214,10 +229,6 @@ fn a_completed_pass_is_not_given_back_a_stale_partial_one() {
 
 #[test]
 fn a_backup_never_overwrites_the_newest_copy_of_a_renamed_tag() {
-    // The device holds the tag twice under one id — the renamed file (newest) and a
-    // restored copy of the old name (stale). The backup sits between the two. It must
-    // lose to the newest, not beat the stale copy and land on the newest's file.
-    // The stale copy's path sorts FIRST, which is the order the old pairing took.
     let stale = tag(A, "amazing grace", "2026-01-01T00:00:00Z", &[("John 3:16", "t1")]);
     let newest = tag(A, "favour", "2026-03-01T00:00:00Z", &[("John 3:16", "t1"), ("Eph 2:8", "t2")]);
     let between = tag(A, "favour", "2026-02-01T00:00:00Z", &[("John 3:16", "t1")]);
@@ -230,7 +241,6 @@ fn a_backup_never_overwrites_the_newest_copy_of_a_renamed_tag() {
 
 #[test]
 fn a_member_removed_and_added_back_in_the_same_second_stays() {
-    // One-second stamps: the record and the re-add tie. A tie is the re-add.
     let key = tomb::tag_member(A, "verse:John 3:16");
     let (tp, tv) = tombs(&[(key.as_str(), "2026-04-01T10:00:00Z")]);
     let device = files(&[
@@ -260,8 +270,6 @@ fn a_plan_followed_on_two_devices_has_both_devices_days_done() {
     assert_eq!(after["plans/bible-year.json"]["done"], json!([1, 2, 3]));
 }
 
-/// Fails without the rule: the union gave the new run days 1 to 3 of the run
-/// it replaced, whichever side held the new run.
 #[test]
 fn a_plan_started_again_does_not_take_back_the_days_of_its_earlier_run() {
     let first = json!({"format":"plumbline-plan-v1","id":"nt-90","kind":"schedule","started":"2026-01-01T08:00:00Z","done":[1, 2, 3]});
@@ -281,7 +289,6 @@ fn a_plan_keeps_the_devices_look_and_takes_the_backups_where_it_had_none() {
         v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         v
     };
-    // The device chose an icon; the backup chose an icon and a colour.
     let device = files(&[("plans/nt-90.json", plan(json!({"icon":"star"})))]);
     let backup = files(&[("plans/nt-90.json", plan(json!({"icon":"heart","color":"rose"})))]);
     let after = as_json(&apply(&device, &merge(&device, &backup)));
@@ -325,8 +332,6 @@ fn an_unreadable_backup_file_never_replaces_a_readable_one() {
     assert_eq!(after, device);
 }
 
-/// The CRDT properties, on a pair of devices that disagree about everything
-/// that merges symmetrically (settings excluded: the backup's win by design).
 #[test]
 fn merging_is_order_free_and_safe_to_repeat() {
     let (tp, tv) = tombs(&[("note:cccccccccccccccccccccccccccccccc", "2026-03-01T00:00:00Z")]);
@@ -359,7 +364,6 @@ fn hymn_favourites_union_and_honour_an_unstar() {
         json!({"format": crate::hymnal::FAVOURITES_FORMAT,
                "favourites": entries.iter().map(|(k, v)| (k.to_string(), Value::from(*v))).collect::<Map<_, _>>()})
     };
-    // Each device starred one hymn; the laptop starred the phone's hymn too, later.
     let phone = files(&[(path, favs(&[("amazing-grace", "2026-01-01T00:00:00Z")]))]);
     let laptop = files(&[(
         path,
@@ -370,8 +374,6 @@ fn hymn_favourites_union_and_honour_an_unstar() {
     assert_eq!(got["amazing-grace"], "2026-01-01T00:00:00Z", "the earlier star is when it was starred");
     assert_eq!(got["ein-feste-burg"], "2026-01-03T00:00:00Z", "a union: the laptop's star arrives");
 
-    // The phone unstarred Amazing Grace after the laptop starred it: the record
-    // wins, from either side.
     let (tp, tv) = tombs(&[(&tomb::hymn_favourite("amazing-grace"), "2026-01-06T00:00:00Z")]);
     let mut phone_unstarred = files(&[(path, favs(&[]))]);
     phone_unstarred.insert(tp, pretty(&tv));
@@ -380,7 +382,6 @@ fn hymn_favourites_union_and_honour_an_unstar() {
     assert!(got.get("amazing-grace").is_none(), "unstarred stays unstarred: {got}");
     assert_eq!(got["ein-feste-burg"], "2026-01-03T00:00:00Z");
 
-    // Identical sides write nothing.
     assert_eq!(merge(&laptop, &laptop), Merged::default());
 }
 
@@ -398,7 +399,6 @@ fn the_day_ledger_takes_each_days_larger_count() {
     assert_eq!(days["2026-01-01"], json!({"w": 100, "c": 2}));
     assert_eq!(days["2026-01-02"], json!({"w": 500, "c": 4}), "the larger, not the sum");
     assert_eq!(days["2026-01-03"], json!({"w": 20, "c": 1}));
-    // Restoring the same backup again changes nothing.
     let again = files(&after.iter().map(|(p, v)| (p.as_str(), v.clone())).collect::<Vec<_>>());
     assert_eq!(merge(&again, &laptop), Merged::default());
 }
@@ -417,8 +417,6 @@ fn prayers_take_the_newer_edit_union_the_days_prayed_and_stay_deleted() {
         v
     };
     let path = format!("prayers/{A}.json");
-    // The phone prayed on the 2nd; the laptop prayed on the 3rd and then marked
-    // it answered, which is the later edit.
     let phone = files(&[(&path, prayer("Anna", "2026-01-01T00:00:00Z", &["2026-01-02"], None))]);
     let laptop =
         files(&[(&path, prayer("Anna's surgery", "2026-01-04T00:00:00Z", &["2026-01-03"], Some("2026-01-04")))]);
@@ -431,7 +429,6 @@ fn prayers_take_the_newer_edit_union_the_days_prayed_and_stay_deleted() {
     assert_eq!(as_json(&ab), as_json(&ba), "the result depends on which device restored which");
     assert_eq!(merge(&ab, &laptop), Merged::default(), "restoring the same backup twice changed something");
 
-    // A prayer only the backup has arrives; one only the device has stays.
     let other = format!("prayers/{B}.json");
     let mut theirs = prayer("A new job", "2026-01-02T00:00:00Z", &[], None);
     theirs["id"] = json!(B);
@@ -439,17 +436,13 @@ fn prayers_take_the_newer_edit_union_the_days_prayed_and_stay_deleted() {
     let after = apply(&phone, &merge(&phone, &backup));
     assert!(after.contains_key(&path) && after.contains_key(&other));
 
-    // Deleted on the phone after the laptop's last edit: the backup does not
-    // bring it back, and a device still holding it lets it go.
     let (tp, tv) = tombs(&[(&tomb::prayer(A), "2026-01-05T00:00:00Z")]);
     let deleted = files(&[(&tp, tv)]);
     assert!(!apply(&deleted, &merge(&deleted, &laptop)).contains_key(&path), "a restore resurrected a deleted prayer");
     assert!(!apply(&laptop, &merge(&laptop, &deleted)).contains_key(&path), "the other device's delete was ignored");
-    // Edited after the deletion, it is a prayer again.
     let later = files(&[(&path, prayer("Anna", "2026-01-06T00:00:00Z", &[], None))]);
     assert!(apply(&deleted, &merge(&deleted, &later)).contains_key(&path));
 
-    // A file this build cannot read is never written over a readable one.
     let junk: Files = [(path.clone(), b"{not json".to_vec())].into_iter().collect();
     assert_eq!(merge(&phone, &junk), Merged::default());
     assert_eq!(merge(&junk, &phone), Merged::default(), "an unreadable file on the device was written over");

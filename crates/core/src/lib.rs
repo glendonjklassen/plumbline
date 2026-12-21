@@ -1,11 +1,3 @@
-//! `plumbline-core` — Plumbline's pure, headless domain core.
-//!
-//! A Rust port of the study logic in the Haskell `overlay` app: the canon,
-//! verse references, the tokenized KJV corpus, Strong's dictionary +
-//! concordance, multi-tier search, and the weave graph. No UI, no rendering, no
-//! I/O beyond loading data files; everything here is deterministic, so the
-//! shell and the FFI layer duplicate no study logic.
-
 pub mod akjv;
 pub mod backup;
 pub mod canon;
@@ -30,6 +22,7 @@ pub mod reference;
 pub mod renderings;
 pub mod search;
 pub mod session_slot;
+pub mod standing;
 pub mod store;
 pub mod strongs;
 pub mod tag;
@@ -43,7 +36,6 @@ pub mod weave;
 pub use corpus::{Corpus, Token, Verse};
 pub use reference::VRef;
 
-/// The crate's error type. Loaders return this; pure functions don't fail.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("i/o error reading {path}: {source}")]

@@ -176,13 +176,10 @@ zips restore as before.
 ## Data provenance
 
 The KJV (public domain) comes from eBible.org's Strong's-tagged SWORD module;
-Strong's from Open Scriptures (CC-BY-SA). The other Bibles: Luther
-1912 via The Unbound Bible with Zefania Strong's tags, Reina-Valera 1909 and
+Strong's from Open Scriptures (CC-BY-SA). The other Bibles are Luther 1912 via The Unbound Bible with Zefania Strong's tags, Reina-Valera 1909 and
 Smith & Van Dyck 1865 via eBible.org, the Ostervald and both editions of the
 1919 Chinese Union Version via open-bibles, and the Punjabi and Hindi Bibles
-from Free Bibles India (CC BY-SA 4.0) — the rest public domain. The German and
-Spanish dictionary definitions are machine translations of Strong's, and say
-so in the app. Scripture renders in EB Garamond (OFL), with per-script faces
+from Free Bibles India (CC BY-SA 4.0) — the rest public domain. Scripture renders in EB Garamond (OFL), with per-script faces
 (Amiri, Noto Serif) bundled the same way. Full credits and licenses, file by
 file: **[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md)**.
 

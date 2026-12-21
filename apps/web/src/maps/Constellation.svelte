@@ -1,10 +1,4 @@
 <script lang="ts">
-  // Constellation (manifest §Constellation popup): lanes/nodes/edges arrive
-  // as fractions from plumbline_engine_constellation_json; the shell maps to the
-  // same pixel constants as GTK/WinUI (plotLeft 162, topPad 18, gutter 150,
-  // node 1.4+2.4·size) so all shells place a node alike. Hit priority
-  // node > edge > pin-gutter; node navigates (stays open), edge opens the
-  // compare card (closes), gutter toggles the pin.
   import MapFrame from "./MapFrame.svelte";
   import { getSession } from "../state/session.svelte";
   import type { ZoomState } from "./zoomable";
@@ -22,10 +16,6 @@
 
   const model = $derived.by(() => {
     void s.studyEpoch;
-    // $state.snapshot, not `pins`: an rune-backed array is a Proxy, and the
-    // engine call ends in postMessage, which cannot structured-clone one
-    // ("DataCloneError: [object Array] could not be cloned"). Every fetch failed,
-    // so the model stayed null and the frame sat on "— building —" for good.
     return s.q("constellation", page, $state.snapshot(pins));
   });
 
@@ -75,7 +65,6 @@
     nodePos = [];
     edgePos = [];
 
-    // Canon ruler + OT/NT seam.
     const seg = s.q("canonSegments");
     if (!seg) return;
     const n = seg.segments.at(-1).last + 1;
@@ -97,7 +86,6 @@
     m.lanes.forEach((lane: any, li: number) => {
       const color = COLORS[li % COLORS.length];
       const yOfLane = (frac: number) => TOP_PAD + (li + frac) * laneH;
-      // Pin gutter marker + lane name (≤22 chars).
       const py = yOfLane(0.5);
       if (lane.pinned) {
         ctx.fillStyle = "#9e7d38";
@@ -165,7 +153,6 @@
   function pointSegDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
     const dx = x2 - x1;
     const dy = y2 - y1;
-    // `along`, not `t`: `t` is the catalogue lookup in every component.
     const along = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(px - (x1 + along * dx), py - (y1 + along * dy));
   }
@@ -215,10 +202,6 @@
     ? {
         page: model.page,
         maxPage: model.maxPage,
-        // Clear the hover with the page. The caption prefers `hover`, and the
-        // cursor is over the pager button — not the canvas — so without this the
-        // caption keeps naming a star from the page the reader just left, which
-        // is not even drawn any more.
         onPage: (d) => {
           hover = "";
           page = Math.min(Math.max(page + d, 0), model.maxPage);

@@ -1,12 +1,3 @@
-//! Threads: named trails of passages through the text, with notes.
-//!
-//! A thread (e.g. "Romans Road") collects entries — a verse ref plus an
-//! inclusive word span and a snapshot of the words it covered — each with an
-//! optional note, alongside a running notes document on the thread itself.
-//! Threads are personal study data: plain JSON, one file per thread under
-//! `home/threads`. Ported from overlay `Thread.hs` (read side; the atomic
-//! writer / `addToThread` land with the store layer later).
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -17,70 +8,29 @@ use serde_json::{Map, Value};
 use crate::reference::VRef;
 use crate::Error;
 
-/// Inclusive word-index span within a verse, like a patch span.
 pub type Span = (u16, u16);
 
 const FORMAT: &str = "overlay-thread-v1";
 
-/// The threads every install is seeded with, from `stock/threads/`.
-///
-/// This is what a SHARE may offer. A link carries a thread by NAME, and the only
-/// names the recipient is guaranteed to have are the ones their own install
-/// seeded — offering a thread the sender authored would build a link that lands
-/// on the plain app for everyone except the person who made it.
-///
-/// A list rather than a single name because the stock set is expected to grow.
-/// `stock_threads_are_the_shipped_set` holds it to `stock/threads/`, so adding a
-/// file there without adding it here fails rather than quietly staying
-/// unshareable.
-///
-/// The shell seeds stock PER FILE (`meta:stockSeededPaths`, engine/home.ts), so
-/// a thread added here reaches existing installs on their next boot after the
-/// release — while their edits and deletions of the rest stick.
-///
-/// "How to Be Saved" ships once per language it has been translated into, each
-/// a thread of its own (a thread's notes are in ONE language), flagged
-/// `gospelDefault` for its `lang` — see [`gospel_default`].
 pub const STOCK_THREADS: [&str; 4] = ["Romans Road", "How to Be Saved", "Wie man gerettet wird", "ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ"];
 
-/// The thread "share the gospel" opens when the reader has chosen none and no
-/// stock thread is flagged for their language — the English "How to Be Saved"
-/// (2026-09-07: the walk written for the person being shown, with the bookends;
-/// the Romans Road stays stock for study). The shell's `GOSPEL_THREAD_DEFAULT`
-/// is this same string, its answer until the threads have loaded.
 pub const GOSPEL_DEFAULT: &str = STOCK_THREADS[1];
 
-/// The thread "share the gospel" opens for a reader of `lang` who has chosen
-/// none: the thread flagged `gospelDefault` in their language, else the one
-/// flagged for English, else [`GOSPEL_DEFAULT`] by name if it is loaded at all.
-/// Per-language defaults (maintainer, 2026-09-07): a German reader hands over
-/// the German walk without ever visiting Settings.
 pub fn gospel_default<'a>(threads: &'a [Thread], lang: &str) -> Option<&'a Thread> {
     let flagged = |l: &str| threads.iter().find(|t| t.gospel_default && t.lang.as_deref() == Some(l));
     flagged(lang).or_else(|| flagged("en")).or_else(|| threads.iter().find(|t| t.name == GOSPEL_DEFAULT))
 }
 
-/// One passage on a thread: where it is, which words it covered (a snapshot),
-/// and an optional note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThreadEntry {
     pub vref: VRef,
     pub span: Span,
-    /// Snapshot of the canonical words when added, so the file reads on its own.
     pub text: Vec<String>,
     pub note: Option<String>,
-    /// UTC timestamp the entry was added.
     pub added: String,
-    /// The verse this entry runs TO (same book and chapter), making the stop a
-    /// range — "Eph 2:8–9" walked as one card rather than two. Additive against
-    /// the frozen format, exactly like the v0.68 bookends: absent means the
-    /// single verse `vref` names, an older build reading a file that carries it
-    /// keeps it through a save via the entry's unknown-key ride-along, and
-    /// `span`/`text` keep describing the FIRST verse only.
     pub end: Option<u16>,
 }
 
-// On-disk form: the ref is the compact key string ("Rom 3:23").
 #[derive(Serialize, Deserialize)]
 struct EntryRepr {
     #[serde(rename = "ref")]
@@ -92,17 +42,11 @@ struct EntryRepr {
     added: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     end: Option<u16>,
-    /// Unknown keys on this entry — see [`Thread::extra`]. Unlike the thread's
-    /// own, these are carried by the *file* rather than by the loaded value:
-    /// [`ThreadEntry`] is built field by field in `crates/ffi`, so it cannot gain
-    /// a field without a change outside this crate. [`write_thread`] lifts them
-    /// off the file it is replacing.
     #[serde(flatten)]
     extra: Map<String, Value>,
 }
 
 impl EntryRepr {
-    /// The entry's natural key — `(refKey, added)`, per docs/STABLE-IDS.md.
     fn key(&self) -> (String, String) {
         (self.ref_key.clone(), self.added.clone())
     }
@@ -137,20 +81,6 @@ impl<'de> Deserialize<'de> for ThreadEntry {
     }
 }
 
-/// One block of a thread's OUTLINE — the sermon's shape, top to bottom.
-///
-/// A thread's passages are its `entries`; the outline is the order they are
-/// spoken in, with the author's own material between them: a `Heading` opens a
-/// section ("Me", "Need", "Bible", "You", "We" is the seed, but the text is the
-/// author's), a `Point` is a line of the author's that is not Scripture, and a
-/// `Passage` points at one entry by its natural key `(refKey, added)` —
-/// docs/STABLE-IDS.md — rather than by position, so an entry removed or
-/// re-added elsewhere never shifts what a block means.
-///
-/// Additive against the frozen format: a thread without an outline has none,
-/// and is written without the key. An older build that reorders such a
-/// thread's entries leaves the outline behind, which is why [`normalize_outline`]
-/// re-derives agreement on every load and write instead of trusting the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum OutlineBlock {
@@ -167,67 +97,20 @@ pub enum OutlineBlock {
     },
 }
 
-/// A named trail of passages plus a running notes document.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Thread {
     pub name: String,
     pub tok_version: String,
     pub notes: String,
-    /// Commentary that BOOKENDS the trail: `opening` reads before the first
-    /// passage, `closing` after the last. Separate from [`notes`](Thread::notes),
-    /// which stays the author's own working document — a thread walked in front
-    /// of someone needs a way in and a way out that is not the same text as the
-    /// scratchpad behind it.
-    ///
-    /// Empty means ABSENT, not "an empty bookend": every reader of these skips a
-    /// blank one entirely rather than painting a heading with nothing under it,
-    /// and the setters below trim to empty so a whitespace-only edit clears
-    /// rather than leaving a bookend nobody can see but every screen makes room
-    /// for.
     pub opening: String,
     pub closing: String,
     pub entries: Vec<ThreadEntry>,
     pub created: String,
-    /// Stable identity — 32 hex chars, minted once, never derived from the name
-    /// (docs/STABLE-IDS.md). See [`crate::tag::Tag::id`] for why it exists; the
-    /// rules are identical, and [`write_thread`] assigns one lazily.
-    ///
-    /// The ENTRIES need none: `(refKey, added)` is already a natural key, which
-    /// is what [`EntryRepr::key`] leans on.
     pub id: Option<String>,
-    /// UTC stamp of the last mutating save. See [`crate::tag::Tag::updated`].
     pub updated: Option<String>,
-    /// The language of the thread's OWN words — notes and bookends — as a code
-    /// the i18n registry knows ("en", "de", "pa"). Additive: absent on every
-    /// thread a reader authored and on stock from before translations existed,
-    /// and absent means unknown, not English. Read by [`gospel_default`].
     pub lang: Option<String>,
-    /// Whether this is the walk "share the gospel" opens for readers of `lang`
-    /// who have chosen none — the stock set's per-language default. Same shape
-    /// as the devotional catalogue's `newBeliever`, and carrying the same trap:
-    /// a serde rename that does not match the data silently reads false, which
-    /// only a test over the SHIPPED files catches (`stock_gospel_defaults_load`).
     pub gospel_default: bool,
-    /// The sermon shape over the entries — see [`OutlineBlock`]. Empty means the
-    /// thread has none: its entries ARE its order. Never carries a passage block
-    /// for an entry the thread lacks, and never lacks one for an entry it has,
-    /// once it has passed through [`normalize_outline`] — which every load and
-    /// every write does.
     pub outline: Vec<OutlineBlock>,
-    /// Every key in the file this build has never heard of, carried back out
-    /// again on save.
-    ///
-    /// The on-disk formats evolve **additively** (CLAUDE.md §Data formats), and
-    /// a sideloaded APK never auto-updates: a build that drops the fields of a
-    /// later one drops them for good on that device. So a thread written by a
-    /// v1.1 and re-saved here comes back whole.
-    ///
-    /// Serde fills this with the leftovers after the known fields are matched, so
-    /// a known key can never be swallowed, and a key a later version promotes to
-    /// a real field stops arriving here the moment that field exists — it can
-    /// never be written twice. Empty for every thread on disk today, and an empty
-    /// flattened map writes no key at all, so those files are written exactly as
-    /// they were.
     pub extra: Map<String, Value>,
 }
 
@@ -259,34 +142,22 @@ struct ThreadRepr {
     extra: Map<String, Value>,
 }
 
-/// The writing side of the file, with each entry's unknown keys attached. Kept
-/// separate from [`ThreadRepr`] only because the reader hands entries back as
-/// [`ThreadEntry`], which has nowhere to put them.
 #[derive(Serialize)]
 struct ThreadOut<'a> {
     format: &'a str,
     name: &'a str,
     tokenization: &'a str,
     notes: &'a str,
-    /// Skipped when blank, so a thread with no bookends — which is every thread
-    /// written before they existed, including the stock Romans Road — is written
-    /// byte for byte as it was rather than growing two empty keys on its next
-    /// save. Same reasoning as `id`/`updated` below.
     #[serde(skip_serializing_if = "str::is_empty")]
     opening: &'a str,
     entries: Vec<EntryRepr>,
-    /// After the entries, because that is where it is read.
     #[serde(skip_serializing_if = "str::is_empty")]
     closing: &'a str,
     created: &'a str,
-    /// Both additive, and both skipped when absent — a thread from before ids
-    /// existed is written exactly as it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     id: &'a Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     updated: &'a Option<String>,
-    /// Both skipped when unset, for the reason `id`/`updated` are: an authored
-    /// thread never carries them and must be written exactly as it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     lang: &'a Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not", rename = "gospelDefault")]
@@ -304,9 +175,6 @@ impl Serialize for Thread {
 }
 
 impl Thread {
-    /// The file as it will be written: known fields in their frozen order, then
-    /// whatever `entry_extras` has for each entry, then the thread's own unknown
-    /// keys.
     fn to_out<'a>(&'a self, entry_extras: &EntryExtras) -> ThreadOut<'a> {
         ThreadOut {
             format: FORMAT,
@@ -359,17 +227,10 @@ impl<'de> Deserialize<'de> for Thread {
     }
 }
 
-/// Unknown keys per entry, by natural key. Entries whose key is not unique in
-/// the file are left out entirely: a key that might belong to either of two
-/// entries belongs to neither.
 type EntryExtras = HashMap<(String, String), Map<String, Value>>;
 
-/// The unknown keys carried by the entries of the file at `path`, if it is one we
-/// can read and it has any. Bytes we cannot parse yield nothing — that file is
-/// refused elsewhere, never merged.
 fn entry_extras(path: &Path) -> EntryExtras {
     let Ok(bytes) = std::fs::read(path) else { return EntryExtras::new() };
-    // The entries only: the thread's own unknown keys ride on `Thread` itself.
     #[derive(Deserialize)]
     struct EntriesOnly {
         #[serde(default)]
@@ -387,16 +248,12 @@ fn entry_extras(path: &Path) -> EntryExtras {
         .collect()
 }
 
-/// A thread plus the file it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoadedThread {
     pub file: PathBuf,
     pub thread: Thread,
 }
 
-/// Load every `home/threads/*.json`, sorted by (lowercased) name. Files that
-/// fail to parse are reported rather than silently dropped; a missing directory
-/// yields no threads. Ported from `loadThreads`.
 pub fn load_threads(home: impl AsRef<Path>) -> (Vec<LoadedThread>, Vec<String>) {
     let dir = home.as_ref().join("threads");
     let mut files: Vec<PathBuf> = match std::fs::read_dir(&dir) {
@@ -414,8 +271,6 @@ pub fn load_threads(home: impl AsRef<Path>) -> (Vec<LoadedThread>, Vec<String>) 
             Err(e) => errors.push(format!("{}: {e}", path.display())),
             Ok(bytes) => match serde_json::from_slice::<Thread>(&bytes) {
                 Ok(mut thread) => {
-                    // A file an older build reordered under its outline reads as
-                    // the outline says, and the next save writes that down.
                     normalize_outline(&mut thread);
                     loaded.push(LoadedThread { file: path, thread })
                 }
@@ -429,8 +284,6 @@ pub fn load_threads(home: impl AsRef<Path>) -> (Vec<LoadedThread>, Vec<String>) 
     (loaded, errors)
 }
 
-/// Serialize a thread to pretty JSON with a trailing newline (matches overlay's
-/// on-disk form).
 pub fn to_json(thread: &Thread) -> Result<String, Error> {
     to_json_keeping(thread, &EntryExtras::new())
 }
@@ -441,18 +294,10 @@ fn to_json_keeping(thread: &Thread, entry_extras: &EntryExtras) -> Result<String
         .map_err(|e| Error::Parse(e.to_string()))
 }
 
-/// The file a thread named `name` lives in, under `home/threads`.
 pub fn thread_file(home: impl AsRef<Path>, name: &str) -> PathBuf {
     home.as_ref().join("threads").join(format!("{}.json", crate::store::slug(name, "thread")))
 }
 
-/// Atomically write a thread to `path`.
-///
-/// Reads whatever is at `path` first, to carry each entry's unknown keys forward
-/// (see [`EntryRepr::extra`]) — the thread's own ride on the value being written.
-/// Stamps as it writes — `updated` becomes `now`, and a thread with no
-/// [`id`](Thread::id) is assigned one. See [`crate::tag::write_tag`] for why the
-/// stamping lives in the writer.
 pub fn write_thread(path: impl AsRef<Path>, thread: &Thread, now: &str) -> Result<(), Error> {
     let mut stamped = thread.clone();
     normalize_outline(&mut stamped);
@@ -464,12 +309,6 @@ pub fn write_thread(path: impl AsRef<Path>, thread: &Thread, now: &str) -> Resul
     crate::store::write_atomic(path, &json)
 }
 
-/// Delete a whole thread — its file and everything on it.
-///
-/// Matched case-insensitively among `loaded`, the same way [`add_to_thread`]
-/// matches, so "Romans Road" and "romans road" are the same thread here as they
-/// are there. A name that isn't loaded is a no-op rather than an error: the
-/// thread the caller wanted gone is gone either way.
 pub fn remove_thread(loaded: &[LoadedThread], name: &str) -> Result<bool, Error> {
     let wanted = name.trim().to_lowercase();
     let Some(lt) = loaded.iter().find(|lt| lt.thread.name.to_lowercase() == wanted) else {
@@ -482,11 +321,6 @@ pub fn remove_thread(loaded: &[LoadedThread], name: &str) -> Result<bool, Error>
     }
 }
 
-/// Append `entry` to the thread named `name` (case-insensitive match among
-/// `loaded`), creating its file on first use. Returns the file written. A file
-/// that exists but is absent from `loaded` (i.e. it failed to parse) is refused
-/// rather than clobbered. Ported from `addToThread` (caller supplies the
-/// timestamp on `entry`, keeping this deterministic and testable).
 pub fn add_to_thread(
     home: impl AsRef<Path>,
     loaded: &[LoadedThread],
@@ -518,18 +352,10 @@ pub fn add_to_thread(
             closing: String::new(),
             entries: vec![entry],
             created: created.clone(),
-            // Both filled by the writer, so a new thread is stamped through the
-            // same path an edited one is.
             id: None,
             updated: None,
-            // An authored thread names no language and is nobody's default.
             lang: None,
             gospel_default: false,
-            // The one place a new file's provenance can honestly be recorded:
-            // its refKeys are being written NOW, in the language the reader is
-            // reading. A writer would be the wrong place — it also runs on
-            // re-save, where an unstamped older file would gain a confident
-            // wrong answer. See `i18n::stamp`.
             outline: Vec::new(),
             extra: crate::i18n::stamped_extra(),
         };
@@ -538,11 +364,6 @@ pub fn add_to_thread(
     }
 }
 
-/// Create an EMPTY thread named `name` with `outline` as its shape — what a new
-/// sermon is before its first passage. `add_to_thread` creates on first use
-/// too, but only with a passage in hand; an outline of headings has none yet.
-/// A thread of that name already loaded (case-insensitively, like every other
-/// lookup here) is an error, never overwritten.
 pub fn create_thread(
     home: impl AsRef<Path>,
     loaded: &[LoadedThread],
@@ -582,9 +403,6 @@ pub fn create_thread(
     Ok(path)
 }
 
-/// Replace a thread's outline. The passage blocks decide the entries' order
-/// from here on (see [`normalize_outline`]); an empty outline takes the shape
-/// away and leaves the entries as they stand.
 pub fn set_thread_outline(
     loaded: &[LoadedThread],
     name: &str,
@@ -594,20 +412,6 @@ pub fn set_thread_outline(
     edit_thread(loaded, name, now, |t| t.outline = outline)
 }
 
-/// Make the outline and the entries agree, in place. Nothing to do without an
-/// outline. With one:
-///
-/// 1. a passage block naming an entry the thread lacks is dropped;
-/// 2. an entry no block names gets a passage block appended, in entry order —
-///    this is how `add_to_thread` lands a new passage on the outline without
-///    knowing it exists;
-/// 3. the entries are reordered to the blocks' order, so a build that walks
-///    `entries` alone (Present, the panel, an older release) reads the same
-///    sermon.
-///
-/// Two entries can share a key (the same verse added twice in one millisecond
-/// is not forbidden), so blocks claim entries first come, first served, and
-/// the two agree on which is which by position.
 pub fn normalize_outline(thread: &mut Thread) {
     if thread.outline.is_empty() {
         return;
@@ -642,9 +446,6 @@ pub fn normalize_outline(thread: &mut Thread) {
     thread.entries = order.into_iter().filter_map(|i| slots[i].take()).collect();
 }
 
-/// Find the loaded thread named `name` (case-insensitive) or error — the shared
-/// preamble for the note editors, which edit an existing thread rather than
-/// create one.
 fn find_thread<'a>(loaded: &'a [LoadedThread], name: &str) -> Result<&'a LoadedThread, Error> {
     let wanted = name.trim().to_lowercase();
     loaded
@@ -653,8 +454,6 @@ fn find_thread<'a>(loaded: &'a [LoadedThread], name: &str) -> Result<&'a LoadedT
         .ok_or_else(|| Error::Corpus(format!("no thread named {name}")))
 }
 
-/// Edit one field of the thread named `name` and save it — the shared body of
-/// the three document setters below.
 fn edit_thread(
     loaded: &[LoadedThread],
     name: &str,
@@ -668,27 +467,18 @@ fn edit_thread(
     Ok(lt.file.clone())
 }
 
-/// Replace the running notes document of the thread named `name`. The thread
-/// must already exist among `loaded`.
 pub fn set_thread_notes(loaded: &[LoadedThread], name: &str, notes: &str, now: &str) -> Result<PathBuf, Error> {
     edit_thread(loaded, name, now, |t| t.notes = notes.to_string())
 }
 
-/// Replace the [`opening`](Thread::opening) — the commentary read before the
-/// first passage. Whitespace-only clears it, the way an entry note clears.
 pub fn set_thread_opening(loaded: &[LoadedThread], name: &str, opening: &str, now: &str) -> Result<PathBuf, Error> {
     edit_thread(loaded, name, now, |t| t.opening = blank_to_empty(opening))
 }
 
-/// Replace the [`closing`](Thread::closing) — the commentary read after the last
-/// passage. Whitespace-only clears it.
 pub fn set_thread_closing(loaded: &[LoadedThread], name: &str, closing: &str, now: &str) -> Result<PathBuf, Error> {
     edit_thread(loaded, name, now, |t| t.closing = blank_to_empty(closing))
 }
 
-/// A bookend of only whitespace is no bookend. Trims nothing off a real one —
-/// an author's own line breaks and indentation are theirs — it only collapses
-/// the all-blank case to the empty string every reader treats as absent.
 fn blank_to_empty(s: &str) -> String {
     if s.trim().is_empty() {
         String::new()
@@ -697,8 +487,6 @@ fn blank_to_empty(s: &str) -> String {
     }
 }
 
-/// Set (or clear, with `None`) the note on entry `index` of the thread named
-/// `name`. The thread must exist and `index` be in range.
 pub fn set_entry_note(
     loaded: &[LoadedThread],
     name: &str,
@@ -710,18 +498,11 @@ pub fn set_entry_note(
     let mut thread = lt.thread.clone();
     let entry =
         thread.entries.get_mut(index).ok_or_else(|| Error::Corpus(format!("thread {name} has no entry {index}")))?;
-    // An empty note reads as "no note".
     entry.note = note.filter(|n| !n.trim().is_empty());
     write_thread(&lt.file, &thread, now)?;
     Ok(lt.file.clone())
 }
 
-/// Drop entry `index` from the thread named `name`.
-///
-/// The thread survives its last entry being removed: an empty thread is a
-/// heading someone is still filling in, and deleting the whole thing on the way
-/// past would throw away its name, its notes and its id — which is
-/// [`remove_thread`]'s job, asked for deliberately.
 pub fn remove_from_thread(loaded: &[LoadedThread], name: &str, index: usize, now: &str) -> Result<PathBuf, Error> {
     let lt = find_thread(loaded, name)?;
     let mut thread = lt.thread.clone();
@@ -733,15 +514,6 @@ pub fn remove_from_thread(loaded: &[LoadedThread], name: &str, index: usize, now
     Ok(lt.file.clone())
 }
 
-/// Move entry `from` to position `to` in the thread named `name`.
-///
-/// The ORDER IS THE ARGUMENT a thread makes — the Romans Road is a road, and
-/// the verses are in the order someone walks them — so this is a reorder, not a
-/// sort: whatever the reader arranges is what Present steps through.
-///
-/// `to` is clamped to the last valid position rather than refused, so a shell
-/// that says "move it down" on the last entry gets a no-op instead of an error
-/// it has to special-case.
 pub fn move_in_thread(
     loaded: &[LoadedThread],
     name: &str,
@@ -757,15 +529,8 @@ pub fn move_in_thread(
     }
     let to = to.min(n.saturating_sub(1));
     if to == from {
-        // Nothing moved. Still a success, and still NOT a write: rewriting the
-        // file would bump `updated` and make a no-op look like an edit to
-        // anything diffing or syncing it.
         return Ok(lt.file.clone());
     }
-    // With an outline, the outline is the order: move the entry's BLOCK to
-    // where the entry it displaces sits, and let the write re-derive the
-    // entries from that. Moving the entry alone would be undone by the next
-    // normalize, which trusts the blocks.
     if !thread.outline.is_empty() {
         let block_of = |t: &Thread, i: usize| {
             let e = &t.entries[i];
@@ -788,16 +553,6 @@ pub fn move_in_thread(
 mod tests {
     use super::*;
 
-    /// [`STOCK_THREADS`] against the files actually in `stock/threads/`.
-    ///
-    /// The share palette offers exactly this list, so a thread added to the
-    /// stock set and not to the constant would ship as something every install
-    /// has and nobody can share. Reads the NAME out of each file rather than
-    /// its filename: the name is what a link carries, and `romans-road.json`
-    /// holding "Romans Road" is precisely the mapping that could drift.
-    ///
-    /// Skips when the tree is not beside the crate (a packaged crate has no
-    /// `stock/`), the same shape as the other repo-relative tests here.
     #[test]
     fn stock_threads_are_the_shipped_set() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/threads");
@@ -823,12 +578,6 @@ mod tests {
         assert_eq!(shipped, declared, "stock/threads/ and thread::STOCK_THREADS disagree");
     }
 
-    /// The per-language gospel defaults, read off the SHIPPED files: one thread
-    /// flagged `gospelDefault` per translated language, and [`gospel_default`]
-    /// resolving each reader to theirs, an untranslated one to English, and the
-    /// Romans Road to nobody. Over the shipped files on purpose — a serde rename
-    /// that stops matching the data reads false without an error, and only
-    /// loading what ships can notice (the devotional catalogue's lesson).
     #[test]
     fn stock_gospel_defaults_load() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/threads");
@@ -858,12 +607,15 @@ mod tests {
                 ("pa".to_string(), "ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ".to_string()),
             ]
         );
+        for lang in crate::i18n::Lang::ALL {
+            let shipped = flagged.iter().any(|(code, _)| code == lang.code());
+            assert_eq!(!lang.is_preview(), shipped, "{}: `gospel` in the language table", lang.code());
+        }
         assert_eq!(gospel_default(&threads, "de").unwrap().name, "Wie man gerettet wird");
         assert_eq!(gospel_default(&threads, "pa").unwrap().name, "ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ");
         assert_eq!(gospel_default(&threads, "fr").unwrap().name, GOSPEL_DEFAULT, "untranslated falls back to English");
         let romans = threads.iter().find(|t| t.name == "Romans Road").unwrap();
         assert!(!romans.gospel_default && romans.lang.is_none(), "the study road carries no flags");
-        // A thread written by hand carries neither key, and saving it must not add them.
         let out = serde_json::to_string(romans).unwrap();
         assert!(!out.contains("gospelDefault") && !out.contains("\"lang\""), "{out}");
     }
@@ -876,14 +628,10 @@ mod tests {
         {"ref":"Rom 6:23","span":[0,19],"text":["For","the","wages"],"note":"contrast","added":"2026-07-03T00:00:00Z"}
       ]}"#;
 
-    /// Rearranging and removing, the two edits a thread accumulates a need for
-    /// — a road gets a verse in the wrong place, or one that turned out not to
-    /// belong.
     #[test]
     fn entries_can_be_reordered_and_removed() {
         let dir = std::env::temp_dir().join(format!("pl-thread-edit-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        // `load_threads` reads `<home>/threads`, so the sample goes there.
         std::fs::create_dir_all(dir.join("threads")).unwrap();
         let file = dir.join("threads").join("romans-road.json");
         std::fs::write(&file, SAMPLE).unwrap();
@@ -894,7 +642,6 @@ mod tests {
         let loaded = reload();
         assert_eq!(refs(&loaded), ["Rom 3:23", "Rom 6:23"]);
 
-        // Down, then back up: the order is the reader's, and it round-trips.
         move_in_thread(&loaded, "Romans Road", 0, 1, "2026-08-18T00:00:00Z").unwrap();
         let loaded = reload();
         assert_eq!(refs(&loaded), ["Rom 6:23", "Rom 3:23"]);
@@ -902,41 +649,27 @@ mod tests {
         let loaded = reload();
         assert_eq!(refs(&loaded), ["Rom 3:23", "Rom 6:23"]);
 
-        // "Move the last one down" is a no-op, not an error — the shell should
-        // not have to know which end it is on. And a no-op must not rewrite the
-        // file: `updated` would move and make it look edited.
         let before = std::fs::read_to_string(&file).unwrap();
         move_in_thread(&loaded, "Romans Road", 1, 9, "2026-08-18T00:00:00Z").unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "a no-op move rewrote the file");
 
-        // An entry that turned out not to belong. The note on the survivor
-        // rides along — entries are removed by position, not rebuilt.
         remove_from_thread(&reload(), "Romans Road", 0, "2026-08-18T00:00:00Z").unwrap();
         let loaded = reload();
         assert_eq!(refs(&loaded), ["Rom 6:23"]);
         assert_eq!(loaded[0].thread.entries[0].note.as_deref(), Some("contrast"));
 
-        // THE THREAD SURVIVES ITS LAST ENTRY. An empty thread is a heading
-        // someone is still filling in; throwing away its name and notes is
-        // `remove_thread`'s job and has to be asked for.
         remove_from_thread(&loaded, "Romans Road", 0, "2026-08-18T00:00:00Z").unwrap();
         let loaded = reload();
         assert_eq!(loaded.len(), 1, "the thread itself was deleted with its last entry");
         assert!(loaded[0].thread.entries.is_empty());
         assert_eq!(loaded[0].thread.notes, "the gospel in Romans");
 
-        // Out of range says so rather than silently doing nothing.
         assert!(remove_from_thread(&loaded, "Romans Road", 0, "2026-08-18T00:00:00Z").is_err());
         assert!(move_in_thread(&loaded, "Romans Road", 0, 0, "2026-08-18T00:00:00Z").is_err());
         assert!(move_in_thread(&loaded, "Nope", 0, 0, "2026-08-18T00:00:00Z").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The outline: headings and points between the passages, the passages
-    /// named by key. It persists, it ORDERS the entries (a build that walks
-    /// `entries` alone reads the sermon in the preached order), a block naming
-    /// a passage the thread lost is dropped, and a passage added without the
-    /// outline knowing lands on its end.
     #[test]
     fn an_outline_orders_the_entries_and_reconciles_on_every_write() {
         let home = std::env::temp_dir().join(format!("plumbline-outline-{}", std::process::id()));
@@ -953,7 +686,6 @@ mod tests {
         let point = |t: &str| OutlineBlock::Point { text: t.into() };
         let passage = |r: &str, a: &str| OutlineBlock::Passage { ref_key: r.into(), added: a.into() };
 
-        // Born empty, with its shape.
         let (loaded, _) = load_threads(&home);
         create_thread(
             &home,
@@ -969,7 +701,6 @@ mod tests {
         assert_eq!(loaded[0].thread.outline.len(), 2);
         assert!(loaded[0].thread.entries.is_empty());
 
-        // Two passages added the ordinary way land on the end, in order.
         add_to_thread(&home, &loaded, "Grace", "kjv1769-tok2", entry(VRef::new("Eph", 2, 8), "2026-01-03T00:00:00Z"))
             .unwrap();
         let (loaded, _) = load_threads(&home);
@@ -980,8 +711,6 @@ mod tests {
         assert_eq!(t.outline[2], passage("Eph 2:8", "2026-01-03T00:00:00Z"));
         assert_eq!(t.outline[3], passage("Rom 3:23", "2026-01-04T00:00:00Z"));
 
-        // The author shapes it: Romans first, a point between, a dangling block
-        // that names nothing.
         let shaped = vec![
             heading("Me"),
             point("why this matters"),
@@ -1001,7 +730,6 @@ mod tests {
         assert!(bytes.contains("\"outline\""));
         assert!(bytes.contains("\"kind\": \"passage\""));
 
-        // A move through the entry API moves the BLOCK, so the shape keeps up.
         move_in_thread(&loaded, "Grace", 1, 0, "2026-01-06T00:00:00Z").unwrap();
         let (loaded, _) = load_threads(&home);
         let t = &loaded[0].thread;
@@ -1009,23 +737,18 @@ mod tests {
         assert_eq!(t.outline[3], passage("Eph 2:8", "2026-01-03T00:00:00Z"));
         assert_eq!(t.outline[4], passage("Rom 3:23", "2026-01-04T00:00:00Z"));
 
-        // Removing an entry takes its block with it; the author's words stay.
         remove_from_thread(&loaded, "Grace", 0, "2026-01-07T00:00:00Z").unwrap();
         let (loaded, _) = load_threads(&home);
         let t = &loaded[0].thread;
         assert_eq!(t.outline.len(), 4);
         assert_eq!(t.outline[3], passage("Rom 3:23", "2026-01-04T00:00:00Z"));
 
-        // An empty outline takes the shape away and the file loses the key.
         set_thread_outline(&loaded, "Grace", vec![], "2026-01-08T00:00:00Z").unwrap();
         let bytes = std::fs::read_to_string(&loaded[0].file).unwrap();
         assert!(!bytes.contains("outline"), "{bytes}");
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// A file an OLDER build reordered under the outline (it walks and writes
-    /// `entries` alone) reads back in the outline's order, not the file's — the
-    /// outline is the order, and the load reconciles rather than trusting.
     #[test]
     fn a_load_reconciles_entries_an_older_build_reordered() {
         let file = r#"{"format":"overlay-thread-v1","name":"x","tokenization":"kjv1769-tok2","created":"c",
@@ -1097,13 +820,11 @@ mod tests {
             end: None,
         };
 
-        // First add creates the file.
         let (loaded, _) = load_threads(&home);
         let path =
             add_to_thread(&home, &loaded, "Romans Road", "kjv1769-tok2", entry(VRef::new("Rom", 3, 23), None)).unwrap();
         assert!(path.exists());
 
-        // Second add (reloading first) appends to the same thread.
         let (loaded, _) = load_threads(&home);
         assert_eq!(loaded.len(), 1);
         add_to_thread(&home, &loaded, "romans road", "kjv1769-tok2", entry(VRef::new("Rom", 6, 23), Some("n")))
@@ -1120,18 +841,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// The bookends: they persist, they clear, and — the part that matters for a
-    /// FROZEN FORMAT — a thread that has none is written with no trace of them.
-    ///
-    /// The middle assertion is the regression. `opening`/`closing` are
-    /// `skip_serializing_if = "str::is_empty"`, and dropping that attribute is a
-    /// one-character mistake that no round-trip test would catch: the values
-    /// still load, so `Thread == Thread` stays true either way. What actually
-    /// breaks is every thread file on every device gaining two empty keys on its
-    /// next save — including the stock Romans Road, whose bytes ship in the pack
-    /// and sit inside already-issued backup zips. So this compares the BYTES of a
-    /// bookendless save against the literal key names, which is the only thing
-    /// that fails when the skip goes away.
     #[test]
     fn bookends_persist_clear_and_stay_out_of_a_file_without_them() {
         let home = std::env::temp_dir().join(format!("plumbline-thread-bookends-{}", std::process::id()));
@@ -1147,12 +856,10 @@ mod tests {
         let (loaded, _) = load_threads(&home);
         let path = add_to_thread(&home, &loaded, "Plan", "kjv1769-tok2", entry).unwrap();
 
-        // A thread nobody has given bookends writes neither key.
         let bare = std::fs::read_to_string(&path).unwrap();
         assert!(!bare.contains("opening"), "a thread with no opening must not write the key:\n{bare}");
         assert!(!bare.contains("closing"), "a thread with no closing must not write the key:\n{bare}");
 
-        // Both set, both kept, and each lands in its own field.
         let (loaded, _) = load_threads(&home);
         set_thread_opening(&loaded, "plan", "Read this first.", "2026-07-30T00:00:00Z").unwrap();
         let (loaded, _) = load_threads(&home);
@@ -1161,12 +868,9 @@ mod tests {
         let t = &loaded[0].thread;
         assert_eq!(t.opening, "Read this first.");
         assert_eq!(t.closing, "And then this.");
-        // Setting a bookend leaves the working notes and the entries alone.
         assert_eq!(t.notes, "");
         assert_eq!(t.entries.len(), 1);
 
-        // Whitespace-only clears rather than storing a bookend no screen can
-        // show but every screen makes room for — and the key goes away with it.
         set_thread_opening(&loaded, "Plan", "   \n  ", "2026-07-31T00:00:00Z").unwrap();
         let (loaded, _) = load_threads(&home);
         assert_eq!(loaded[0].thread.opening, "");
@@ -1192,7 +896,6 @@ mod tests {
         let (loaded, _) = load_threads(&home);
         add_to_thread(&home, &loaded, "Romans Road", "kjv1769-tok2", entry).unwrap();
 
-        // Set the thread's running notes and the first entry's note.
         let (loaded, _) = load_threads(&home);
         set_thread_notes(&loaded, "romans road", "the gospel", "2026-07-30T00:00:00Z").unwrap();
         let (loaded, _) = load_threads(&home);
@@ -1202,7 +905,6 @@ mod tests {
         assert_eq!(loaded[0].thread.notes, "the gospel");
         assert_eq!(loaded[0].thread.entries[0].note.as_deref(), Some("all have sinned"));
 
-        // A blank note clears it; a missing thread / out-of-range index errors.
         set_entry_note(&loaded, "Romans Road", 0, Some("  ".into()), "2026-07-30T00:00:00Z").unwrap();
         let (loaded, _) = load_threads(&home);
         assert_eq!(loaded[0].thread.entries[0].note, None);
@@ -1212,12 +914,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// Forward compatibility: the on-disk formats evolve
-    /// **additively** (CLAUDE.md §Data formats), and a sideloaded APK never
-    /// auto-updates — so a key this build drops is dropped for good on that
-    /// device. A thread written by a later build has to come back out whole, and
-    /// that includes its ENTRIES: appending to a thread rewrites every one of
-    /// them.
     #[test]
     fn a_thread_keeps_the_keys_of_a_later_build() {
         let home = std::env::temp_dir().join(format!("plumbline-thread-forward-{}", std::process::id()));
@@ -1239,7 +935,6 @@ mod tests {
         )
         .unwrap();
 
-        // Appending rewrites the file — the existing entry with it.
         let (loaded, errs) = load_threads(&home);
         assert!(errs.is_empty(), "{errs:?}");
         add_to_thread(
@@ -1274,12 +969,9 @@ mod tests {
             serde_json::json!(["2026-07-04"]),
             "an entry's unknown array was stripped"
         );
-        // The entry this build wrote carries nothing of its own.
         assert_eq!(back["entries"][1]["ref"], "Rom 6:23");
         assert!(back["entries"][1].get("colour").is_none());
 
-        // Editing an entry's note keeps the entry's own unknown keys: the note is
-        // not part of what identifies it.
         let (loaded, _) = load_threads(&home);
         set_entry_note(&loaded, "Romans Road", 0, Some("all have sinned".into()), "2026-07-30T00:00:00Z").unwrap();
         let back: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -1290,10 +982,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// Two entries with the same natural key — the same verse added to the same
-    /// thread in the same second — cannot be told apart, so a key that might
-    /// belong to either belongs to neither. Dropping it is the only safe answer:
-    /// copying it onto both would invent a fact about the entry that never had it.
     #[test]
     fn an_entry_key_that_is_not_unique_carries_nothing() {
         let home = std::env::temp_dir().join(format!("plumbline-thread-twins-{}", std::process::id()));
@@ -1322,8 +1010,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// A thread with nothing unknown in it is written byte for byte as it was
-    /// before any of that landed — these files already ship inside backup zips.
     #[test]
     fn a_thread_with_no_unknown_keys_is_written_exactly_as_before() {
         let t: Thread = serde_json::from_str(SAMPLE).unwrap();
@@ -1371,11 +1057,6 @@ mod tests {
         );
     }
 
-    // ── stable ids (docs/STABLE-IDS.md) ──────────────────────────────────────
-
-    /// Every mutating path a thread has stamps `updated` and keeps one id. This
-    /// is the test that would catch a NEW mutator written to bypass
-    /// [`write_thread`]: three different edits, one identity, three stamps.
     #[test]
     fn every_thread_mutator_stamps_updated_and_keeps_one_id() {
         let home = std::env::temp_dir().join(format!("plumbline-thread-ids-{}", std::process::id()));
@@ -1404,7 +1085,6 @@ mod tests {
         assert_eq!(id.len(), 32, "an id is 32 hex chars: {id}");
         assert_eq!(created["updated"], "2026-08-01T00:00:00Z");
 
-        // Appending an entry: the entry's own `added` is the stamp.
         let (loaded, _) = load_threads(&home);
         add_to_thread(
             &home,
@@ -1416,8 +1096,6 @@ mod tests {
         .unwrap();
         assert_eq!(read(&path)["updated"], "2026-08-02T00:00:00Z");
 
-        // The notes document, and one entry's note: no stamp of their own, so
-        // these are the ones the engine's clock supplies in production.
         let (loaded, _) = load_threads(&home);
         set_thread_notes(&loaded, "Romans Road", "the gospel in Romans", "2026-08-03T00:00:00Z").unwrap();
         assert_eq!(read(&path)["updated"], "2026-08-03T00:00:00Z");
@@ -1431,9 +1109,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// Two files, one id: the newer `updated` wins in memory and neither file is
-    /// touched. Both orderings, since the loader sorts by name (see the tag
-    /// version of this test — "keep the first" passes a one-pair test by luck).
     #[test]
     fn duplicate_thread_ids_keep_the_newer_and_load_deletes_nothing() {
         let home = std::env::temp_dir().join(format!("plumbline-thread-dup-{}", std::process::id()));

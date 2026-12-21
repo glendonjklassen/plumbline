@@ -1,23 +1,3 @@
-//! The plain-English overlay (`akjv.jsonl` / `akjv.akjvb`).
-//!
-//! Where the American King James Version (Michael Peter Engelbrite, 1999,
-//! public domain) words a verse differently from the KJV, this says so — as a
-//! DELTA over the KJV's frozen tokens, never as a second text. Each entry is a
-//! run of KJV tokens and the phrase the AKJV puts in their place:
-//! `[startTok, endTok, "you shall"]`. So `kjv.jsonl` and the frozen
-//! `kjv1769-tok2` stamp stay untouched, words are swapped at layout time, every
-//! Strong's code stays attached to the KJV token that owns it, and "show me the
-//! word this replaced" costs nothing.
-//!
-//! The render rule, which `data-prep/README.md` also states because the producer
-//! has to agree with it: a span `[a,b]` renders as
-//! `pre(a) + replacement + post(b)`. The interior punctuation of `a..b` is
-//! dropped, because the replacement carries whatever the AKJV put between its
-//! own words (KJV "Verily, verily" → AKJV "Truly, truly").
-//!
-//! A reading aid and nothing else: it must never reach a memory card, a Present
-//! hand-off, or copied text — those are the KJV.
-
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -26,14 +6,8 @@ use serde::Deserialize;
 use crate::corpus::Verse;
 use crate::reference::VRef;
 
-/// Display-only token flag: this word is an AKJV re-rendering. Never appears in
-/// `kjv.jsonl`, whose bitfield is a frozen contract — the overlay sets it on the
-/// display list on the way past, so a shell can mark the word with the same
-/// mechanism it uses for the KJV's italics.
 pub const FLAG_RERENDERED: u32 = 16;
 
-/// A run of KJV tokens the AKJV words differently. `text` empty = the AKJV
-/// drops the run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AkjvSpan {
     pub start: u16,
@@ -41,7 +15,6 @@ pub struct AkjvSpan {
     pub text: String,
 }
 
-/// The whole overlay: per verse, the runs that differ, in token order.
 #[derive(Debug, Clone, Default)]
 pub struct Akjv {
     ix: HashMap<VRef, Vec<AkjvSpan>>,
@@ -64,38 +37,22 @@ struct VerseWire {
 }
 
 impl Akjv {
-    /// Provenance line from the header.
     pub fn source(&self) -> &str {
         &self.source
     }
 
-    /// How many verses carry at least one re-rendering.
     pub fn verse_count(&self) -> usize {
         self.ix.len()
     }
 
-    /// The runs this verse re-renders, in token order.
     pub fn spans(&self, vref: &VRef) -> &[AkjvSpan] {
         self.ix.get(vref).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    /// The run covering `tok`, if the AKJV re-renders it — both "is this word
-    /// marked" and "what did it replace".
     pub fn span_at(&self, vref: &VRef, tok: u16) -> Option<&AkjvSpan> {
         self.spans(vref).iter().find(|s| s.start <= tok && tok <= s.end)
     }
 
-    /// This verse as the AKJV words it, or `None` when it re-renders nothing
-    /// (the caller then lays out the corpus verse untouched, allocating nothing).
-    ///
-    /// Token indices are preserved: the run's first token takes the whole
-    /// replacement and the [`FLAG_RERENDERED`] bit, and the interior tokens are
-    /// blanked rather than removed (the layout skips anything that renders to
-    /// nothing). Rebuilding the vector would shift every index after the first
-    /// re-rendering, and `token_index` is what carries a tap back to the corpus,
-    /// so every Strong's lookup after it would resolve to the wrong word.
-    ///
-    /// The run renders as `pre(a) + replacement + post(b)` — see the module docs.
     pub fn overlay_verse(&self, verse: &Verse) -> Option<Verse> {
         let spans = self.spans(&verse.vref());
         if spans.is_empty() {
@@ -105,7 +62,7 @@ impl Akjv {
         for s in spans {
             let (a, b) = (s.start as usize, s.end as usize);
             if a >= out.tokens.len() || b >= out.tokens.len() {
-                continue; // an overlay wider than the verse: ignore, never panic
+                continue;
             }
             let post = out.tokens[b].post.clone();
             let t = &mut out.tokens[a];
@@ -116,17 +73,12 @@ impl Akjv {
                 t.pre.clear();
                 t.word.clear();
                 t.post.clear();
-                // So a blanked token cannot break a paragraph or read as an
-                // added word on the way through the layout.
                 t.flags = 0;
             }
         }
         Some(out)
     }
 
-    /// Parse the JSONL form (header line, then one object per verse). `None` on
-    /// a tokenization mismatch or an unreadable header — the overlay is
-    /// optional, and a stale one must not be shown over the wrong text.
     pub fn parse(tok_version: &str, text: &str) -> Option<Akjv> {
         let mut lines = text.lines().filter(|l| !l.trim().is_empty());
         let header: HeaderWire = serde_json::from_str(lines.next()?).ok()?;
@@ -151,9 +103,6 @@ impl Akjv {
     }
 }
 
-/// Load the overlay, preferring the packed sibling. A home with only the JSONL
-/// (an older pack, a hand-built home) still works, and a packed file that will
-/// not read falls through to the text.
 pub fn load_akjv(tok_version: &str, path: impl AsRef<Path>) -> Option<Akjv> {
     let path = path.as_ref();
     if let Ok(bytes) = std::fs::read(akjvb_path(path)) {
@@ -164,29 +113,9 @@ pub fn load_akjv(tok_version: &str, path: impl AsRef<Path>) -> Option<Akjv> {
     Akjv::parse(tok_version, &std::fs::read_to_string(path).ok()?)
 }
 
-/// `data/akjv.jsonl` → `data/akjv.akjvb`.
 pub fn akjvb_path(path: &Path) -> std::path::PathBuf {
     path.with_extension("akjvb")
 }
-
-// ── the packed form (`.akjvb`) ────────────────────────────────────────────────
-//
-// Nothing an engine parses survives a browser tab, so a JSONL parse is paid on
-// every launch. Interning makes that nearly free: 46k spans draw on only ~3k
-// distinct replacement phrases, so a span is three small integers.
-//
-//   0..8    magic "PLAKJV01"
-//   8..12   verse_count u32
-//   12..16  span_count  u32
-//   16..20  text_count  u32
-//   20..24  reserved    u32
-//   then    tokenization, then source: u32 length + bytes, each padded to 4
-//   then    the replacement table: u32 length + bytes each, padded to 4
-//   then    verses: book u16, chapter u16, verse u16, n_spans u16
-//   then    spans:  start u16, end u16, text u16, pad u16
-//
-// Book ids share the replacement table; there are 66 of them and interning is
-// interning.
 
 const AKJVB_MAGIC: &[u8; 8] = b"PLAKJV01";
 const AKJVB_HEADER: usize = 24;
@@ -199,14 +128,9 @@ fn push_str(out: &mut Vec<u8>, s: &str) {
     }
 }
 
-/// Pack the overlay. `None` if it is stale, or larger than the packed index
-/// widths allow — in which case the caller keeps shipping the JSONL rather
-/// than a silently truncated file.
 pub fn encode_akjv_bin(tok_version: &str, text: &str) -> Option<Vec<u8>> {
     let a = Akjv::parse(tok_version, text)?;
 
-    // Deterministic order: the pack manifest hashes this file, so an unstable
-    // traversal re-mints its URL on every build.
     let mut refs: Vec<&VRef> = a.ix.keys().collect();
     refs.sort_by(|x, y| (&x.book, x.chapter, x.verse).cmp(&(&y.book, y.chapter, y.verse)));
 
@@ -263,7 +187,6 @@ pub fn encode_akjv_bin(tok_version: &str, text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Read the packed form. `None` on a foreign/short/stale file.
 pub fn parse_akjv_bin(tok_version: &str, bytes: &[u8]) -> Option<Akjv> {
     if bytes.len() < AKJVB_HEADER || &bytes[..8] != AKJVB_MAGIC {
         return None;
@@ -287,7 +210,7 @@ pub fn parse_akjv_bin(tok_version: &str, bytes: &[u8]) -> Option<Akjv> {
     };
 
     if take_str(&mut at)? != tok_version {
-        return None; // stale: addresses a different tokenization
+        return None;
     }
     let source = take_str(&mut at)?;
     let mut texts: Vec<String> = Vec::with_capacity(text_count);
@@ -348,30 +271,18 @@ mod tests {
         assert_eq!(a.source(), "AKJV 1999 (public domain)");
         let john = VRef::new("John", 3, 3);
         assert_eq!(a.spans(&john).len(), 3);
-        // A single-token span.
         assert_eq!(a.span_at(&john, 3).map(|s| s.text.as_str()), Some("to"));
-        // Every token inside a multi-token run resolves to the same span, so the
-        // whole run marks and a tap on any word of it answers.
         assert_eq!(a.span_at(&john, 5).map(|s| s.text.as_str()), Some("Truly, truly"));
         assert_eq!(a.span_at(&john, 6).map(|s| s.text.as_str()), Some("Truly, truly"));
-        // An untouched token is not marked.
         assert_eq!(a.span_at(&john, 4), None);
         assert_eq!(a.span_at(&john, 99), None);
-        // A verse with no entry at all.
         assert!(a.spans(&VRef::new("Rev", 1, 1)).is_empty());
-        // An empty replacement is a DROP, not an absent span.
         assert_eq!(a.span_at(&VRef::new("Ps", 23, 1), 2).map(|s| s.text.as_str()), Some(""));
     }
 
-    /// An overlaid verse reads as the AKJV, but every surviving token keeps its
-    /// corpus index, so a tap still resolves to the right Strong's entry. A
-    /// rebuilt token vector would shift every index after the first
-    /// re-rendering and be wrong in silence.
     #[test]
     fn overlaying_a_verse_keeps_corpus_token_indices() {
         use crate::corpus;
-        // "For God so loved the world." — the overlay rewords tokens 2..3 as one
-        // phrase and token 5 on its own.
         const KJV: &str = concat!(
             r#"{"format":"x","tokenization":"kjv1769-tok2","verses":1}"#,
             "\n",
@@ -389,34 +300,24 @@ mod tests {
         let a = Akjv::parse("kjv1769-tok2", OV).unwrap();
         let o = a.overlay_verse(v).expect("this verse is re-rendered");
 
-        // Same length: interior tokens are blanked, never removed.
         assert_eq!(o.tokens.len(), v.tokens.len());
-        // Untouched tokens are untouched, at their own indices.
         assert_eq!(o.tokens[0].word, "For");
         assert_eq!(o.tokens[1].word, "God");
         assert_eq!(o.tokens[1].strongs, vec!["G2316".to_string()]);
-        // The run's first token carries the whole phrase, the mark, and by the
-        // render rule the end token's punctuation.
         assert_eq!(o.tokens[2].word, "so much loved");
         assert_eq!(o.tokens[2].post, ",");
         assert!(o.tokens[2].has_flag(FLAG_RERENDERED));
-        // Its interior token renders to nothing, so the layout drops it.
         assert_eq!(o.tokens[3].render(), "");
-        // The Strong's codes never moved: G25 is still on index 3 and G2889 on
-        // index 5, where a tap will look for them.
         assert_eq!(o.tokens[3].strongs, vec!["G25".to_string()]);
         assert_eq!(o.tokens[5].strongs, vec!["G2889".to_string()]);
         assert_eq!(o.tokens[5].word, "earth");
         assert!(o.tokens[5].has_flag(FLAG_RERENDERED));
-        // A word the AKJV left alone is not marked.
         assert!(!o.tokens[4].has_flag(FLAG_RERENDERED));
 
-        // A verse with no entry allocates nothing.
         let plain = corpus::from_str(KJV.replace("John", "Rev").as_str()).unwrap();
         assert!(a.overlay_verse(plain.verse_at(0).unwrap()).is_none());
     }
 
-    /// A malformed overlay must never panic the reader out of scripture.
     #[test]
     fn a_span_past_the_end_of_the_verse_is_ignored() {
         use crate::corpus;
@@ -433,14 +334,12 @@ mod tests {
         let c = corpus::from_str(KJV).unwrap();
         let a = Akjv::parse("kjv1769-tok2", OV).unwrap();
         let o = a.overlay_verse(c.verse_at(0).unwrap()).unwrap();
-        assert_eq!(o.tokens[0].word, "At"); // the sane span still applies
+        assert_eq!(o.tokens[0].word, "At");
         assert_eq!(o.tokens.len(), 2);
     }
 
     #[test]
     fn a_stale_overlay_is_refused() {
-        // Shown over a text it was not aligned to, every span points at the
-        // wrong word.
         assert!(Akjv::parse("kjv1611-tok1", OVERLAY).is_none());
         assert!(Akjv::parse("kjv1769-tok2", "").is_none());
         assert!(Akjv::parse("kjv1769-tok2", "not json at all").is_none());
@@ -475,8 +374,6 @@ mod tests {
         assert!(parse_akjv_bin("kjv1769-tok2", b"not an akjvb").is_none());
         assert!(parse_akjv_bin("kjv1769-tok2", &good[..good.len() - 8]).is_none());
         assert!(parse_akjv_bin("kjv1769-tok2", &[]).is_none());
-        // The stamp rides inside the packed file, so staleness is caught with no
-        // JSONL header present.
         assert!(parse_akjv_bin("kjv1611-tok1", &good).is_none());
         assert!(encode_akjv_bin("kjv1611-tok1", OVERLAY).is_none());
     }

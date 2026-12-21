@@ -1,68 +1,18 @@
 name: Release
 
-# Merge a pull request that bumps the version and this releases it: no tag to
-# push, nothing to wait for (maintainer, 2026-12-13). Every push to `main`
-# runs this. It reads the version from Cargo.toml, and when no `v<version>`
-# tag exists yet it makes sure the commit's tree has passed CI, creates the
-# tag and the GitHub Release (the changelog), and deploys the PWA (apps/web)
-# to plumblinebible.org, the Hetzner server in ops/hetzner/, keeping GitHub
-# Pages up to date as a standby. A merge that does not bump the version finds
-# its tag already there and releases nothing.
-#
-# It was a tag pushed by hand after the merge, and the tag ran the whole suite
-# a second time on a tree the pull request had passed minutes before.
-#
-# The version a reader SEES is derived once, in the `version` job below. The tag
-# keeps its `v` (it is a git name); About does not. Computed per job, consumers
-# disagreed about the same release.
-
 on:
   push:
     branches: ["main"]
-  # A manual run is a DRY RUN: it does everything a release does — the version
-  # gate, the whole suite, the data pack contract, the type check, the wasm
-  # engine, the Pages bundle — and publishes nothing. Every publishing step
-  # carries the same guard, `github.event_name != 'workflow_dispatch'`. No
-  # inputs on purpose, so a manual run cannot be pointed at a version and talked
-  # into overwriting one.
   workflow_dispatch:
 
-# One release at a time, in order, and never cancelled part way through an
-# upload. A second merge waits for the first run to end and then reads the tags
-# as that run left them: it finds the tag and stops, or, when the first run
-# failed before tagging, releases the same version from the newer commit. That
-# is how a failed release is fixed without spending a version number.
 concurrency:
   group: release
   cancel-in-progress: false
 
-# Read-only by default. Write is granted only to the two jobs that publish:
-# create-release (the tag and the GitHub Release) and site (its SHA256SUMS, and
-# Pages). The called CI workflow runs read-only — every third-party action in
-# it would otherwise inherit a token that can push to the repository.
 permissions:
   contents: read
 
 jobs:
-  # ONE release, ONE version number. Every consumer of a displayed version reads
-  # this job's outputs, so two consumers cannot label the same release
-  # differently again:
-  #   name = the version in Cargo.toml (1.0.0) — the web's PLUMBLINE_VERSION,
-  #          rendered bare under About next to `engine <CARGO_PKG_VERSION>`,
-  #          which is bare too.
-  #   tag  = v<name>, the git name this run creates.
-  #   code = major*10000 + minor*100 + patch (0.3.1 -> 301), monotonic across
-  #          semver. Kept even with no APK consuming it: it is one line, and
-  #          any future installable artifact needs exactly this number.
-  # It refuses a tree whose two manifests disagree, because About reads the
-  # engine version from Cargo.toml and the shell's from package.json.
-  #
-  # And it decides the two questions the rest of the run turns on:
-  #   release = whether there is anything to release. No, when the tag exists
-  #             on another commit: this merge did not bump the version. Yes on
-  #             a dry run, and yes when the tag is on THIS commit, which is a
-  #             re-run of a release that tagged and then failed to deploy.
-  #   tested  = whether this exact tree has already passed CI. See the step.
   version:
     runs-on: ubuntu-24.04
     permissions:
@@ -76,7 +26,7 @@ jobs:
       release: ${{ steps.v.outputs.release }}
       tested: ${{ steps.t.outputs.tested }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Derive the version, and whether it is still to be released
         id: v
         run: |
@@ -88,7 +38,6 @@ jobs:
           fi
           tag="v$crate"
           IFS=. read -r maj min pat <<< "${crate%%-*}"
-          # The commit the tag names, peeled: release tags are annotated.
           at=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
           [ -n "$at" ] || at=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
           release=true
@@ -101,14 +50,6 @@ jobs:
           echo "code=$(( ${maj:-0} * 10000 + ${min:-0} * 100 + ${pat:-0} ))" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
-      # Has this exact TREE passed CI already? A squash merge of an up-to-date
-      # pull request has the same tree as the pull request's head, byte for
-      # byte, and that head has a green CI run: running the suite again proves
-      # nothing and costs eleven minutes. Compared by tree hash, not assumed
-      # from branch protection: a merge of a stale branch, a direct push, or a
-      # pull request whose CI is not green fails this and the `ci` job below
-      # runs the whole suite as it always did. Any error in here leaves
-      # `tested` unset, which is the safe answer. Never on a dry run.
       - name: Find a green CI run on this tree
         id: t
         if: steps.v.outputs.release == 'true' && github.event_name != 'workflow_dispatch'
@@ -134,25 +75,14 @@ jobs:
             echo "no green CI run at $head: running CI"
           fi
 
-  # THE GATE, when the step above found no green run on this tree. ci.yml as a
-  # called workflow: every job it has, on this commit, inside this run — so
-  # "the release is green" and "CI is green" are one fact. Until 2026-09-23 the
-  # two workflows fired side by side, and v0.74.0 went to plumblinebible.org
-  # with a red `web` job beside it. A failure here is re-run once by
-  # rerun-once.yml; a second red holds the publish.
   ci:
     needs: version
     if: needs.version.outputs.release == 'true' && needs.version.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
 
-  # The GitHub Release, only once the suite is green — the changelog should never
-  # describe a build that did not ship. (v0.3.0's lesson, one platform's break
-  # blocking every other artifact, no longer applies: the PWA is the one artifact.)
   create-release:
     runs-on: ubuntu-24.04
     needs: [version, ci]
-    # Stated in full because a skipped `ci` would otherwise skip this job too:
-    # green, or skipped for the one reason that it had already run green.
     if: >-
       ${{ !cancelled() && needs.version.outputs.release == 'true'
       && (needs.ci.result == 'success'
@@ -160,11 +90,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # The tag, only now: a release that fails its tests leaves no tag behind,
-      # so the fix ships under the same version. Annotated, as every release
-      # tag is. Tags are immutable (a repository rule): one that exists is left
-      # alone, which is the re-run of a release that failed after this step.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Tag this commit
         if: github.event_name != 'workflow_dispatch'
         run: |
@@ -177,8 +103,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$tag" -m "$tag" "$GITHUB_SHA"
           git push origin "$tag"
-      # Guarded on the step, not the job: a skipped job skips everything that
-      # needs it, and a dry run is supposed to keep building.
       - name: Create the release if it does not exist yet
         if: github.event_name != 'workflow_dispatch'
         env:
@@ -189,31 +113,15 @@ jobs:
             || gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
                  --title "Plumbline $tag" --generate-notes
 
-  # Deploy the PWA. Same pipeline the `ci` job above has just verified on this
-  # commit: data pack → wasm engine → Vite bundle; the bundle is base "./" so
-  # any path serves it without a rebuild.
-  #
-  # plumblinebible.org is the Hetzner server in Helsinki (ops/hetzner/), since
-  # 2026-10; DNS points there, not at GitHub. Pages was the host from
-  # 2026-07-25 and is still deployed after the server, as a standby a DNS
-  # change could bring back, but it cannot hold up or fail a release.
   site:
     runs-on: ubuntu-24.04
-    # create-release: the SHA256SUMS below is attached to that release.
     needs: [version, ci, create-release]
-    # `ci` may have been skipped (see `version`), so this cannot lean on the
-    # default "every need succeeded".
     if: ${{ !cancelled() && needs.create-release.result == 'success' }}
-    # Job-level so the steps' `if` can see it: a fork, or a checkout without the
-    # secrets, skips the server and its check. The MIRROR_ names date from when
-    # the server was a mirror; renaming them means re-entering them in Settings.
     env:
       MIRROR_HOST: ${{ secrets.MIRROR_HOST }}
-      # The second box (ops/hetzner/README.md, "Two boxes"); same key, its host
-      # keys appended to MIRROR_KNOWN_HOSTS. Empty = one box.
       MIRROR2_HOST: ${{ secrets.MIRROR2_HOST }}
     permissions:
-      contents: write # attach SHA256SUMS to the release
+      contents: write
       pages: write
       id-token: write
     concurrency:
@@ -223,15 +131,15 @@ jobs:
       name: github-pages
       url: https://plumblinebible.org/
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           targets: wasm32-wasip1
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
 
@@ -242,23 +150,12 @@ jobs:
       - name: Build the data pack
         run: node scripts/build-web-pack.mjs
 
-      # The pack is generated fresh in THIS job and then deployed to readers, so
-      # this is the last place it can be checked and the only place it really
-      # matters. CI validates the same thing on every push, but a release can be
-      # tagged from any commit — and a pack that violates the loader's contract
-      # surfaces as a boot that hangs with no diagnostic, on everyone's device at
-      # once. Entry shape, closed stage set, and every hash re-derived from the
-      # bytes about to ship.
       - name: Check the data pack against the loader's contract
         run: node scripts/check-web-pack.mjs
 
       - name: Build the engine (wasm32-wasip1)
         run: cargo build --locked -p plumbline-ffi --release --target wasm32-wasip1
 
-      # `npm run check` for the same reason the pack check is here: CI runs
-      # svelte-check on every push, but a tag can be cut from any commit, and
-      # this job goes straight to plumblinebible.org. It runs before the bundle
-      # so a type error stops the release instead of shipping in it.
       - name: Build the app
         run: |
           node scripts/copy-wasm.mjs
@@ -266,19 +163,8 @@ jobs:
           npm run build
         working-directory: apps/web
         env:
-          # Stamped into About, so a bug report can name its build. Without it
-          # a deployed PWA cannot tell you which release it is (2026-07-27).
-          # The same string the APK carries — bare, no leading 'v'.
           PLUMBLINE_VERSION: ${{ needs.version.outputs.name }}
 
-      # The whole served app in one file, linked from Backup, for anyone who
-      # wants to keep it or host it themselves (ops/hetzner/README.md, "The
-      # archive"). The same bytes for the same site — sorted names, a fixed
-      # timestamp, no owners, gzip without its own stamp — so a release that
-      # changed nothing re-mints nothing. Built from dist before it is put INTO
-      # dist, with its own checksum list inside, and then listed by the
-      # release's SHA256SUMS like every other file, so the daily check proves
-      # the archive intact too.
       - name: Archive the site for anyone to keep
         run: |
           stage="$RUNNER_TEMP/archive"
@@ -294,40 +180,17 @@ jobs:
         env:
           PLUMBLINE_VERSION: ${{ needs.version.outputs.name }}
 
-      # The record of what this release serves, byte for byte, kept on GitHub
-      # where a compromised server cannot rewrite it. check-site.sh compares the
-      # live site against it after the upload and every day after (site-check.yml).
-      # Written on a dry run too, so the step itself is exercised.
       - name: Checksum every file in the build
         run: |
           cd apps/web/dist
           find . -type f ! -name CNAME -printf '%P\n' | LC_ALL=C sort | xargs sha256sum > "$RUNNER_TEMP/SHA256SUMS"
           wc -l < "$RUNNER_TEMP/SHA256SUMS"
 
-      # Everything above builds and checks; everything below publishes. A dry run
-      # stops here — it has proved the bundle can be built, which is the whole
-      # question a manual run is asking.
-      #
-      # The checksums go up BEFORE the files, so the daily check can never
-      # compare a new site against the previous release's record.
       - name: Attach the checksums to the release
         if: github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ needs.version.outputs.tag }}" "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"
-      #
-      # The pack is content-addressed, so a release that changed one file uploads
-      # one file; --delay-updates keeps the swap close to atomic; CNAME is
-      # GitHub's alone. The host key is PINNED (MIRROR_KNOWN_HOSTS), not accepted
-      # on first use: a deploy key that will talk to whoever answers the IP is no
-      # deploy key.
-      #
-      # Every box before any check: a reader is round-robined between the boxes,
-      # so one serving the new shell while the other still lacks its hashed
-      # assets is a broken boot. Both uploads are required — a box that silently
-      # kept the old release would serve that broken boot to half the readers
-      # until someone noticed. A dead box is taken out of DNS by hand and the
-      # job re-run.
       - name: Upload the site to every box
         if: github.event_name != 'workflow_dispatch' && env.MIRROR_HOST != ''
         env:
@@ -338,22 +201,12 @@ jobs:
           printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror
           printf '%s\n' "$MIRROR_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/mirror ~/.ssh/known_hosts
-          # `:/`, not `:/srv/plumbline/`: on the box this key is bound to
-          # `rrsync -wo /srv/plumbline` (ops/hetzner/cloud-init.yaml), which
-          # roots every path the client names there and refuses anything that
-          # is not an rsync into it. The old target would nest a second
-          # srv/plumbline inside the first and fail.
           for box in $MIRROR_HOST $MIRROR2_HOST; do
             rsync -az --delete --delay-updates --exclude CNAME \
               -e "ssh -i ~/.ssh/mirror -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
               apps/web/dist/ "release@${box}:/"
           done
 
-      # Proves the upload landed rather than assuming it: DNS names every box,
-      # each box serves exactly the checksums just attached, and each
-      # certificate is renewing. Once PER BOX, pinned by address — an unpinned
-      # run would prove whichever box DNS handed out. The same script runs daily
-      # (site-check.yml) for what changes between releases.
       - name: Check every box is serving this release
         if: github.event_name != 'workflow_dispatch' && env.MIRROR_HOST != ''
         run: |
@@ -361,16 +214,13 @@ jobs:
             BACKEND=$box ops/hetzner/check-site.sh https://plumblinebible.org "$RUNNER_TEMP/SHA256SUMS"
           done
 
-      # The standby. continue-on-error, so GitHub can neither block nor fail a
-      # release that has already reached readers; a failure still shows as a
-      # warning on the run.
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
         if: github.event_name != 'workflow_dispatch'
         continue-on-error: true
         with:
           enablement: true
 
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         if: github.event_name != 'workflow_dispatch'
         continue-on-error: true
         with:
@@ -379,4 +229,4 @@ jobs:
       - name: Deploy the standby to GitHub Pages
         if: github.event_name != 'workflow_dispatch'
         continue-on-error: true
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

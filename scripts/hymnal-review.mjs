@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-// Build HYMNAL-REVIEW.md: every hymn as it would be sung, for the maintainer to
-// correct before any of it ships.
-//
-//   node scripts/hymnal-review.mjs
-//
-// The texts are historical and public domain, but "public domain" is not the
-// same as "right": stanza wording and stanza count vary between hymnals, German
-// orthography varies by era, and the chord charts are an editorial reading of a
-// tune rather than a transcription of anything. All of that is the maintainer's
-// to settle, so this document exists to be marked up.
-//
-// What it surfaces, in the order it matters:
-//   * anything the sourcing agents flagged, and anything structurally suspect,
-//     collected at the TOP — a 92-hymn document nobody reads end to end still
-//     has to put its problems where they will be seen;
-//   * each hymn's full text per language, lyrics and chords on separate lines
-//     the way a chart is actually read;
-//   * the sources each text came from, so a disputed line can be checked
-//     against what was actually consulted rather than re-litigated from memory.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +21,6 @@ for (const f of files) {
 
 const LANG = { en: "English", de: "German" };
 
-// ── the same chord grammar core::hymnal parses with ──────────────────────────
 const QUALITIES = [
   "mmaj7", "7sus4", "add11", "add13", "m7b5", "maj7", "dim7", "aug7", "sus2", "sus4",
   "add9", "add2", "maj", "min", "dim", "aug", "m7", "11", "13", "m", "6", "7", "9",
@@ -73,7 +53,6 @@ function isChord(s) {
   return bass === null ? true : root(bass) === "";
 }
 
-/** Split a line into (chord?, text) segments — core::hymnal::parse_line. */
 function parseLine(line) {
   const segs = [];
   let text = "";
@@ -105,25 +84,14 @@ function parseLine(line) {
   return segs;
 }
 
-/** One line as a chart: chords on their own row, over the syllable they strike.
- *  This is how a chart is read, and it is the only rendering in which a chord
- *  landing on the wrong syllable is visible at a glance. */
 function chartLine(line) {
   const segs = parseLine(line);
   if (!segs.some((s) => s.chord)) return [null, segs.map((s) => s.text).join("")];
   let top = "";
   let bottom = "";
-  // Where the last chord NAME ended. Not `top.length`, which also counts the
-  // padding that trails it — testing against that inserted a space at every
-  // chord and split "Amazing" into "A mazing".
   let lastEnd = 0;
   for (const s of segs) {
     if (s.chord) {
-      // The chord wants the column its syllable starts at. Where chords crowd —
-      // short syllables under long names like G/D — the LYRIC stretches instead,
-      // and the chord is never clipped: clipping turned two adjacent chords into
-      // "D7G", a chord that does not exist, while a word with a space in it is
-      // merely ugly and is what every monospace chart does.
       const col = lastEnd > 0 ? Math.max(bottom.length, lastEnd + 1) : bottom.length;
       while (bottom.length < col) bottom += " ";
       while (top.length < col) top += " ";
@@ -141,7 +109,6 @@ function flag(id, what) {
   problems.push({ id, what });
 }
 
-/** GitHub's heading anchor, so the flag list can link into the document. */
 function anchor(number, title) {
   return `${number}-${title}`
     .toLowerCase()
@@ -150,7 +117,6 @@ function anchor(number, title) {
     .replace(/\s+/g, "-");
 }
 
-// ── walk the work list, in book order ────────────────────────────────────────
 const sections = [];
 let shipped = 0;
 let withChords = 0;
@@ -183,9 +149,6 @@ for (const w of worklist) {
     flag(w.id, `${w.number}. ${w.title} — German only; the hoped-for translation (${w.optEn}) was not sourced`);
   }
 
-  // The hymn is named by the language it was WRITTEN in — the work list's first
-  // language, not whichever key the JSON happens to put first. Otherwise "Nun
-  // danket alle Gott" is filed under Winkworth's English title.
   const primary =
     langs.find(([l]) => l === (w.langs ?? [])[0]) ?? langs[0];
   const title = primary[1].title;
@@ -218,8 +181,6 @@ for (const w of worklist) {
     } else {
       anyChords = true;
     }
-    // Every bracket, against the shipped grammar. build-hymnal.mjs refuses these
-    // too — this is so a bad one is named next to the words it belongs to.
     for (const [i, st] of stanzas.entries()) {
       for (const m of st.matchAll(/\[([^\]]*)\]/g)) {
         if (!isChord(m[1])) flag(w.id, `${h.number}. ${w.title} (${lang}) stanza ${i + 1} — \`[${m[1]}]\` is not a chord`);
@@ -257,10 +218,6 @@ for (const w of worklist) {
   if (h.notes) {
     lines.push(`> **Sourcing note:** ${h.notes}`);
     lines.push("");
-    // Nearly every hymn has a note, and most of them are just provenance —
-    // which edition, which stanza order. Flagging all of them at the top would
-    // bury the handful that are actually asking a question, so only the notes
-    // that ADMIT to uncertainty come up, and only as a pointer to the hymn.
     const doubt = /best.effort|could not|weakest|not confirmed|expect the question|no PD source|uncertain|unable to/i;
     if (doubt.test(h.notes)) {
       flag(w.id, `[${h.number}. ${title}](#${anchor(h.number, title)}) — the sourcing note admits doubt (chart or wording)`);

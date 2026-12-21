@@ -1,28 +1,9 @@
-//! Web-shell (wasm32) shims — compiled only for `wasm32-*` targets.
-//!
-//! JS cannot allocate linear memory or synthesize a C function pointer, so two
-//! additions close the gap with the plain C ABI:
-//!
-//!  - [`plumbline_web_alloc`] / [`plumbline_web_free`]: a byte allocator so the shell can
-//!    copy NUL-terminated UTF-8 arguments into the module before a call.
-//!  - [`plumbline_web_measure_fnptr`]: the shell provides text measurement as a wasm
-//!    *import* (`plumbline.plumbline_js_measure`, backed by canvas `measureText`);
-//!    this export hands it back as a [`PlumblineMeasureFn`] table index so the
-//!    existing `plumbline_layout_*` surface works unchanged.
-//!
-//! Strings *returned* by the ABI are freed with
-//! [`plumbline_string_free`](crate::plumbline_string_free); this pair is only
-//! for caller-owned argument buffers.
-
 use std::ffi::{c_char, c_void};
 
 use crate::{guard, PlumblineEngine, PlumblineMeasureFn};
 
 #[link(wasm_import_module = "plumbline")]
 extern "C" {
-    /// Provided by the web shell at instantiation: the advance width, in px,
-    /// of `text` (NUL-terminated UTF-8) in the current reader font. Must obey
-    /// the [`PlumblineMeasureFn`] contract (total; finite, non-negative result).
     fn plumbline_js_measure(ctx: *mut c_void, text: *const c_char) -> f32;
 }
 
@@ -30,50 +11,20 @@ extern "C" fn measure_trampoline(ctx: *mut c_void, text: *const c_char) -> f32 {
     unsafe { plumbline_js_measure(ctx, text) }
 }
 
-/// The JS-backed measure callback as a C function pointer (a wasm table
-/// index), for the `measure`/`measure_ctx` params of the `plumbline_layout_*` calls.
 #[no_mangle]
 pub extern "C" fn plumbline_web_measure_fnptr() -> PlumblineMeasureFn {
     Some(measure_trampoline)
 }
 
-/// Do one slice of the web shell's warm-up. Returns 1 while work remains, 0
-/// when there is nothing left (or the engine is null). Idempotent.
-///
-/// Only the search index is pre-built (the search box must answer the first
-/// keystroke); everything else builds on first use behind a loading state.
-/// It is built a slice of verses at a time because this thread also answers
-/// layout and taps, and the whole fold is seconds of blocking work. `step` is
-/// ignored — progress lives in the engine's partial builder.
-///
-/// [`plumbline_engine_warm_indexes`](crate::plumbline_engine_warm_indexes) is the
-/// build-it-all-now alternative, for callers that can afford the block.
-///
-/// # Safety
-/// `engine` is a live engine or null.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_warm_step(engine: *const PlumblineEngine, _step: u32) -> i32 {
     let Some(e) = (unsafe { engine.as_ref() }) else {
         return 0;
     };
-    // ~1k verses a slice: per-call overhead disappears, a tap still waits only milliseconds.
-    // Lives in lib.rs so the slicing tests drive exactly the size the shell does.
     use crate::WARM_SLICE as SLICE;
-    // Search first (the search box), then the two indexes a word click needs — same work
-    // either way, but off the critical path and in slices.
     guard(0, || e.warm_next(SLICE))
 }
 
-/// Declare that this shell warms the indexes in slices, so the engine must never
-/// build one inside a reader's request — it answers with what is ready and the
-/// shell re-asks once the warm has filled the rest in.
-///
-/// Call it immediately after open: deriving it from the first
-/// [`plumbline_engine_warm_step`] call is a race the reader wins, since the warm
-/// starts ~550 ms after text appears and the first tap lands inside that window.
-///
-/// # Safety
-/// `engine` is a live engine or null.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_defer_builds(engine: *const PlumblineEngine, on: i32) {
     if let Some(e) = unsafe { engine.as_ref() } {
@@ -81,26 +32,6 @@ pub unsafe extern "C" fn plumbline_engine_defer_builds(engine: *const PlumblineE
     }
 }
 
-/// The word-usage card (the word-first study candidate) as a typed block list
-/// (`{blocks:[…]}`). Pass EITHER a non-empty `word` (following a `wusage:`
-/// link) or `ref_key` + `token_index` (a tap — the word and its Strong's codes
-/// then come from the token itself). A non-empty `code` opens the card in its
-/// original-word lens (`lusage:` links): that code's occurrences instead of
-/// the surface word's. `flags` carries the card's switches as bits: `1`
-/// widens the lens to the code's whole derivation family (the `+` on an
-/// `lusage:` link), `2` shows the by-book distribution however long (the `b`
-/// on either link's page), `4` every original-word chip (the `c`). `scope` is a
-/// [`SearchScope::token`](plumbline_core::search::SearchScope::token) string
-/// (`all`, `ot`, `nt`, `book:Gen`, …); null or empty means `all`. While the
-/// search index is still warming the card carries its loading line and the
-/// shell re-asks on `warmReady`, like every other panel.
-///
-/// Wasm-only while the candidate bakes, hence on the plumbline-bindgen exclude
-/// list and out of the C header.
-///
-/// # Safety
-/// `engine` is a live engine or null; `word`, `code`, `ref_key`, `scope` are
-/// null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_word_usage_blocks_json(
     engine: *const PlumblineEngine,
@@ -136,8 +67,6 @@ pub unsafe extern "C" fn plumbline_engine_word_usage_blocks_json(
         if codes.is_empty() && !word.is_empty() {
             codes = plumbline_core::panel::PanelSource::word_codes(e, &word);
         }
-        // A lens code the chips did not offer still renders (a stale link): put it in the chip
-        // row so the reader can see what they are looking at and switch back.
         if let Some(c) = lens {
             if !codes.iter().any(|k| k == c) {
                 codes.push(c.to_string());
@@ -158,13 +87,6 @@ pub unsafe extern "C" fn plumbline_engine_word_usage_blocks_json(
     })
 }
 
-/// One thread's detail as blocks, with the edit flag: `edit != 0` renders the
-/// per-entry reorder/remove/note controls (the PWA's replacement for drag).
-/// `plumbline_engine_thread_blocks_json` keeps its shape and serves the read
-/// view; this variant is wasm-only and excluded from the C header.
-///
-/// # Safety
-/// `engine` is a live engine or null.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_thread_blocks2_json(
     engine: *const PlumblineEngine,
@@ -181,8 +103,6 @@ pub unsafe extern "C" fn plumbline_engine_thread_blocks2_json(
     })
 }
 
-/// Allocate `len` bytes the shell will fill with a NUL-terminated UTF-8
-/// argument. Null when `len` is 0. Release with [`plumbline_web_free`].
 #[no_mangle]
 pub extern "C" fn plumbline_web_alloc(len: usize) -> *mut u8 {
     if len == 0 {
@@ -194,11 +114,6 @@ pub extern "C" fn plumbline_web_alloc(len: usize) -> *mut u8 {
     ptr
 }
 
-/// Free a buffer from [`plumbline_web_alloc`]. `len` must be the allocated length;
-/// null is a no-op.
-///
-/// # Safety
-/// `ptr` must be null or a `plumbline_web_alloc(len)` result not already freed.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_web_free(ptr: *mut u8, len: usize) {
     if !ptr.is_null() {

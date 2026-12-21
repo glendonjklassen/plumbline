@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Text prompt modal — the web stand-in for the desktops' native prompts
-  // (tag/thread names, note editing). Empty submission is meaningful (clears
-  // a note), so OK always resolves with the current value; Esc/Cancel → null.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { t } from "../lib/i18n.svelte";
@@ -18,13 +15,8 @@
     s.promptReq?.resolve(v);
     s.promptReq = null;
   }
-  // Escape is `use:modal`'s, routed to this same `finish(null)` — the field it
-  // is pressed in does not decide whether it works. Enter stays here because it
-  // is this dialog's own submit and nothing else's.
   function onKeydown(e: KeyboardEvent): void {
     if (e.key === "Enter" && (!s.promptReq?.multiline || e.ctrlKey)) {
-      // Consumed here: finishing hands focus back to the button that asked,
-      // and the same key's press would otherwise activate it and ask again.
       e.preventDefault();
       finish(value);
     }
@@ -44,25 +36,16 @@
     use:modal={{ close: () => finish(null) }}
   >
     <h2>{s.promptReq.title}</h2>
-    <!-- `data-modal-focus`: the field IS the dialog, so focus belongs in it and
-         not on the box around it. It replaces a `setTimeout(…, 30)` that raced
-         the mount and lost on a slow phone. -->
     {#if s.promptReq.multiline}
       <textarea data-modal-focus bind:value rows="5"></textarea>
       <p class="hint">{t("prompt.hint")}</p>
     {:else if s.promptReq.numeric}
-      <!-- `inputmode`, not `type="number"`: this raises a phone's numpad while
-           keeping a plain text field, where type=number would add spinners and
-           the browser's own validation UI to a dialog that has an OK button. -->
       <input data-modal-focus bind:value inputmode="numeric" pattern="[0-9]*" />
     {:else}
       <input data-modal-focus bind:value />
     {/if}
     <div class="actions">
       {#if s.promptReq.deleteLabel}
-        <!-- Apart from Cancel/OK, on the far side: the one button here that
-             destroys something. It only says what the reader chose; asking
-             "are you sure" is the caller's, as every delete in the app asks. -->
         <button
           class="danger"
           onclick={() => {
@@ -79,10 +62,6 @@
 {/if}
 
 <style>
-  /* A prompt is a question asked ON TOP of whatever asked it, so it stacks at
-     the confirm dialog's level (50/51), above the picker sheets (44/45): the tag
-     picker raises this prompt for a rename, and at 41 the sheet sat over the
-     prompt's own OK button and swallowed the tap. */
   .backdrop {
     position: fixed;
     inset: 0;
@@ -132,7 +111,6 @@
     border-radius: 6px;
     border: 1px solid var(--rule, #d8cba8);
   }
-  /* ConfirmDialog's danger button, so a destructive action looks one way. */
   .actions .danger {
     margin-right: auto;
     border-color: var(--tierResearch, #b04a3a);

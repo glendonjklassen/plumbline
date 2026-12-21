@@ -1,29 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Turning the bundled study set OFF used to delete every stock PATH out of
-// IndexedDB, so a stock thread, tag or weave the reader had renamed, re-noted or
-// added verses to was destroyed along with the untouched ones — their own work,
-// erased by a settings toggle that reads as "hide the examples" (2026-07-29).
-//
-// The fix in engine/home.ts: `setBundled(false)` removes a stock path only when
-// its bytes are EXACTLY the bundled file's, in the live home AND in IndexedDB.
-// Their copy wins on the way in (buildHome lays saved files over freshly-seeded
-// stock); this is the same invariant on the way out.
-//
-// The assertions read IndexedDB by VALUE as well as by key, because the failure
-// this pins keeps the key count identical to the pristine case — a key-existence
-// check alone would pass with the reader's edit already gone.
-//
-// Mutation-tested 2026-07-29: with `await idbApply("user", new Map(), [...stockPaths])`
-// back in place of the pristine check, this goes red on "the reader's edit to the
-// stock thread was deleted" — the key is simply absent. Restored, green.
-
-test.setTimeout(240_000); // two engine boots share this test
+test.setTimeout(240_000);
 
 const STOCK_THREAD = "threads/romans-road.json";
 const STOCK_TAG = "tags/favorite-verses.json";
-/** What the reader types into the stock thread's notes. Any bytes will do — the
- *  rule under test is byte equality, not meaning. */
 const MINE = "kept by the reader";
 
 async function boot(page: Page): Promise<void> {
@@ -32,9 +12,6 @@ async function boot(page: Page): Promise<void> {
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 }
 
-/** The user store's study files: home-relative path → its bytes as text. Only
- *  the three authored dirs the stock set lives in, so a reader's notes and
- *  reading map stay out of the comparison. */
 function studyFiles(page: Page): Promise<Record<string, string>> {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((res, rej) => {
@@ -68,14 +45,6 @@ function studyFiles(page: Page): Promise<Record<string, string>> {
 const countUnder = (files: Record<string, string>, dir: string) =>
   Object.keys(files).filter((k) => k.startsWith(`${dir}/`)).length;
 
-/** Edit a stored stock file IN INDEXEDDB ONLY, changing exactly one byte and
- *  keeping the length — what a SECOND TAB's edit looks like from here.
- *
- *  Two shortcuts die on this fixture and both would cost real data: a rule that
- *  compares byte COUNTS, and a rule that only looks at this tab's live home (the
- *  other tab wrote after our boot, so our tree still holds the pristine copy).
- *  The byte moved is a digit of `created`, so the file stays valid JSON and the
- *  engine can still load it after the reload. */
 function editStoredByOneByte(page: Page, path: string): Promise<string> {
   return page.evaluate(async (p) => {
     const db = await new Promise<IDBDatabase>((res, rej) => {
@@ -90,7 +59,7 @@ function editStoredByOneByte(page: Page, path: string): Promise<string> {
     });
     const text = new TextDecoder().decode(before);
     const key = '"created":"';
-    const at = text.indexOf(key) + key.length + 9; // the last digit of YYYY-MM-DD
+    const at = text.indexOf(key) + key.length + 9;
     if (!text.includes(key)) throw new Error(`no created stamp in ${p}`);
     const swapped = text[at] === "1" ? "2" : "1";
     const after = text.slice(0, at) + swapped + text.slice(at + 1);
@@ -112,7 +81,6 @@ test("turning the bundled study set off keeps the reader's edits and takes only 
 }) => {
   await boot(page);
 
-  // The stock set seeded on this first run.
   const seeded = await studyFiles(page);
   expect(seeded[STOCK_THREAD], "the stock thread should have seeded").toBeTruthy();
   expect(seeded[STOCK_TAG], "the stock tag should have seeded").toBeTruthy();
@@ -122,8 +90,6 @@ test("turning the bundled study set off keeps the reader's edits and takes only 
     .sort();
   const [otherTabWeave, pristineWeave] = stockWeaves;
 
-  // The reader makes the stock thread their own, and authors a thread of their
-  // own under a name the stock set does not use.
   const err = await page.evaluate(async (mine) => {
     const s = (window as any).__plumbline;
     return (
@@ -133,20 +99,15 @@ test("turning the bundled study set off keeps the reader's edits and takes only 
   }, MINE);
   expect(err, "the authoring calls must succeed").toBeNull();
 
-  // Wait for BOTH to reach IndexedDB — the rule compares the stored copy too, so
-  // a test that toggled before the persist would be testing the other branch.
   await expect
     .poll(() => studyFiles(page).then((f) => f[STOCK_THREAD] ?? ""), { timeout: 30_000 })
     .toContain(MINE);
-  // The four stock threads (Romans Road, How to Be Saved in en/de/pa) plus the reader's own.
   await expect
     .poll(() => studyFiles(page).then((f) => countUnder(f, "threads")), { timeout: 30_000 })
     .toBe(5);
 
-  // A one-byte, same-length edit to a stock weave, in the store only.
   const otherTabBytes = await editStoredByOneByte(page, otherTabWeave);
 
-  // Hide the examples.
   await page.evaluate(() => (window as any).__plumbline.rpc.setBundled(false));
 
   const after = await studyFiles(page);
@@ -160,7 +121,6 @@ test("turning the bundled study set off keeps the reader's edits and takes only 
   expect(countUnder(after, "weaves"), "only the edited stock weave should be left").toBe(1);
   expect(after[STOCK_TAG], "the untouched stock tag should be gone").toBeUndefined();
 
-  // And the engine agrees on the next launch, which is what the reader sees.
   await page.reload();
   await boot(page);
   const state = await page.evaluate(async () => {

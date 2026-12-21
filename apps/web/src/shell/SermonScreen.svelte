@@ -1,19 +1,4 @@
 <script lang="ts">
-  // The sermon editor: a THREAD written top to bottom — headings, the
-  // preacher's own points, and passages — in the order it will be preached.
-  // Nothing new is stored: the shape is the thread's `outline` (core
-  // thread::OutlineBlock), the passages are its entries, and the notes under
-  // them are the entries' notes. Present walks the same thread; the study
-  // panel reads the same outline.
-  //
-  // Desktop first: one wide column, every block a row with its controls on
-  // the right, and reordering by buttons (↑ ↓) — a thing a mouse, a keyboard
-  // and a thumb all do the same way.
-  //
-  // Edits save themselves. Text is debounced; a structural change (move, add,
-  // remove) saves at once. A save in flight must not clobber what is being
-  // typed, so the draft is only re-read from the engine when nothing local is
-  // newer (`gen`).
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { nowStamp } from "../engine/StudyEngine";
@@ -29,14 +14,8 @@
     | { uid: number; kind: "passage"; ref: string; added: string; entry: number };
 
   let uidSeq = 0;
-  /** The seeded shape — the five places a sermon has, each a heading the
-   *  author may rename. Keyed by catalogue id; the hint under one shows while
-   *  its heading still reads as seeded and nothing sits under it. */
   const SEED = ["me", "need", "bible", "you", "we"] as const;
 
-  // `qStale`: every authoring write invalidates the cache, and a plain `q`
-  // answers null until the worker has re-read — a beat in which the open
-  // thread would look gone. The last real answer serves until the fresh one.
   const threads = $derived.by(() => {
     void s.studyEpoch;
     return ((s.qStale("threads")?.threads ?? []) as any[]).slice().sort((a, b) => a.name.localeCompare(b.name));
@@ -44,16 +23,12 @@
   const thread = $derived(s.sermonName ? (threads.find((x) => x.name === s.sermonName) ?? null) : null);
 
   let draft = $state<Block[]>([]);
-  /** Bumped by every local edit; a save only marks the draft clean if nothing
-   *  was typed while it was in flight. 0 = clean. */
   let gen = $state(0);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let focusUid = $state<number | null>(null);
 
   function fromEngine(th: any): Block[] {
     const outline = (th.outline ?? []) as any[];
-    // A thread that never had a shape is its passages in order; the first save
-    // of this editor gives it one.
     if (outline.length === 0) {
       return (th.entries as any[]).map((e, i) => ({ uid: ++uidSeq, kind: "passage", ref: e.verse, added: e.added, entry: i }));
     }
@@ -70,16 +45,8 @@
       gen = 0;
       return;
     }
-    // A miss while a write lands is not "the thread is gone": the draft stays,
-    // or a pending save would write an empty shape over a real one.
     if (!th || gen !== 0) return;
     const next = fromEngine(th);
-    // Every save comes back as a fresh thread, and `fromEngine` mints new uids.
-    // The list is keyed by uid, so taking them as-is replaced every block's DOM —
-    // and with it the field the reader was typing in, which lost focus after each
-    // save (the new point after "Add point", and every pause while writing). A
-    // block in the same place and of the same kind is the same block: it keeps
-    // its uid, and its element.
     const prev = untrack(() => draft);
     for (let i = 0; i < next.length && i < prev.length; i++) {
       if (next[i].kind === prev[i].kind) next[i].uid = prev[i].uid;
@@ -100,16 +67,9 @@
     const g = gen;
     const err = await s.author("threadSetOutline", name, wire(draft));
     if (err) s.showToast(err);
-    // Wait for the save's own echo before marking the draft clean. The write
-    // clears the read cache, and until the refetch lands `thread` answers with
-    // the thread as it was BEFORE this save; a draft marked clean in that window
-    // is rebuilt from it, so a block added a moment ago vanishes — cursor and
-    // all — and comes back as a new element when the fresh thread arrives. On a
-    // slow machine that window is wide (the v0.78.0 and v0.78.1 release runs).
     await s.fetchQ("threads").catch(() => {});
     if (gen === g) gen = 0;
   }
-  /** A text edit: saved after a pause. */
   function touch(): void {
     gen++;
     const name = s.sermonName;
@@ -117,13 +77,11 @@
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void flush(name), 600);
   }
-  /** A structural edit: saved now. */
   function change(): Promise<void> {
     gen++;
     const name = s.sermonName;
     return name ? flush(name) : Promise.resolve();
   }
-  // Leaving the editor with a pause still pending saves what was typed.
   $effect(() => {
     const name = s.sermonName;
     return () => {
@@ -139,8 +97,6 @@
     });
   });
 
-  // ── the list ────────────────────────────────────────────────────────────────
-
   async function newSermon(): Promise<void> {
     const name = (await s.askText(t("sermon.nameAsk")))?.trim();
     if (!name) return;
@@ -154,11 +110,7 @@
     s.sermonName = name;
   }
 
-  // ── the blocks ──────────────────────────────────────────────────────────────
-
-  /** Whether block `i` ends a section: the last block, or the one before a heading. */
   const endsSection = (i: number): boolean => i === draft.length - 1 || draft[i + 1].kind === "heading";
-  /** The seed id a heading still matches, for its hint. */
   function seedOf(text: string): (typeof SEED)[number] | null {
     return SEED.find((id) => t(`sermon.section.${id}`) === text.trim()) ?? null;
   }
@@ -181,8 +133,6 @@
         t("threads.removeEntryVerb"),
       );
       if (!ok) return;
-      // Anything typed first, so the entry removal (which the engine reconciles
-      // against the outline) sees the current shape.
       if (gen !== 0) await flush(name);
       const err = await s.author("threadEntryRemove", name, b.entry);
       if (err) s.showToast(err);
@@ -222,8 +172,6 @@
       return;
     }
     const added = nowStamp();
-    // The draft is newer than the engine from here until the shape is saved,
-    // so the add's reload must not overwrite it.
     gen++;
     const err = await s.author("threadAddRange", name, found.verse, found.end ?? 0, null, added);
     if (err) {
@@ -235,7 +183,6 @@
     await flush(name);
   }
 
-  // Passage notes are the entries' own, saved through their own call.
   let noteEdits = $state<Record<number, string>>({});
   const noteTimers: Record<number, ReturnType<typeof setTimeout>> = {};
   function noteTouch(entry: number, text: string): void {
@@ -251,7 +198,6 @@
     }, 600);
   }
 
-  /** refKey → the core's `go:` verb (see ExploreScreen). */
   const goUri = (refKey: string): string => `go:${refKey.replace(/ (?=\S*$)/, ":")}`;
   function passageLabel(entry: any): string {
     if (!entry) return "";
@@ -261,7 +207,6 @@
     const joined = ((entry?.text ?? []) as string[]).join(" ");
     return joined.length > 220 ? `${joined.slice(0, 220).trimEnd()}…` : joined;
   }
-  /** Grow a textarea to its text. */
   function autosize(el: HTMLTextAreaElement): { destroy(): void } {
     const fit = () => {
       el.style.height = "auto";

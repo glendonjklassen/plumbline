@@ -1,10 +1,4 @@
 <script lang="ts">
-  // Tag picker sheet. The box comes first: typing narrows the list, and Enter
-  // tags the verse with the tag of that name, or makes it. Under the box, with
-  // nothing typed, are the tags used most recently, a few at most; then every
-  // tag, alphabetical. Renaming and deleting a tag are on the Tags screen and
-  // the tag's own card, not here (maintainer, 2026-12-06): two more buttons on
-  // every row, one of them destructive, beside the thing being aimed at.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { keyboardInset } from "../lib/keyboardInset";
@@ -15,9 +9,6 @@
 
   const s = getSession();
 
-  /** The verse being tagged, named the way a reader says it ("1 Corinthians
-   *  13:4"). `s.tagPickFor` stays the refKey — that is what `tagAdd` writes into
-   *  the tag file, and the on-disk form is frozen. */
   const shown = $derived(s.tagPickFor ? refDisplay(s, s.tagPickFor) : "");
 
   const tags = $derived.by(() => {
@@ -29,23 +20,12 @@
 
   let newName = $state("");
   const typed = $derived(newName.trim().toLocaleLowerCase());
-  /** The tags the box has not ruled out. */
   const matching = $derived(typed ? tags.filter((x) => String(x.name).toLocaleLowerCase().includes(typed)) : tags);
-  /** The tag whose name is exactly what is typed, whatever its case: what Enter
-   *  picks. Not the first of `matching` — "grace" typed with "God's grace" on
-   *  the list is a new tag, not that one. */
   const exact = $derived(typed ? (tags.find((x) => String(x.name).toLocaleLowerCase() === typed) ?? null) : null);
-  /** The most recently used, offered only while nothing is typed and only when
-   *  the list is long enough for a shortcut to save anything. */
   const RECENT = 8;
   const RECENT_FROM = 9;
   const recent = $derived(!typed && tags.length >= RECENT_FROM ? recentTags(tags).slice(0, RECENT) : []);
 
-  /** Grouped under category headings the moment any tag has one — a long flat
-   *  list is exactly what categories exist to fix — and dead flat until then,
-   *  so a reader who never files anything sees no change. Categories sort
-   *  alphabetically; the uncategorized bring up the rear. A null label means
-   *  "no headings at all". */
   const groups = $derived.by((): { label: string | null; tags: any[] }[] => {
     if (!tags.some((x) => x.category)) return [{ label: null, tags: matching }];
     const by = new Map<string, any[]>();
@@ -60,9 +40,6 @@
     return out;
   });
 
-  /** The tags this verse already carries — the rows the sheet shows checked,
-   *  and whose tap REMOVES rather than adds. Read off the same tags query the
-   *  list is built from, so a write re-derives both at once. */
   const carried = $derived.by((): Set<string> => {
     const ref = s.tagPickFor;
     const out = new Set<string>();
@@ -79,8 +56,6 @@
   }
   function pick(name: string): void {
     const ref = s.tagPickFor!;
-    // Both read before close() nulls `s.tagPickFor`: `shown` derives from it, and
-    // a stale $derived recomputes on the next read (PassagePicker.commit).
     const said = shown;
     void s.author("tagAdd", name, "verse", ref, null, nowStamp()).then((err) =>
       s.showToast(err ?? t("tag.tagged", { passage: said, tag: name })),
@@ -88,18 +63,11 @@
     close();
   }
 
-  /** Tapping a tag the verse already carries takes the verse OUT of it. The
-   *  sheet stays open: a reader tidying one verse's tags may have more than one
-   *  to tidy, and the list re-renders with the check gone. (Adding still
-   *  closes the sheet, as it always has — that tap is a destination.) */
   async function untag(name: string): Promise<void> {
     const ref = s.tagPickFor!;
     await removeVerseFromTag(s, name, ref);
   }
-  /** A tap on a tag: out of it if the verse is in it, else into it. */
   const toggle = (name: string): void => (carried.has(name) ? void untag(name) : pick(name));
-  /** Enter, or the add button: the tag of that name, else a new one. A verse
-   *  already in that tag is left in it — Enter never removes. */
   function submit(): void {
     const name = newName.trim();
     if (!name) return;
@@ -144,8 +112,6 @@
       </div>
     {/if}
     <div class="list">
-      <!-- `tg`, not `t` — see ThreadPicker: an each-block `t` shadows the
-           catalogue lookup and `t` is `any`, so it fails only at runtime. -->
       {#each groups as g (g.label ?? "")}
         {#if g.label !== null}
           <div class="ghead">{g.label}</div>
@@ -163,7 +129,6 @@
       {#if tags.length === 0}
         <p class="empty">{t("tag.empty")}</p>
       {:else if typed && !exact}
-        <!-- Nothing by that name: say what Enter will do. -->
         <button class="tag create" data-surface="tag create" onclick={submit}>
           <span class="check" aria-hidden="true">＋</span>
           {t("tag.create", { tag: newName.trim() })}
@@ -198,18 +163,12 @@
   }
   @media (max-width: 900px) {
     .sheet {
-      /* Placed by the visible area itself (`lib/keyboardInset`): its top at
-         the area's top, then moved down until its bottom edge is the area's
-         bottom, less the destination bar while no keyboard covers that
-         (`--bottomNavH`, measured by Shell; 0 where there is no bar). It can
-         be no taller than the area, so no part of it leaves the screen. */
       --gap: var(--bottomNavH, 0px);
       top: var(--vvTop, 0px);
       bottom: auto;
       max-height: min(60vh, calc(var(--vvH, 100dvh) - var(--gap) - 8px));
       left: 0;
       transform: translateY(calc(var(--vvH, 100dvh) - var(--gap) - 100%));
-      /* One glide to the new place when the keyboard comes or goes. */
       transition: transform 0.18s ease-out;
       width: 100%;
       border-radius: 14px 14px 0 0;
@@ -218,9 +177,6 @@
   @media (max-width: 900px) {
     .sheet:global([data-kb]) {
       --gap: 0px;
-      /* With the keyboard up the visible area is small, and a sheet that
-         fills it hides the verse being tagged: three fifths of it, and never
-         under 220px, which is the box and a few rows. */
       max-height: min(calc(var(--vvH, 100dvh) - 8px), max(220px, calc(var(--vvH, 100dvh) * 0.6)));
     }
   }

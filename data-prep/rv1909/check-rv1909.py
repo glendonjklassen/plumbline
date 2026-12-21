@@ -48,24 +48,17 @@ TOKENIZATION = "rv1909-tok1"
 FLAG_ADDED = 1
 FLAG_DIVINE = 2
 OT_BOOKS = 39
-# The source carries ~390k tagged spans and each puts its code on ONE head word
-# (see build-rv1909.py), so a sound parse lands near that. A parse that lost the
-# markup would still produce a perfectly readable Bible with a fraction of the
-# tags, which is the failure worth a floor rather than an eyeball.
 TAG_FLOOR = 300_000
 
 fails: list[str] = []
 
-
 def fail(msg: str) -> None:
     fails.append(msg)
-
 
 def load(path: Path):
     with path.open(encoding="utf-8") as f:
         header = json.loads(next(f))
         return header, [json.loads(line) for line in f if line.strip()]
-
 
 def main(src: str | None) -> int:
     if not RV.exists():
@@ -74,7 +67,6 @@ def main(src: str | None) -> int:
     header, rows = load(RV)
     _, kjv = load(KJV)
 
-    # ── 1. the addresses are the KJV's ──────────────────────────────────────
     if header.get("tokenization") != TOKENIZATION:
         fail(f"header tokenization is {header.get('tokenization')!r}, expected {TOKENIZATION!r}")
     if header.get("verses") != len(rows):
@@ -83,7 +75,6 @@ def main(src: str | None) -> int:
     ours = [(r["b"], r["c"], r["v"]) for r in rows]
     theirs = [(r["b"], r["c"], r["v"]) for r in kjv]
     if ours != theirs:
-        # Report the shape of the disagreement rather than 31,102 lines of it.
         missing = set(theirs) - set(ours)
         extra = set(ours) - set(theirs)
         if missing:
@@ -93,13 +84,12 @@ def main(src: str | None) -> int:
         if not missing and not extra:
             fail("the same verses are present but not in the same order as kjv.jsonl")
 
-    # ── 2/3/4/5/6. the tokens themselves ────────────────────────────────────
     tags = 0
     added = 0
     divine = 0
     codes_seen: dict[str, int] = defaultdict(int)
     known = set(json.loads(STRONGS.read_text(encoding="utf-8")))
-    ot_ids = {r["b"] for r in kjv[: sum(1 for r in kjv)]}  # placeholder, refined below
+    ot_ids = {r["b"] for r in kjv[: sum(1 for r in kjv)]}
     ot_order: list[str] = []
     for r in kjv:
         if r["b"] not in ot_order:
@@ -141,12 +131,8 @@ def main(src: str | None) -> int:
     if divine < 5000:
         fail(f"only {divine} divine-name marks; the source spells Jehová ~6,800 times")
 
-    # ── 7. nothing was lost ─────────────────────────────────────────────────
     if src:
         xml = unicodedata.normalize("NFC", Path(src).read_text(encoding="utf-8"))
-        # The source, stripped to its letters and digits, verse by verse — the
-        # same reduction applied to ours. Whitespace, punctuation and markup are
-        # exactly what the tokenizer is entitled to move around; letters are not.
         bodies = re.findall(r'<book id="[A-Z0-9]{3}">(.*?)</book>', xml, re.S)
         keep = re.compile(r"[^\W_]+", re.UNICODE)
         src_text: list[str] = []
@@ -178,7 +164,6 @@ def main(src: str | None) -> int:
     if src:
         print("  every verse's letters match the source")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1] if len(sys.argv) > 1 else None))

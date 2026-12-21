@@ -1,28 +1,5 @@
 <script lang="ts">
   import { FLAG_ADDED, FLAG_DIVINE, FLAG_TITLE } from "../reader/paint";
-  // The theme choice, as a card per theme that is a small picture of the app
-  // in that theme (maintainer, 2026-12-09: a dropdown of two dozen names says
-  // nothing about what any of them looks like). One card to a row, each with:
-  //   the nav strip, the theme's name on it and the passage in its muted tone
-  //   the page: a psalm's superscription, then verses as the reader paints
-  //     them: numbers in the accent, the divine name and the translators'
-  //     added words in their own tones, one word under the search band
-  //   the study panel's paper: a word and its Strong's number, the six plan
-  //     colours and the reading map's three tiles
-  // So each colour appears where it is used and at about the weight it has.
-  // Dots of each accent at one size were tried first, and gave a rare accent
-  // the weight of the body ink; plain text was tried second, and left the
-  // divine name and everything off the page uncoloured.
-  //
-  // "System" is painted as what it resolves to on this device.
-  //
-  // Folded under the current theme's name: two dozen coloured cards open in
-  // the middle of Settings were the loudest thing in it. The cards have no
-  // border of their own, since a border in the theme's rule colour was one
-  // more thing to compare against the app's.
-  //
-  // A radio group: the choice is still one of a set, and Settings' own
-  // `setTheme` stays the only writer.
   import { getSession } from "../state/session.svelte";
 
   let {
@@ -35,14 +12,6 @@
 
   const s = getSession();
   const of = (token: string): any => s.paletteOf(token === "system" ? (s.systemDark ? "nord" : "nord-light") : token);
-  // Ordered so each paper is next to the ones most like it (maintainer,
-  // 2026-12-09), System first: the light themes from the lightest to the
-  // darkest of them, then the dark ones the same way, and between those ends
-  // a short walk through every paper in OKLab, where equal distances look
-  // about equally different. Three simpler orders were tried.
-  // By hue within lights and darks, the lightness jumped about; by lightness
-  // alone, the hue did (yellow, then blue-grey, then tan); and always taking
-  // the nearest paper next left the last few stranded across the wheel.
   function oklab(hex: string): [number, number, number] {
     const n = Number.parseInt(String(hex ?? "#000000").slice(1), 16);
     const lin = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -53,12 +22,6 @@
     return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * c, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * c, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * c];
   }
   type Pt = { x: string; c: [number, number, number] };
-  /** A short walk through `pts` from its lightest to its darkest. Not proved
-   *  the shortest: the exact table over subsets was used while a run was 16
-   *  papers at most, and 21 is beyond it. This starts from lightest-first and
-   *  from nearest-next, improves each by reversing a stretch or moving a
-   *  stretch of up to three elsewhere until neither helps, and keeps the
-   *  shorter. The two ends never move. */
   function walk(pts: Pt[]): Pt[] {
     const byLight = [...pts].sort((a, b) => b.c[0] - a.c[0]);
     const n = byLight.length;
@@ -78,9 +41,7 @@
             again = true;
           }
         };
-        // Reverse p[i..j].
         for (let i = 1; i < n - 2; i++) for (let j = i + 1; j < n - 1; j++) tryIt([...p.slice(0, i), ...p.slice(i, j + 1).reverse(), ...p.slice(j + 1)]);
-        // Move p[i..i+len-1] to sit after another place, either way round.
         for (let len = 1; len <= 3; len++) {
           for (let i = 1; i + len <= n - 1; i++) {
             const seg = p.slice(i, i + len);
@@ -95,7 +56,6 @@
       }
       return p;
     };
-    // Nearest-next, with the darkest held back for the end.
     const pool = byLight.slice(1, n - 1);
     const near = [byLight[0]];
     while (pool.length > 0) {
@@ -109,8 +69,6 @@
     const b = improve(near);
     return length(a) <= length(b) ? a : b;
   }
-  // Worked out once for a list of themes: the palettes do not change while
-  // the app runs, and the walk is the one costly thing here.
   let walked: { key: string; order: string[] } | null = null;
   const ordered = $derived.by(() => {
     const key = themes.join(" ");
@@ -119,25 +77,16 @@
     const light = walk(pts.filter((q) => !of(q.x).dark));
     const dark = walk(pts.filter((q) => of(q.x).dark));
     const order = [...themes.filter((x) => x === "system"), ...light.map((q) => q.x), ...dark.map((q) => q.x)];
-    // Not while the palettes are still empty: every paper is then the same.
     if (pts.some((q) => of(q.x).paper)) walked = { key, order };
     return order;
   });
 
-  /** The sample: the opening of a psalm from the reader's own Bible, so the
-   *  preview is in their language and script. It has a superscription, the
-   *  divine name and added words. Empty until the text has loaded, and the
-   *  card is then its strip and bare paper. */
   const SAMPLE = ["Ps 23:1", "Ps 23:2", "Ps 23:3"];
   type Tok = { render: string; word: string; flags: number; strongs: string[] };
   const loaded = $derived(SAMPLE.map((ref) => s.q("verse", ref)).filter(Boolean) as { display: string; tokens: Tok[] }[]);
   const title = $derived((loaded[0]?.tokens ?? []).filter((x) => x.flags & FLAG_TITLE).map((x) => x.render).join(" "));
   const verses = $derived(loaded.map((v, i) => ({ n: i + 1, tokens: v.tokens.filter((x) => !(x.flags & FLAG_TITLE)) })));
-  /** The passage, as the nav strip names it: the first verse's name without
-   *  its verse ("Psalms 23"). */
   const passage = $derived(String(loaded[0]?.display ?? "").replace(/:\d+$/, ""));
-  /** The word the panel shows: the first plain one with a Strong's number
-   *  ("shepherd"), which is also the one under the search band. */
   const studied = $derived(verses[0]?.tokens.find((x) => x.strongs.length > 0 && !(x.flags & FLAG_ADDED) && !(x.flags & FLAG_DIVINE)) ?? null);
   const PLANS = ["planRose", "planAmber", "planMoss", "planTeal", "planSky", "planViolet"];
   const MAP = ["readUnread", "readPartial", "readDone"];
@@ -198,9 +147,6 @@
 </details>
 
 <style>
-  /* The fold's handle looks like the dropdown it replaced: a bordered box
-     with the current theme's name and an arrow drawn here. The browser's own
-     marker is turned off and not relied on, since it did not show. */
   summary {
     display: flex;
     align-items: center;
@@ -237,8 +183,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    /* Room for the chosen card's outline, which sits outside the card: at
-       the list's edge the dialog's scroll box cut it off. */
     padding: 4px;
   }
   .theme {
@@ -253,12 +197,9 @@
     text-align: start;
     cursor: pointer;
     overflow: hidden;
-    /* The card is its theme whatever the app is wearing, so the outline that
-       marks the choice is the APP's gold, drawn outside the card. */
     outline: 2px solid transparent;
     outline-offset: 1px;
   }
-  /* A card for a theme that glows does, or is given none of the page's. */
   .theme {
     text-shadow: none;
   }
@@ -298,7 +239,6 @@
     font-style: italic;
   }
   .text {
-    /* Three lines of text, whatever the verses' length. */
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -319,7 +259,6 @@
   .divine {
     color: var(--d);
   }
-  /* The search band: the accent under alpha, as the reader draws it. */
   .hit {
     background: color-mix(in srgb, var(--g) 28%, transparent);
     border-radius: 2px;
@@ -354,7 +293,6 @@
   .marks i:last-of-type {
     margin-inline-end: 6px;
   }
-  /* A reading-map tile: its colour as a faint fill and a firmer edge. */
   .marks b {
     width: 11px;
     height: 11px;

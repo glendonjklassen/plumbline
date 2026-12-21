@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Copy the wasm32-wasip1 build of plumbline-ffi into public/. Run after:
-//   cargo build -p plumbline-ffi --release --target wasm32-wasip1
 import { copyFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

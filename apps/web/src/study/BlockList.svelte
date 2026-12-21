@@ -1,12 +1,4 @@
 <script lang="ts">
-  // The per-block painter (manifest P0.1): walks the typed block list from the
-  // core producer and renders Section / Para / Rule. It derives nothing — the
-  // producer owns tier order, caps, colors (as palette roles), and link URIs.
-  //
-  // The one interaction it owns is DRAG-REORDER: a para the producer marked
-  // with `drag` ("{thread}:{entry}" on a thread entry's header row) gets a grip,
-  // and dropping one row on another reports the pair to `onDrag`. What the drop
-  // MEANS still belongs to the dispatcher — this file never parses the ids.
   interface Run {
     text: string;
     size: number;
@@ -14,7 +6,6 @@
     bold: boolean;
     italic: boolean;
     uri?: string;
-    /** Pinned to the row's end — action icons across from a header or stat. */
     end?: boolean;
   }
   interface Block {
@@ -30,21 +21,12 @@
   interface Props {
     blocks: Block[];
     onLink: (uri: string, ev: MouseEvent) => void;
-    /** A drag row was dropped on another: (dragged id, target id). */
     onDrag?: (from: string, to: string) => void;
   }
   let { blocks, onLink, onDrag }: Props = $props();
 
   const color = (role: string | undefined) => `var(--${role ?? "ink"}, var(--ink, #211f1a))`;
 
-  // ── drag state ──────────────────────────────────────────────────────────────
-  // Pointer-based, not HTML5 DnD: a grip with `touch-action: none` drags on a
-  // phone as well as under a mouse, and the ↑/↓ links stay as the assistive
-  // path. The move/up listeners live on the DOCUMENT for the drag's lifetime —
-  // pointer capture on the grip was tried and lost the pointer mid-gesture (the
-  // row re-renders under it) — and the row under the pointer is found by hit
-  // test (elementFromPoint), so nothing here keeps a rect table that a
-  // re-render would stale.
   let dragging = $state<string | null>(null);
   let dragOver = $state<string | null>(null);
 
@@ -165,12 +147,6 @@
     margin: 2px 0;
     line-height: 1.45;
   }
-  /* A row with end-pinned runs lays out as a flex line: the leading runs keep
-     their order, the first `end` run takes the auto margin, and the trailing
-     group spaces itself with the row gap. Only such rows become flex — an
-     ordinary paragraph must keep INLINE flow, or multi-run verse text would
-     break at every style boundary. `margin-inline-start` keeps it right in
-     RTL. */
   p.has-trail {
     display: flex;
     flex-wrap: wrap;
@@ -192,13 +168,6 @@
     padding: 0;
     text-decoration: none;
     cursor: pointer;
-    /* The one control the 44px tap floor in app.css is wrong for, and
-       `display: inline` does not save it: a `<button>` is blockified to
-       inline-block whatever display says, so the floor reaches it and a 44px
-       word in the middle of a sentence sets the whole paragraph's line height
-       to 44px. A cross-reference inside running study prose is aimed at as a
-       WORD — the sentence around it is the target's context, and there is no
-       neighbouring control to mis-hit. */
     min-height: 0;
     min-width: 0;
   }

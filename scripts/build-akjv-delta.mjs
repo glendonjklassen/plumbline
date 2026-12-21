@@ -1,35 +1,4 @@
 #!/usr/bin/env node
-// Align the American King James Version onto the KJV's frozen tokens and emit
-// only what DIFFERS — `data/akjv.jsonl`.
-//
-//   node scripts/build-akjv-delta.mjs --akjv <AKJV.json> [--out data/akjv.jsonl]
-//
-// Why a delta and not a second corpus: the AKJV is a modernisation of the same
-// text (thou→you, saith→says), verse for verse — 31,102 verses either way. So
-// the overlay is expressible as "for this run of KJV tokens, the AKJV says
-// this instead", which keeps `kjv.jsonl` and the frozen `kjv1769-tok2` stamp
-// untouched, lets the reader swap words at layout time, leaves every Strong's
-// code attached to the KJV token that owns it, and makes "show me the word
-// this replaced" free — the original is still right there in the corpus.
-//
-// Spans, not single tokens, because a modernisation is not always 1:1
-// ("thou shalt" → "you shall" is, "peradventure" → "perhaps" is, but some
-// expand or contract). The codebase already thinks in token spans (renderings,
-// weave spanA/spanB), so this fits the grain.
-//
-// Punctuation is deliberately NOT overlaid at the EDGES: a KJV token carries
-// its own `pre`/`post` punctuation, the overlay replaces the WORD only, and a
-// comma the AKJV moved is not a "re-rendering". But punctuation INSIDE a
-// multi-token span is the replacement's own business — KJV "Verily, verily"
-// becomes AKJV "Truly, truly", and dropping that comma would read as a typo.
-//
-// So a consumer renders a span [a,b] as:  pre(a) + replacement + post(b).
-// The interior punctuation of the tokens a..b is dropped, because the
-// replacement text carries whatever punctuation the AKJV put between its own
-// words.
-//
-// The AKJV (Michael Peter Engelbrite, 1999) is public domain — see
-// BIBLIOGRAPHY.md.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -47,17 +16,10 @@ if (!akjvPath) {
   process.exit(2);
 }
 
-/** The AKJV text carries paragraph pilcrows as standalone "words"; the KJV
- *  corpus carries paragraphs as a token FLAG, not as text. Left in, a trailing
- *  ¶ reads as an inserted word and lands a no-op delta on the last token. */
 const clean = (t) => t.replace(/¶/g, " ");
 
-/** Compare on letters and digits only: case and punctuation are not renderings. */
 const norm = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
-/** The bare word as it should appear in place of a KJV token's word. */
 const surface = (w) => w.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}]+$/u, "");
-/** A replacement phrase: interior punctuation kept, edges left to the KJV token
- *  whose `pre`/`post` still frames the span. */
 const phrase = (ws) => {
   const kept = ws.filter((w) => surface(w));
   if (!kept.length) return "";
@@ -65,14 +27,10 @@ const phrase = (ws) => {
   return joined.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}]+$/u, "");
 };
 
-// ── the KJV side: the frozen tokens ───────────────────────────────────────────
 const kjvLines = readFileSync(join(repo, "data/kjv.jsonl"), "utf8").split("\n").filter(Boolean);
 const kjvHeader = JSON.parse(kjvLines[0]);
 const kjvVerses = kjvLines.slice(1).map((l) => JSON.parse(l));
 
-// ── the AKJV side, mapped onto the KJV's book ids by canonical position ───────
-// Both are the 66 books in order, so the ordinal IS the mapping; matching on
-// English names would only invent a table to get wrong ("Revelation of John").
 const akjv = JSON.parse(readFileSync(akjvPath, "utf8"));
 const kjvBookOrder = [];
 for (const v of kjvVerses) if (kjvBookOrder.at(-1) !== v.b) kjvBookOrder.push(v.b);
@@ -80,7 +38,6 @@ if (kjvBookOrder.length !== akjv.books.length) {
   console.error(`book count differs: KJV ${kjvBookOrder.length}, AKJV ${akjv.books.length}`);
   process.exit(1);
 }
-/** "Gen 1:1" → the AKJV verse text. */
 const akjvText = new Map();
 akjv.books.forEach((b, i) => {
   const id = kjvBookOrder[i];
@@ -89,7 +46,6 @@ akjv.books.forEach((b, i) => {
   }
 });
 
-/** Longest common subsequence over normalized words → matched index pairs. */
 function lcsPairs(a, b) {
   const n = a.length;
   const m = b.length;
@@ -113,7 +69,6 @@ function lcsPairs(a, b) {
   return pairs;
 }
 
-/** KJV token words + AKJV words → [startTok, endTok, replacement] spans. */
 function deltaFor(kjvWords, akjvWords) {
   const pairs = lcsPairs(kjvWords.map(norm), akjvWords.map(norm));
   const out = [];
@@ -123,11 +78,7 @@ function deltaFor(kjvWords, akjvWords) {
     if (i0 === i1 && j0 === j1) return;
     const text = phrase(akjvWords.slice(j0, j1));
     if (i0 === i1) {
-      if (!text) return; // nothing was really inserted (punctuation, a mark)
-      // A pure insertion has no KJV token to hang on. Fold it into the
-      // preceding token (or the following one at the start of a verse) so every
-      // entry still addresses a real span — the reader tapping it sees the KJV
-      // word that the inserted words now accompany.
+      if (!text) return;
       const at = i0 > 0 ? i0 - 1 : 0;
       const host = surface(kjvWords[at] ?? "");
       const merged = i0 > 0 ? `${host} ${text}` : `${text} ${host}`;
@@ -136,13 +87,9 @@ function deltaFor(kjvWords, akjvWords) {
       else out.push([at, at, merged.trim()]);
       return;
     }
-    // A repeated word lets the LCS anchor on the OTHER occurrence, leaving two
-    // identical words paired as a "replacement" ("day" -> "day"). Marking those
-    // would put a dotted underline under a word that never changed, so compare
-    // the span's own text and drop it when nothing actually differs.
     const wasNorm = kjvWords.slice(i0, i1).map(norm).join(" ");
     if (wasNorm === akjvWords.slice(j0, j1).map(norm).join(" ")) return;
-    out.push([i0, i1 - 1, text]); // text "" is a deletion
+    out.push([i0, i1 - 1, text]);
   };
   for (const [pi, pj] of pairs) {
     emit(i, pi, j, pj);
@@ -153,7 +100,6 @@ function deltaFor(kjvWords, akjvWords) {
   return out;
 }
 
-// ── walk the corpus ───────────────────────────────────────────────────────────
 const lines = [];
 let missing = 0;
 let totalTokens = 0;

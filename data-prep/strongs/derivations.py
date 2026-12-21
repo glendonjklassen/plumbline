@@ -67,22 +67,13 @@ RELATED = re.compile(
     r"imitation|distinction|analogy|similar)\b",
     re.I,
 )
-# What follows one of these is a second thought, a usage note or a gloss, never
-# the parent: "passive participle of H2142, but used for H2145".
 CUT = re.compile(
     r"\b(but|used for|used only|in distinction from|in imitation of|in the sense|in its original sense|including|"
     r"through the idea|whence|hence|which is|that is used|meaning|i\.e\. [a-z]|like|is|and equiv\w*)\b",
     re.I,
 )
-# Editorial residue the source left beside a lemma: "H2673 (חָצָה)lemma חָעָה ayin,
-# corrected to חָצָה", "H1973 (הָלְאָה)xlit hâlᵉâh corrected to hâlᵉʼâh".
 NOISE = re.compile(r"(lemma|xlit)\s+\S+(\s+\S+){0,4}?,?\s+corrected to\s+\S+", re.I)
-# "the equivalent of X" / "a cognate of X" as the OBJECT of a descent verb is
-# descent by another name (Strong's hedging the form, not the parentage);
-# "equivalent to X" / "identical with X" as a predicate stays a relation.
 SAME = re.compile(r"\b(the|an?)\s+(equivalent|equiv\.?|cognate)\s+(of|to)\b|\bidentical\s+with\b", re.I)
-# A compound with a part the dictionary cannot name: "and (to stretch)", "and
-# teino (to stretch)", "and ;" (the source lost the second code), or a prefix.
 PARTIAL = re.compile(
     r"\band\s+(?:[A-Za-z\-]+\s+){0,3}\(|\)\s*and\b|\band\s*;?\s*$|\bprefix\b.*\band\b|^[^A-Za-z]*\S+\s+and\b", re.I
 )
@@ -94,9 +85,6 @@ TERMINAL = re.compile(
     re.I,
 )
 
-# The words that may stand between the clause's start and its first code —
-# the vocabulary of descent, inflection and spelling variation. A head made of
-# anything else is residue, for a human.
 ALLOWED = set(
     """
     a an the its also properly rarely usually only now from of for and with by to as in or than
@@ -121,20 +109,14 @@ ALLOWED = set(
     """.split()
 )
 
-
 def descent_head(head: str) -> bool:
-    # A variant spelling in Hebrew or Greek script ("or יְרוּשָׁה feminine passive
-    # participle of") is not prose: tokens without a Latin letter are passed over.
     toks = [t for t in re.sub(r"[,.:'\"]", " ", head).lower().split() if re.search(r"[a-z]", t)]
-    # "with H376 inserted" is a note about a form, never a parentage.
     if toks[:1] == ["with"]:
         return False
     return all(t in ALLOWED for t in toks)
 
-
 def norm_codes(s: str) -> str:
     return CODE.sub(lambda m: f"{m.group(1)}{m.group(2)}", s)
-
 
 def strip_lemma_parens(s: str) -> str:
     """`G2316 (θεός)` → `G2316 `: a parenthetical right after a code holding no
@@ -145,10 +127,8 @@ def strip_lemma_parens(s: str) -> str:
         r"([GH]\d+)\s*\(([^()]*)\)", lambda m: m.group(1) + " " if not re.search(r"[A-Za-z]", m.group(2)) else m.group(0), s
     )
 
-
 OBJECT = re.compile(r"\b(from|of|and|for)\s*$", re.I)
 OBJECT_START = re.compile(r"^\s*(an?\s|the\s|compound|derivative|probably|perhaps|apparently|which|same)", re.I)
-
 
 def split_clauses(s: str):
     """Split on `;` outside parentheses: "(Job 20:22; Job 36:18), from H5606"
@@ -166,7 +146,6 @@ def split_clauses(s: str):
             cur.append(ch)
     out.append("".join(cur))
     return out
-
 
 def drop_parens(s: str):
     """Remove every parenthetical (nested too) — EXCEPT one that is the object of
@@ -193,10 +172,8 @@ def drop_parens(s: str):
             continue
         (inner if depth else out).append(ch)
     if depth:
-        # Unbalanced: the source forgot a `)`. What was opened is a gloss.
         carried += CODE.findall("".join(inner))
     return "".join(out), [f"{l}{n}" for l, n in carried]
-
 
 def first_clause(s: str) -> str:
     """The derivation clause: the first `;`-separated clause that says anything
@@ -210,7 +187,6 @@ def first_clause(s: str) -> str:
         if CODE.search(outside) or TERMINAL.search(c) or FOREIGN.search(c) or re.search(r"\b(origin|derivation|root)\b", c, re.I):
             return c
     return ""
-
 
 def classify(code: str, deriv: str):
     """→ (kind, parents, note). kind ∈ from | compound | hedged | related |
@@ -226,13 +202,9 @@ def classify(code: str, deriv: str):
     text = SAME.sub("the same as", text)
     text = re.split(r"\bcompare\b", text, flags=re.I)[0]
     text = CUT.split(text, maxsplit=1)[0].strip(" ,.")
-    # A bare number in the entry's own language ("a compound of 4012 and G1510"):
-    # the source drops the letter now and then. Only after the parentheticals are
-    # gone, so a verse reference never qualifies.
     text = BARE.sub(lambda m: f"{lang}{int(m.group(1))}", text)
     codes = [f"{l}{n}" for l, n in CODE.findall(text) if l == lang]
     codes = [c for c in codes if c != code]
-    # dedupe, keep order
     seen = []
     for c in codes:
         if c not in seen:
@@ -251,16 +223,11 @@ def classify(code: str, deriv: str):
     if re.search(r"\b(or)\b", text, re.I) and len(codes) > 1:
         return "hedged", codes, text
     if partial and len(codes) == 1:
-        # A compound with a part the dictionary cannot name ("from an obsolete
-        # particle and G2031"): its own root, the way a compound of two unrelated
-        # parts is. Filing it under the one known part would be the "devil
-        # under 'to throw'" mistake by another route.
         return "compound-partial", codes, text
     head = text[: CODE.search(text).start()]
     if not descent_head(head):
         return "residue", codes, text
     return ("compound" if len(codes) > 1 else "from"), codes, text
-
 
 def main(report: bool) -> int:
     dict_ = json.loads(STRONGS.read_text(encoding="utf-8"))
@@ -327,7 +294,6 @@ def main(report: bool) -> int:
     )
     print(f"wrote {len(entries)} entries with explicit parents; " + ", ".join(f"{k} {n}" for k, n in sorted(counts.items())))
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main("--report" in sys.argv[1:]))

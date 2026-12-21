@@ -38,37 +38,21 @@ STRONGS = ROOT / "data" / "strongs.json"
 FLAG_ADDED = 1
 FLAG_DIVINE = 2
 
-# Reina-Valera sets "Jehová" where the KJV sets LORD, so FLAG_DIVINE means the
-# same thing in both. The bare word only: "Jehová-jireh" and its kin are place
-# names, which the KJV does not flag either.
 DIVINE = {"Jehová", "JEHOVÁ"}
 
-# Only the HEAD of a tagged phrase carries the code. This source tags SPANS
-# (`<w s="H8064">los cielos</w>` covers article and noun); `kjv.jsonl` tags the
-# word alone, and matching that convention is what keeps two things right:
-# `build-strongs.py` derives a code's renderings from the words standing under
-# it (span-tagging puts articles in the dictionary), and `occurrence_count`
-# counts tagged tokens (span-tagging reports three occurrences to the KJV's one).
-#
-# The head is the last non-function word of the span — Spanish puts it there —
-# falling back to the last word when the span is function words alone.
 FUNCTION = {
     "el", "la", "los", "las", "lo", "un", "una", "unos", "unas",
     "de", "del", "a", "á", "al", "en", "y", "e", "o", "u", "que",
     "se", "su", "sus", "mi", "tu", "no", "ni", "por", "con",
 }
 
-# Punctuation that belongs after a word rather than being a word of its own.
-# Spanish opens its questions and exclamations, so ¿ and ¡ are PRE.
 POST = ".,;:!?)]»“”\"'…"
 PRE = "([«„\"'¿¡"
 
 BOOK = re.compile(r'<book id="([A-Z0-9]{3})">(.*?)</book>', re.S)
 MILESTONE = re.compile(r'<c id="(\d+)"\s*/>|<v id="(\d+)"\s*/>|<ve\s*/>')
-# A tagged word run, a translator-supplied run, any other tag, or plain text.
 PIECE = re.compile(r'<w s="([^"]*)"\s*>(.*?)</w>|<add>(.*?)</add>|<[^>]*>|([^<]+)', re.S)
 CODE = re.compile(r"([HG])0*(\d+)$")
-
 
 def osis_order(kjv: Path) -> list[str]:
     """The 66 OSIS ids in canon order, taken from the KJV corpus itself.
@@ -85,7 +69,6 @@ def osis_order(kjv: Path) -> list[str]:
             if b not in order:
                 order.append(b)
     return order
-
 
 def codes_of(attr: str, known: set[str], dropped: dict[str, int]) -> tuple[str, ...]:
     """`s="H0430 H3068"` → `("H430", "H3068")`, minus anything no dictionary has.
@@ -111,7 +94,6 @@ def codes_of(attr: str, known: set[str], dropped: dict[str, int]) -> tuple[str, 
         out.append(code)
     return tuple(out)
 
-
 def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tuple[str, tuple, int]]:
     """One verse of source XML → per-character (char, codes, flags).
 
@@ -128,8 +110,6 @@ def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tup
     def emit(text: str, codes: tuple, flags: int) -> None:
         for ch in text:
             if ch.isspace():
-                # Collapse whitespace as it is appended: a normalizing pass
-                # afterwards would break the attribution indices.
                 if out and out[-1][0] == " ":
                     continue
                 out.append((" ", (), 0))
@@ -146,8 +126,6 @@ def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tup
                 break
         if head is None and words:
             head = words[-1]
-        # Re-emitted word by word so the head can be told apart, with the
-        # original spacing preserved by splitting on it rather than rejoining.
         rest = text
         for w in words:
             at = rest.index(w)
@@ -162,8 +140,6 @@ def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tup
             if word is not None:
                 emit_span(word, codes_of(tagged, known, dropped), flags)
             elif added is not None:
-                # `<add>` occasionally wraps tagged words, so recurse rather
-                # than treating its contents as plain text.
                 walk(added, flags | FLAG_ADDED)
             elif plain is not None:
                 emit(plain, (), flags)
@@ -171,10 +147,8 @@ def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tup
     walk(chunk, 0)
     return out
 
-
 def divine(word: str) -> bool:
     return word in DIVINE
-
 
 def tokenize(chars: list[tuple[str, tuple, int]]) -> list:
     """Attributed characters → `[pre, word, post, [strongs], flags]` tokens.
@@ -189,7 +163,6 @@ def tokenize(chars: list[tuple[str, tuple, int]]) -> list:
     text = "".join(c[0] for c in chars).strip()
     if not text:
         return tokens
-    # Re-walk with positions so each word can look its attribution back up.
     at = 0
     while at < len(chars) and chars[at][0] == " ":
         at += 1
@@ -208,8 +181,6 @@ def tokenize(chars: list[tuple[str, tuple, int]]) -> list:
             post = word[-1] + post
             word = word[:-1]
         if not word:
-            # Punctuation alone. Hang it on the previous token's `post` so
-            # nothing is lost and no empty word is emitted.
             if tokens:
                 tokens[-1][2] += raw
             continue
@@ -220,7 +191,6 @@ def tokenize(chars: list[tuple[str, tuple, int]]) -> list:
             flags |= FLAG_DIVINE
         tokens.append([pre, word, post, list(codes), flags])
     return tokens
-
 
 def main(src: str) -> int:
     xml = unicodedata.normalize("NFC", Path(src).read_text(encoding="utf-8"))
@@ -271,7 +241,7 @@ def main(src: str) -> int:
                     separators=(",", ":"),
                 )
             )
-        _ = j  # the loop index is only meaningful inside
+        _ = j
 
     header = json.dumps(
         {"format": FORMAT, "source": SOURCE, "tokenization": TOKENIZATION, "verses": len(out_lines)},
@@ -285,7 +255,6 @@ def main(src: str) -> int:
         worst = sorted(dropped.items(), key=lambda kv: -kv[1])[:5]
         print(f"dropped {total} tag(s) in {len(dropped)} code(s) no dictionary has: {worst}")
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

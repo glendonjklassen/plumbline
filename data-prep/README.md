@@ -4,7 +4,7 @@
 hydrated home and none of this has to be rebuilt to use the app. This document
 records what the artifacts are and how each was *produced*, so the pack stays
 reproducible (and re-buildable if the frozen tokenization ever changes).
-Provenance and licensing: [BIBLIOGRAPHY.md](../BIBLIOGRAPHY.md).
+Provenance and licensing are in [BIBLIOGRAPHY.md](../BIBLIOGRAPHY.md).
 
 Nothing here is training: every artifact is a deterministic parse, alignment or
 download of public-domain or freely licensed source texts. Build once, ship the
@@ -214,7 +214,7 @@ python3 data-prep/rv1909/check-rv1909.py spa-rv1909.usfx.xml
 Van Dyck (`arb-vd`, public domain) into `data/svd1865.jsonl`, stamped
 `svd1865-tok1`.
 
-The Arabic Bible with the KJV's standing, and then some: Masoretic Old
+This is the Arabic Bible with the KJV's standing: Masoretic Old
 Testament, Textus Receptus New Testament, and since 2008 the shared pulpit text
 of the Orthodox, Catholic and Evangelical churches in Egypt at once.
 
@@ -314,7 +314,7 @@ python3 data-prep/indic/build-indic.py hi hi.zip && python3 data-prep/indic/chec
 `data-prep/ostervald/build-ostervald.py` turns `fra-ostervald.osis.xml` (the
 seven1m/open-bibles rendering of the J.F. Ostervald translation, **1996
 revision** — the OSIS header says `ostv1996` and the About screen says 1996
-too) into `data/ost1996.jsonl`, stamped `ost1996-tok1`. Public domain per the
+too) into `data/ost1996.jsonl`, stamped `ost1996-tok1`. It is public domain per the
 open-bibles catalogue. Ostervald is the French TR line — the Geneva/Olivétan
 tradition — where Louis Segond is eclectic and was rejected; Acts 8:37 and the
 other nineteen discriminators all carry text.
@@ -411,45 +411,3 @@ curl -LO https://raw.githubusercontent.com/seven1m/open-bibles/master/bibles/chi
 python3 data-prep/cuv/build-cuv.py t chi-cuv.usfx.xml && python3 data-prep/cuv/check-cuv.py t chi-cuv.usfx.xml
 python3 data-prep/cuv/build-cuv.py s chi-cuv-simp.usfx.xml && python3 data-prep/cuv/check-cuv.py s chi-cuv-simp.usfx.xml
 ```
-
-## Localized Strong's dictionaries (`data/strongs-<code>.json`)
-
-Two scripts in `data-prep/strongs-lang/`, both taking a language code and reading
-`plumbline-hydrate languages` for which corpus and which output file that code
-means:
-
-- `translate.py` — machine-translates `strongs_def` and `derivation` of every
-  `data/strongs.json` entry over the Batch API (needs `ANTHROPIC_API_KEY`;
-  idempotent and resumable; writes the committed intermediate
-  `translations.<code>.json`). The app labels these definitions as
-  machine-translated and points readers at the repo's issues for corrections.
-- `build-strongs.py` — assembles the shipped file: language-neutral fields
-  copied, translated prose folded in (English fallback where a translation is
-  missing), and the `kjv_def` slot filled with **that language's own renderings**
-  derived from its tagged corpus — the words that actually stand under each code,
-  most frequent first. Derived data, not AI output.
-
-It prints what `machine_translated` should be on that language's registry row.
-Set it: the study card's AI caveat reads off that flag, and a dictionary whose
-renderings are localized while its prose is still English must not claim to be a
-translation.
-
-```sh
-python3 data-prep/strongs-lang/build-strongs.py de
-ANTHROPIC_API_KEY=sk-… python3 data-prep/strongs-lang/translate.py es
-python3 data-prep/strongs-lang/build-strongs.py es
-```
-
-**How the two shipped intermediates were actually made.** The German
-`translations.de.json` came out of `translate.py` over the Batch API. The
-Spanish `translations.es.json` was translated by a fleet of Claude Sonnet
-subagents instead (2026-08-16) — same system prompt, same fixed renderings for
-Strong's formulaic vocabulary (properly → propiamente, compare → compárese, …),
-the dictionary sliced into ≤200-entry files and each slice translated by one
-agent. Every slice was validated before merging: it parses, its key set matches
-its input exactly, every translated field is non-empty with none invented, and
-every cross-reference code (H7225, G26) survives verbatim; slices that dropped
-even one entry were rejected and re-run. `translate.py` remains the
-reproducible path for anyone with an API key — the two routes produce the same
-kind of artifact, and the committed intermediate is the source of truth either
-way.

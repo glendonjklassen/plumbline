@@ -34,7 +34,7 @@ wording question can be settled later.
 }
 ```
 
-- `id`, `number` — from WORKLIST.json, verbatim. The number is the hymn's
+- `id`, `number` are copied from WORKLIST.json verbatim. The number is the hymn's
   stable book number.
 - `tune`, `meter` — the tune name (conventional all-caps form, e.g. NICAEA)
   and meter as hymnary.org lists them. Verify against a source; do not guess.
@@ -59,13 +59,13 @@ wording question can be settled later.
   faithfully gives a book that is inconsistent line to line. `scripts/build-hymnal.mjs`
   refuses a curly one. (Corrected across all 93 files by the maintainer,
   2026-08-02; this rule is why it stays corrected.)
-- `chorus` — a stanza-shaped string for hymns with a refrain, else null. The
+- `chorus` is a stanza-shaped string for hymns with a refrain, else null. The
   shells repeat it after every stanza.
 - `sources` — at least one URL per language actually consulted for the text.
 
 ## Chords
 
-Inline ChordPro brackets: `[G]`, `[G7]`, `[Em]`, `[D/F#]`, `[Bb]`. A bracket
+Chords are inline ChordPro brackets: `[G]`, `[G7]`, `[Em]`, `[D/F#]`, `[Bb]`. A bracket
 sits immediately before the syllable it strikes.
 
 - Chord grammar (the core parser enforces this):

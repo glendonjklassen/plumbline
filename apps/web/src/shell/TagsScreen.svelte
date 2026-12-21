@@ -1,15 +1,4 @@
 <script lang="ts">
-  // TAGS — a page of its own under Study.
-  //
-  // BROWSING IS THE PAGE (maintainer, 2026-08-24): the tags themselves render
-  // right here, and tapping one opens its detail card.
-  //
-  // What can be done to a tag starts FROM the tag (maintainer, 2026-12-06):
-  // each row has a menu — rename, category, merge, delete. It was three buttons
-  // after the list, each of which first asked which tag in a second list. The
-  // list can be searched, and sorted by name (under the category headings),
-  // by the most verses, or by the most recently used (both flat: a heading
-  // every few rows is in the way of a ranking).
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { plural, t } from "../lib/i18n.svelte";
@@ -27,8 +16,6 @@
     { id: "size", key: "tags.sortSize" },
     { id: "recent", key: "tags.sortRecent" },
   ];
-  // The sort last chosen, kept on this device: a per-viewer convenience, so a
-  // failure to store it is harmless.
   const SORT_KEY = "plumbline:tagSort";
   function readSort(): Sort {
     try {
@@ -44,15 +31,11 @@
     try {
       localStorage.setItem(SORT_KEY, id);
     } catch {
-      /* per-viewer convenience only */
     }
   }
   let find = $state("");
-  /** A find box and a sort earn their place once the list is longer than a glance. */
   const TOOLS_FROM = 9;
 
-  /** `index` is the tag's position in the wire's own order — the ordinal
-   *  `{kind:"tag"}` aims at — so no sort, search or grouping can re-aim a tap. */
   const rows = $derived.by((): Row[] => {
     const typed = find.trim().toLocaleLowerCase();
     const all = tagObjs.map((x, index) => ({ tag: x, index }));
@@ -71,10 +54,6 @@
     }));
   });
 
-  /** By name, the list is grouped exactly the way the core groups the library
-   *  panel (`panel::tags_list`): headings the moment ANY tag has a category,
-   *  dead flat until then; categories alphabetical; the uncategorized bring up
-   *  the rear under "No category". Any other sort is one flat list. */
   const grouped = $derived.by(() => {
     if (sort !== "name" || !tagObjs.some((x) => String(x.category ?? "").trim())) return [{ heading: null as string | null, rows }];
     const cats = [...new Set(rows.map((r) => r.category).filter(Boolean))].sort((a, b) =>
@@ -90,8 +69,6 @@
     s.screen = "explore";
   };
 
-  /** A tag's menu: what can be done to it, as a list to tap. Merge needs a
-   *  second tag to merge INTO, so it is not offered to the only one. */
   async function more(name: string): Promise<void> {
     const acts: { label: string; go: () => unknown }[] = [
       { label: t("tags.actRename"), go: () => renameTag(s, name) },

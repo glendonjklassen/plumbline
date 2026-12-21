@@ -6,41 +6,6 @@
     <meta name="robots" content="noindex" />
     <title>Plumbline</title>
 
-    <!-- GitHub Pages serves THIS file, with a 404, for any path the site does
-         not have: a mistyped address, an old link that still carries a path
-         segment, a refresh of a URL a future release routes on the path.
-         Left alone it is a dead end, so it forwards to the app.
-
-         THE QUERY AND THE HASH ARE THE PAYLOAD, and both travel over verbatim.
-         `?at=Ps 23:1`, `?church=`, `?churchInfo=`, `?churchUrl=`, `?start=new`
-         are what a shared link or a printed QR hands over (src/shell/church.ts)
-         — the verse to open at and the church that sent you — and the hash is
-         where the app mirrors what is being read. Dropping either turns a
-         shared link back into a plain visit, which is the whole thing the link
-         was for. Concatenating `location.search` and `location.hash` keeps them
-         byte-for-byte as they arrived; they are already percent-encoded.
-
-         THE PATH IS DROPPED, deliberately. No address the app produces carries
-         one — the reader lives at the site root and its state rides in the
-         query and the hash — so a path here is either a typo or a stale prefix,
-         and forwarding it would just 404 again. If path routing is ever added,
-         this is the file that has to start carrying it.
-
-         NO FLASH OF THIS PAGE: the script sits in <head>, so it runs before the
-         body exists, and it hides the body the instant it commits to leaving in
-         case the parser gets there before the navigation does. `replace`, not
-         `assign`, so Back goes where the reader came from instead of back into
-         this file.
-
-         IT CANNOT LOOP: the destination is one fixed path. If we are already on
-         that path and still got served a 404, then the app itself is missing and
-         there is nowhere left to go — so this page stops and says so. One hop,
-         always.
-
-         Offline, this file is never reached at all: `sw.js` answers a navigation
-         it cannot fetch with the stored shell, hash and query intact. This page
-         is for the online visitor who has not installed anything yet, which is
-         also why it is NOT in the depot's keep-set (see vite.config.ts). -->
     <style>
       html.leaving > body {
         display: none;

@@ -1,8 +1,3 @@
-//! The reading map's C ABI — where the reader has been, and how long ago.
-//!
-//! All of these tolerate an engine with no home (opened from bytes): the map
-//! reads as "nothing recorded" rather than failing, so the navigator still opens.
-
 use std::ffi::c_char;
 use std::ptr;
 
@@ -11,15 +6,10 @@ use plumbline_core::{canon, reading};
 use crate::{guard, guard_err, opt_str, out_json, out_string, wire, PlumblineEngine};
 
 impl PlumblineEngine {
-    /// Chapter word counts, built once. `pub(crate)` because the plans module
-    /// derives day chapters against the same table.
     pub(crate) fn reading_words(&self) -> &reading::ChapterWords {
         self.reading_words.get_or_init(|| reading::ChapterWords::build(&self.corpus))
     }
 
-    /// The reader's start date, creating it at `now` on the first call that needs it. It anchors
-    /// the unread glow, so `record` stamps it too, not only the navigator. With no home there is
-    /// nothing to persist: `now` stands in and every unread chapter reads as brand new.
     fn reading_since(&self, now: &str) -> String {
         match self.home.as_ref() {
             Some(h) => reading::ensure_since(h, now).unwrap_or_else(|_| now.to_string()),
@@ -32,11 +22,6 @@ impl PlumblineEngine {
     }
 }
 
-/// Every book's reading standing at `now` (RFC3339), canon order, as
-/// `{books:[…],since,spec,forecast?,sections:[…]}`. Never null on a live engine.
-///
-/// # Safety
-/// `engine` is a live engine; `now` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_reading_books_json(
     engine: *const PlumblineEngine,
@@ -62,11 +47,6 @@ pub unsafe extern "C" fn plumbline_engine_reading_books_json(
     })
 }
 
-/// One book's chapters at `now`, chapter order, as `{book,chapters:[…],since,spec}`.
-/// Null for an unknown book id.
-///
-/// # Safety
-/// `engine` is a live engine; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_reading_chapters_json(
     engine: *const PlumblineEngine,
@@ -91,17 +71,6 @@ pub unsafe extern "C" fn plumbline_engine_reading_chapters_json(
     })
 }
 
-/// Credit reading time to a chapter and persist it.
-///
-/// `reached` is the furthest verse number the reader has had on screen and `seconds` the dwell
-/// since the last call, reported on the cadence in `spec.tickSeconds` plus on leaving the chapter
-/// and on going to the background.
-///
-/// Returns the resulting `{book,chapter,pct,completed,lastRead?}`, or null when
-/// the engine has no home to write to (reading is simply not tracked then).
-///
-/// # Safety
-/// `engine` is a live engine; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_reading_record_json(
     engine: *mut PlumblineEngine,
@@ -119,14 +88,11 @@ pub unsafe extern "C" fn plumbline_engine_reading_record_json(
         if canon::book_by_id(book).is_none() || !seconds.is_finite() {
             return ptr::null_mut();
         }
-        // Stamp the start date here too: reading happens long before anyone opens the
-        // navigator, and the anchor should be the earlier of the two.
         let _ = e.reading_since(now);
         let words = e.reading_words();
         let (chapter, reached) = (chapter as u16, reached.min(u16::MAX as u32) as u16);
         match reading::record(&home, &e.corpus, words, book, chapter, reached, seconds, now) {
             Ok(recorded) => {
-                // As in the tick: a first full pass may close a plan-day (plan::done_today).
                 if recorded.completed {
                     e.note_read(&recorded.book, recorded.chapter, &reading::day_of(now), recorded.first_pass);
                 }
@@ -137,12 +103,6 @@ pub unsafe extern "C" fn plumbline_engine_reading_record_json(
     })
 }
 
-/// Log a chapter as read on `date` (`YYYY-MM-DD`, or any RFC3339 stamp — only
-/// the day is kept) — the by-hand affordance for reading done in a paper Bible.
-/// Full credit. Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; the string args are null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_reading_mark_read(
     engine: *mut PlumblineEngine,
@@ -166,8 +126,6 @@ pub unsafe extern "C" fn plumbline_engine_reading_mark_read(
         let words = engine.reading_words();
         match reading::mark_read_counted(&home, words, book, chapter as u16, date) {
             Ok(first_pass) => {
-                // A paper-Bible chapter closes a plan-day like any other first pass —
-                // dated the day the reader gave, which is the day it was read.
                 engine.note_read(book, chapter as u16, &reading::day_of(date), first_pass);
                 ptr::null_mut()
             }
@@ -176,11 +134,6 @@ pub unsafe extern "C" fn plumbline_engine_reading_mark_read(
     })
 }
 
-/// Drop a chapter's reading record — the way back out of a date set by mistake;
-/// the chapter returns to unread. Null on success, else an owned error string.
-///
-/// # Safety
-/// `engine` is valid; `book` is null or valid NUL-terminated UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_reading_forget(
     engine: *mut PlumblineEngine,

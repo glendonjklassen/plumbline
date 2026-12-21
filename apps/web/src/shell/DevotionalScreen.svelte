@@ -1,20 +1,4 @@
 <script lang="ts">
-  // One day of a devotional, as its own DESTINATION — a full page like the
-  // hymnal, not a study-panel block (maintainer, 2026-08-26). The distinction
-  // is what the surface is about: the study panel annotates the verse you were
-  // already looking at, and a devotional is somewhere you go to read.
-  //
-  // The order down the page is the booklet's own, with one addition the paper
-  // cannot make: THE PASSAGE ITSELF, set beneath the title, so the reading and
-  // the reflection on it are not two places. The engine hands over the
-  // reference structured (`{book, chapter, verse, end}`), never as the string
-  // "John 3:16–21", so the text comes from whichever corpus this reader is in
-  // and the label is written their way ("Johannes 3,16–21").
-  //
-  // Verses are fetched one `q("verse", …)` at a time, the idiom PassagePicker
-  // already uses for a range: they are cached per session, and a day is a few
-  // of them. Nothing here waits on all of them — a verse that has not landed
-  // yet simply has not landed, and the paragraph above it is already readable.
   import { getSession } from "../state/session.svelte";
   import { t } from "../lib/i18n.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
@@ -23,15 +7,11 @@
 
   const at = $derived(s.devotionalAt);
   const wire = $derived(s.devotionals());
-  /** The run this page belongs to, for its name and its banked days. */
   const run = $derived(((wire?.running ?? []) as any[]).find((r) => r.id === at?.id) ?? null);
   const booklet = $derived(((wire?.catalogue ?? []) as any[]).find((b) => b.id === at?.id) ?? null);
   const name = $derived(run?.name ?? booklet?.name ?? "");
   const total = $derived(run?.daysTotal ?? booklet?.days ?? 0);
 
-  /** The open day's content. The running answer already carries the day it is
-   *  ON, so reading THAT day costs no second call; any other day (browsed back
-   *  to) is its own cheap read. */
   const entry = $derived.by(() => {
     if (!at) return null;
     const open = run?.today;
@@ -39,20 +19,13 @@
     return s.q("devotionalDay", at.id, at.day, "");
   });
 
-  /** Whether this day has already been banked — the ONLY thing that says a day
-   *  was read, since nothing observable says a reflection was reflected on. A
-   *  day below the open one has been banked by definition (the open day is the
-   *  lowest unbanked one); at or above it, it has not. */
   const done = $derived.by(() => {
     const open = run?.today?.day;
     if (!at) return false;
-    if (open === undefined) return true; // the booklet is finished — every day is
+    if (open === undefined) return true;
     return at.day < open;
   });
 
-  /** How this reference reads, in the reader's language. The label is DERIVED
-   *  rather than stored, so German writes "Johannes 3,16–21" from the same
-   *  data — the welcome screen's quotes are built the same way. */
   function label(r: { book: string; chapter: number; verse: number; end?: number }): string {
     const book = s.bookName(r.book);
     return r.end === undefined
@@ -60,7 +33,6 @@
       : t("ref.range", { book, chapter: r.chapter, verse: r.verse, end: r.end });
   }
 
-  /** The verse numbers one range covers. */
   function span(r: { verse: number; end?: number }): number[] {
     const out: number[] = [];
     for (let v = r.verse; v <= (r.end ?? r.verse); v++) out.push(v);
@@ -71,9 +43,6 @@
     return s.q("verse", `${book} ${chapter}:${verse}`)?.body ?? "";
   }
 
-  /** Open the passage in the reader. The devotional stays where it is — a
-   *  reader who wants the surrounding chapter is going there, and the back
-   *  arrow is how they come back. */
   function openInReader(r: { book: string; chapter: number; verse: number }): void {
     s.goRead();
     s.navigate(s.activePane, r.book, r.chapter, r.verse);
@@ -99,9 +68,6 @@
   />
   <div class="content">
     {#if !at || !entry}
-      <!-- A placeholder of the same shape rather than a spinner: the day line
-           and the title are what the page resolves to, so the passage below
-           starts where it will stay. -->
       <div class="skeleton" aria-hidden="true">
         <div class="ghost line"></div>
         <div class="ghost title"></div>
@@ -117,8 +83,6 @@
 
       <h1>{entry.title}</h1>
 
-      <!-- THE PASSAGE, beneath the title. Each range is its own block with its
-           own reference; tapping one opens it in the reader. -->
       {#each entry.scripture ?? [] as ref, i (i)}
         <div class="passage">
           <button class="ref" onclick={() => openInReader(ref)}>{label(ref)}</button>
@@ -141,9 +105,6 @@
         </div>
       {/if}
 
-      <!-- The booklet's send-off, at the foot of its LAST day rather than on a
-           page of its own (maintainer, 2026-08-26): finishing day 30 and being
-           sent off are one act. -->
       {#each entry.closing ?? [] as para, i (i)}
         <p class="closing">{para}</p>
       {/each}
@@ -154,15 +115,7 @@
         {:else}
           <button class="done" onclick={markDone}>{t("devotional.done")}</button>
         {/if}
-        <!-- Out to the TEXT, not up to Study. The ‹ in the bar goes back where
-             the reader came from; this is the other thing someone wants when
-             they have finished an entry, and it is the reader (maintainer,
-             2026-08-26). Named Close rather than Done because "Mark as read"
-             is already the Done on this page. -->
         <button class="close" onclick={() => s.goRead()}>{t("common.close")}</button>
-        <!-- Browsing the booklet. Forward stops at the day the reader has
-             reached: a devotional that let you read all thirty tonight would
-             not be a daily one. -->
         <div class="steps">
           <button disabled={at.day <= 1} onclick={() => goDay(at.day - 1)} aria-label={t("devotional.day", { day: at.day - 1 })}>‹</button>
           <button
@@ -193,8 +146,6 @@
     flex: 1;
     overflow-y: auto;
     padding: 16px;
-    /* A reading measure, centred — this is prose, and a full-width line on a
-       desktop is the one thing that makes it unreadable. */
     max-width: 42rem;
     width: 100%;
     margin: 0 auto;
@@ -214,8 +165,6 @@
     line-height: 1.25;
     color: var(--ink, #211f1a);
   }
-  /* The passage reads as SCRIPTURE and not as more of the booklet's prose:
-     ruled off, in the reader's own gold for its reference. */
   .passage {
     margin: 0 0 16px;
     padding: 10px 12px;
@@ -304,8 +253,6 @@
     color: var(--faded, #8a8276);
     font-size: calc(14px * var(--uiScale, 1));
   }
-  /* Quiet beside the gold Mark-as-read: leaving is not the thing the page is
-     asking for. */
   .close {
     height: calc(44px * var(--uiScale, 1));
     padding: 0 calc(16px * var(--uiScale, 1));

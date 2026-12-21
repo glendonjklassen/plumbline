@@ -1,22 +1,10 @@
 <script lang="ts">
-  // WEAVES — a page of its own under Study, the way Tags became one: the hub
-  // used to spend two sibling cards (Weaves, Suggested) on two views of the
-  // same library (maintainer, 2026-08-19). One door now; the Android twin is
-  // WeavesScreen in ui/StudyScreen.kt, whose All/Suggested filter holds the
-  // same two views.
-  //
-  // Browse is the library panel the Weaves card always raised; Review is the
-  // suggested queue the Suggested card raised. Both stay PANELS — a weave is
-  // about the passages it ties, and the panel keeps the text alongside.
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
   import { t } from "../lib/i18n.svelte";
 
   const s = getSession();
 
-  // qStale, not q: these counts only gate cards — nothing here aims a tap by
-  // ordinal — and a held count keeps Review from flashing disabled while a
-  // fresh answer is in flight (the hub's cards read the same way).
   const weaveCount = $derived(((s.qStale("weaves")?.weaves ?? []) as any[]).length);
   const suggestedCount = $derived(((s.qStale("suggestedWeaves")?.suggested ?? []) as any[]).length);
 
@@ -36,10 +24,6 @@
     <p class="lede">{t("explore.weaves.desc")}</p>
     <div class="grid">
       {#each actions as a (a.id)}
-        <!-- An action with nothing to act on is DISABLED rather than hidden,
-             same as the Tags page: a menu whose items appear as you acquire
-             data is a menu you cannot learn. The reason it is off is in the
-             description. -->
         <button class="ex-card" disabled={a.have < a.need} onclick={a.go}>
           <span class="ex-name">{t(`weaves.${a.id}`)}</span>
           <span class="ex-desc">
@@ -80,8 +64,6 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     align-content: start;
   }
-  /* The hub's card, to the pixel — this is the same kind of thing one layer
-     down, and a different card here would read as a different kind of choice. */
   .ex-card {
     min-height: auto;
     display: flex;

@@ -46,29 +46,15 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data" / "luther1912.jsonl"
 NUMBERING = Path(__file__).resolve().parent / "german-numbering.tsv"
 
-# Bit 2 of the token flags. Luther sets the Tetragrammaton in caps — HERR,
-# HERRN, HERRE — exactly as the KJV sets LORD, and `data/kjv.jsonl` flags those,
-# so the German corpus can carry the same mark and the reader's divine-name
-# styling works in both without a shell knowing which text it is painting.
-#
-# Matched on the CAPS FORM ONLY. "Herr" with a lowercase tail is the ordinary
-# word for lord or sir and appears constantly ("mein Herr"); treating it as the
-# divine name would mark half the dialogue in Genesis.
 FLAG_DIVINE = 2
 DIVINE = {"HERR", "HERRN", "HERRE", "HERRLICH"} - {"HERRLICH"}
 
-# The German verse number the Unbound editors left in the text. Nearly always
-# leading; twice it sits mid-verse, where a KJV verse spans two German ones.
 GERMAN_NUM = re.compile(r"(?<![\w:])(\d+):(\d+)\s*")
-# Empty braces left by the export (5 of them, no content between).
 EMPTY_BRACES = re.compile(r"\{\s*\}")
-# A leading dash the export uses on three verses.
 LEAD_DASH = re.compile(r"^-\s*")
 
-# Punctuation that belongs AFTER a word rather than being a word of its own.
 POST = ".,;:!?)]»“”\"'…"
 PRE = "([«„\"'"
-
 
 def osis_order(kjv: Path) -> list[str]:
     """The 66 OSIS ids in canon order, taken from the KJV corpus itself.
@@ -87,12 +73,10 @@ def osis_order(kjv: Path) -> list[str]:
                     order.append(b)
     return order
 
-
 def divine_name(word: str) -> bool:
     """Whether this word is Luther's rendering of the Tetragrammaton."""
     bare = word.strip("".join(set(POST) | set(PRE)))
     return bare in DIVINE
-
 
 def tokenize(text: str) -> list:
     """Split a verse into `[pre, word, post, [], flags]` tokens.
@@ -119,15 +103,12 @@ def tokenize(text: str) -> list:
             post = word[-1] + post
             word = word[:-1]
         if not word:
-            # Punctuation alone (a stray dash). Hang it on the previous token's
-            # `post` so nothing is lost and no empty word is emitted.
             if tokens:
                 tokens[-1][2] += raw
             continue
         flags = FLAG_DIVINE if divine_name(word) else 0
         tokens.append([pre, word, post, [], flags])
     return tokens
-
 
 def main(src: str) -> int:
     rows = json.loads(Path(src).read_text(encoding="utf-8"))["verses"]
@@ -168,7 +149,6 @@ def main(src: str) -> int:
     print(f"wrote {OUT.relative_to(ROOT)}: {len(out_lines)} verses")
     print(f"wrote {NUMBERING.relative_to(ROOT)}: {len(numbering)} inline German numbers")
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

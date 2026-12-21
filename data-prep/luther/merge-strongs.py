@@ -68,13 +68,11 @@ SOURCE = (
 )
 PUNCT = ".,;:!?()[]»«„“”\"'’…-"
 
-
 def norm(word: str) -> str:
     """Orthography-insensitive comparison form for the 1912 old/new spellings."""
     w = unicodedata.normalize("NFC", word).strip(PUNCT).lower()
     w = w.replace("ß", "ss").replace("th", "t").replace("ey", "ei")
     return w.replace("'", "").replace("’", "")
-
 
 def osis_order() -> list[str]:
     order: list[str] = []
@@ -86,7 +84,6 @@ def osis_order() -> list[str]:
                 if b not in order:
                     order.append(b)
     return order
-
 
 def zefania_streams(xml: Path, order: list[str]):
     """book → [(word, codes-or-None), ...] in reading order. Codes get their
@@ -115,7 +112,6 @@ def zefania_streams(xml: Path, order: list[str]):
         books[order[n - 1]] = stream
     return books
 
-
 def align_book(our_words: list[str], zef):
     """→ {our_stream_index: [codes]}, plus (transferred, tagged) counts."""
     a = [norm(w) for w in our_words]
@@ -142,10 +138,6 @@ def align_book(our_words: list[str], zef):
             i, j = i1, j1
             while i < i2 and j < j2:
                 x = a[i]
-                # One of ours == two source words: a missing-space artifact in
-                # our corpus ("zornigüber"), or a contraction ("wenn's" ==
-                # "wenn" + "es"). The token gets BOTH words' codes — a tap on
-                # the joined word is a tap on both.
                 if j + 1 < j2:
                     y2 = b[j] + b[j + 1]
                     y2c = b[j] + (b[j + 1][1:] if b[j + 1].startswith("e") else b[j + 1])
@@ -154,14 +146,11 @@ def align_book(our_words: list[str], zef):
                         i += 1
                         j += 2
                         continue
-                # Two of ours == one source word (the artifact on their side).
                 if i + 1 < i2 and a[i] + a[i + 1] == b[j]:
                     take(i, zef[j][1])
                     i += 2
                     j += 1
                     continue
-                # A close spelling variant the folds don't cover ("Heiden" /
-                # "Heyden" class): same initial, near length, shared stem.
                 y = b[j]
                 if x and y and x[0] == y[0] and abs(len(x) - len(y)) <= 2 and (
                     x.startswith(y[:4]) or y.startswith(x[:4])
@@ -170,7 +159,6 @@ def align_book(our_words: list[str], zef):
                 i += 1
                 j += 1
     return out, transferred, tagged
-
 
 def kjv_codes() -> dict[tuple[str, int, int], set[str]]:
     """Verse address → the KJV's own code set: the ground truth a transferred
@@ -182,7 +170,6 @@ def kjv_codes() -> dict[tuple[str, int, int], set[str]]:
             r = json.loads(line)
             codes[(r["b"], r["c"], r["v"])] = {c for t in r["t"] for c in t[3]}
     return codes
-
 
 def prune_foreign(rows, codes) -> int:
     """Drop every tag the KJV verse at the same address does not carry (see the
@@ -198,7 +185,6 @@ def prune_foreign(rows, codes) -> int:
                 t[3] = keep
     return dropped
 
-
 def write_rows(header, rows) -> None:
     lines = [json.dumps(header, ensure_ascii=False, separators=(",", ":"))]
     for r in rows:
@@ -206,7 +192,6 @@ def write_rows(header, rows) -> None:
             json.dumps({"b": r["b"], "c": r["c"], "v": r["v"], "t": r["t"]}, ensure_ascii=False, separators=(",", ":"))
         )
     LUTHER.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
 
 def prune_only() -> int:
     with LUTHER.open(encoding="utf-8") as f:
@@ -217,7 +202,6 @@ def prune_only() -> int:
     print(f"dropped {dropped} tag(s) the KJV verse does not carry")
     return 0
 
-
 def main(src: str) -> int:
     order = osis_order()
     zef = zefania_streams(Path(src), order)
@@ -227,7 +211,6 @@ def main(src: str) -> int:
         header = json.loads(next(f))
         rows = [json.loads(l) for l in f if l.strip()]
 
-    # Book streams over the existing rows; each entry remembers (row, token).
     sites: dict[str, list[tuple[int, int]]] = {}
     words: dict[str, list[str]] = {}
     for ri, r in enumerate(rows):
@@ -266,7 +249,6 @@ def main(src: str) -> int:
         f"dropped {dropped} the KJV verse does not carry"
     )
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

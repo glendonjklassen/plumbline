@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Tag→weave conversion (the makeweave: verb): a topic tag accumulates
-  // passages over time; this chains the checked members through the canon.
-  // Re-running after the tag grows just adds the new edges.
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { nowStamp } from "../engine/StudyEngine";
@@ -105,11 +102,6 @@
   @media (max-width: 900px) {
     .sheet {
       top: auto;
-      /* Stop ABOVE the destination bar, never under it. `--bottomNavH` is
-         measured and published by Shell (0 at desktop widths, where there is no
-         bar), so this never restates a height that would drift. Getting it wrong
-         hides the bottom of the sheet — which for a picker is the "New …" field
-         and its Add button, i.e. the whole point of opening it. */
       bottom: var(--bottomNavH, 0px);
       left: 0;
       transform: none;

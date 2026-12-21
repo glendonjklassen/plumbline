@@ -1,23 +1,9 @@
 #cloud-config
-# Plumbline mirror — Hetzner Cloud, Debian 13. Paste into "Cloud config" when
-# creating the server (ops/hetzner/README.md walks through it). Serves plain
-# HTTP until a hostname replaces `:80`. If the package's stock Caddyfile wins
-# the race on first boot, `systemctl reload caddy` once the deferred write has
-# landed, or re-paste the block below.
-#
-# What it does: a `deploy` user with your SSH key; root login and
-# passwords off; ufw (22/80/443) and fail2ban on; unattended security updates
-# with a reboot window; Caddy serving /srv/plumbline with automatic HTTPS,
-# installed from Caddy's own apt repository so unattended upgrades keep it
-# current (Debian's package stays on the release's version).
 
 hostname: plumbline-mirror
 timezone: UTC
 
 users:
-  # The maintainer: sudo, for the box's upkeep. Only the maintainer's own key
-  # lands here (ops/hetzner/README.md); replace it when rebuilding for someone
-  # else.
   - name: deploy
     groups: [sudo]
     shell: /bin/bash
@@ -25,16 +11,6 @@ users:
     lock_passwd: true
     ssh_authorized_keys:
       - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGszTS8ZuSO9aAHnH46ZVxW9Wk2Tks7V+6D0R2f1LdeS plumbline mirror
-  # The release workflow's user: owns the web root, has no sudo, and admits one
-  # key bound to one command — an rsync INTO /srv/plumbline. `restrict` is no
-  # forwarding, no pty, no X11; rrsync (shipped by the rsync package) refuses
-  # everything that is not an rsync server rooted there and `-wo` refuses to
-  # send anything back. A leaked key, or a bug in the rsync receiver, can
-  # overwrite the public site and nothing else: there is no sudo on this account
-  # to reach past it. Every path the client names is read relative to that root,
-  # which is why release.yml targets `:/`. The shell is a real one because sshd
-  # runs a forced command through it; the key's restriction is what stops a
-  # login, not the shell.
   - name: release
     shell: /bin/sh
     lock_passwd: true
@@ -82,8 +58,6 @@ write_files:
       // Keep the edited /etc/caddy/Caddyfile; without this a new default
       // Caddyfile makes unattended-upgrades hold Caddy back.
       Dpkg::Options { "--force-confdef"; "--force-confold"; };
-  # Caddy's apt repository. The key is pinned here rather than fetched at boot;
-  # fingerprint 6576 0C51 EDEA 2017 CEA2  CA15 155B 6D79 CA56 EA34.
   - path: /etc/apt/sources.list.d/caddy-stable.list
     content: |
       deb [signed-by=/etc/apt/keyrings/caddy-stable.asc] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main
@@ -210,9 +184,6 @@ write_files:
       net.ipv4.tcp_syncookies = 1
       kernel.kptr_restrict = 2
       kernel.dmesg_restrict = 1
-  # Sandbox Caddy: read-only system except its certificate store, no new
-  # privileges, service syscalls only. A drop-in, so package upgrades keep it;
-  # EPERM rather than a kill if a future Caddy reaches past the filter.
   - path: /etc/systemd/system/caddy.service.d/hardening.conf
     content: |
       [Service]
@@ -239,21 +210,8 @@ write_files:
       SystemCallFilter=@system-service
       SystemCallErrorNumber=EPERM
   - path: /etc/caddy/Caddyfile
-    # After the caddy package, so its stock Caddyfile cannot win.
     defer: true
     content: |
-      # Plain HTTP until there is a hostname: replace `:80` with it, point DNS
-      # here, `systemctl reload caddy`, and Caddy fetches the certificate itself.
-      # The live boxes: `plumblinebible.org, www.plumblinebible.org,
-      # plumblinebible.ch, www.plumblinebible.ch {`.
-      #
-      # Two boxes answer for the names, each with its own certificate, and a
-      # certificate challenge reaches whichever box DNS hands out. Caddy answers
-      # its own challenge tokens on port 80 before any route; this block forwards
-      # the tokens it does not know to the other box, which does. Replace
-      # `<other box IPv4>` (README, "Two boxes"). Everything else on port 80 is
-      # redirected, which is what Caddy would have done on its own had this
-      # block not claimed the port for these names.
       http://plumblinebible.org, http://www.plumblinebible.org, http://plumblinebible.ch, http://www.plumblinebible.ch {
           handle /.well-known/acme-challenge/* {
               reverse_proxy <other box IPv4>:80
@@ -261,28 +219,12 @@ write_files:
           redir https://{host}{uri} 308
       }
 
-      # On every response, the 404 page included: handle_errors is a second
-      # handler chain, so a `header` in the site block alone left the error
-      # page bare (seen live, 2026-10-22). check-site.sh holds what the box
-      # serves to this block, on / and on a 404, so an edit made on the box by
-      # hand and not here fails the daily check.
       (security) {
           header {
               X-Content-Type-Options nosniff
               Referrer-Policy strict-origin-when-cross-origin
               Permissions-Policy "camera=(), microphone=(), geolocation=()"
-              # A year, www included; the site has only ever answered plain
-              # HTTP with a redirect. No `preload`: that list is one-way.
               Strict-Transport-Security "max-age=31536000; includeSubDomains"
-              # What the page may load, and from where: everything is its own
-              # origin, the engine worker and the service worker included, and
-              # the worker needs 'wasm-unsafe-eval' to instantiate the engine.
-              # The two sha256s are the only inline code: index.html's theme
-              # script and 404.html's redirect. apps/web/e2e/csp.spec.ts
-              # re-derives both from the build, and `vite preview` serves this exact value (read
-              # out of this file by vite.config.ts), so the whole Playwright
-              # suite runs under it. 'unsafe-inline' for styles only, because
-              # Svelte sets style attributes and no hash can allow those.
               Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-vsnIEdpkWvc7k7xpwZUTXrKhTiZ5Z5Rq7pRqznCi7vQ=' 'sha256-Kc/Y37SDOEpCuxYePP5/9M81Qv039zsTRntxdCV2vJw='; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
               -Server
           }
@@ -292,18 +234,11 @@ write_files:
           root * /srv/plumbline
           encode zstd gzip
           import security
-          # Everything under /pack/ is content-addressed (?h=<hash>): cache for a
-          # year — except the pack manifest, the one file there whose URL carries
-          # no hash. Until v0.81.1 it was covered too, and every installed device
-          # kept the manifest of the release it first saw: the app updated and the
-          # data never did. check-site.sh fails on a box that still serves it so.
           @pack {
               path /pack/*
               not path /pack/manifest.json
           }
           header @pack Cache-Control "public, max-age=31536000, immutable"
-          # The shell, the worker and the pack manifest must always revalidate,
-          # or an update never lands.
           @shell path / /sw.js /index.html /shell-manifest.json /manifest.webmanifest /pack/manifest.json
           header @shell Cache-Control "no-cache"
           handle_errors {

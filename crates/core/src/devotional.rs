@@ -1,37 +1,3 @@
-//! Devotionals: a bundled booklet of dated readings, one entry a day.
-//!
-//! **The catalogue** (`data/devotional.json`, format `devotional-v1`) is authored
-//! content that ships with the app — a numbered run of entries, each with a
-//! scripture passage, a reflection, and an activity. `scripts/build-devotional.mjs`
-//! compiles and validates it, so everything here may assume a well-formed file.
-//!
-//! References are stored STRUCTURED (`{book:"John", chapter:14, verse:15, end:18}`),
-//! never as the string "John 14:15–18", so the shell can render the passage from
-//! whichever corpus the reader is in and label it in their own language. An entry
-//! may carry more than one range.
-//!
-//! Text is keyed by language (`texts: {"en": …}`): a translation is a second text on
-//! the SAME entry, not a second booklet, so adding one is additive against a frozen
-//! format.
-//!
-//! **A run** (`home/devotionals/<id>.json`, format `plumbline-devotional-run-v1`) is
-//! the reader's own data: which booklet, when started, which days finished. One file
-//! per running booklet, beside `plans/` and `reading/` in the backup zip.
-//!
-//! The pacing is **sequence-anchored, one entry a day** — a different model from
-//! `plan.rs`:
-//!
-//!   - "Today's entry" is the lowest day not yet marked done; missing a week skips
-//!     no content.
-//!   - Completion is DECLARED, not derived. A day is a reflection and an activity,
-//!     and nothing observable says those were done — the reader presses Done.
-//!   - Having banked a day, the next waits for the next local midnight. This is the
-//!     one place the model consults a calendar, and why [`Run::last_done`] exists.
-//!
-//! The core has no clock: the *reader's own local* `YYYY-MM-DD` arrives from the
-//! shell. A UTC date would roll the entry over at the wrong hour for most of the
-//! world.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -40,29 +6,15 @@ use serde::{Deserialize, Serialize};
 use crate::store;
 use crate::Error;
 
-/// The catalogue's format tag. Frozen, like every on-disk format here.
 pub const FORMAT: &str = "devotional-v1";
 
-/// A run file's format tag. Frozen for the same reason `pure-note-v1` is: these
-/// files sit inside shipped backup zips.
 pub const RUN_FORMAT: &str = "plumbline-devotional-run-v1";
 
-/// The language every booklet ships in, and the fallback when a reader's
-/// language has not been translated yet.
 pub const BASE_LANG: &str = "en";
 
-// ── the catalogue ─────────────────────────────────────────────────────────────
-//
-// camelCase throughout, and load-bearing: a `#[serde(default)]` field whose rename
-// does not match the data never errors, it silently reads false — `newBeliever`
-// would become a booklet quietly declining to be the new-believer one. Only a test
-// over the SHIPPED file catches that (`the_shipped_catalogue_loads`).
-
-/// One passage an entry sits on. `end` absent is a single verse.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScriptureRef {
-    /// OSIS book id — `"John"`, `"1Cor"` (canon.rs).
     pub book: String,
     pub chapter: u16,
     pub verse: u16,
@@ -70,29 +22,22 @@ pub struct ScriptureRef {
     pub end: Option<u16>,
 }
 
-/// One entry's words, in one language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryText {
     pub title: String,
-    /// The reflection, one string per paragraph.
     pub reflection: Vec<String>,
     pub activity: String,
 }
 
-/// One day of a booklet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    /// 1-based, contiguous across the booklet.
     pub day: u32,
     pub scripture: Vec<ScriptureRef>,
-    /// Language code → words. A BTreeMap so iteration order is stable.
     pub texts: BTreeMap<String, EntryText>,
 }
 
-/// A titled run of days. The booklet calls these weeks; the format does not, since
-/// `from`/`to` are day numbers and a booklet need not be week-shaped.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
@@ -101,26 +46,18 @@ pub struct Section {
     pub title: String,
 }
 
-/// A booklet's own words, in one language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookletText {
-    /// What every list shows the booklet under.
     pub name: String,
-    /// The send-off, shown at the foot of the last day.
     pub closing: Vec<String>,
 }
 
-/// One devotional booklet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Devotional {
     pub id: String,
     pub days: u32,
-    /// Whether the new-believer welcome starts this booklet automatically. On the
-    /// DATA rather than an id in a shell, so shipping a second booklet cannot
-    /// change which one a new believer is handed. Absent reads as false — a booklet
-    /// opts in, never defaults in.
     #[serde(default)]
     pub new_believer: bool,
     #[serde(default)]
@@ -130,31 +67,24 @@ pub struct Devotional {
 }
 
 impl Devotional {
-    /// Day `day`'s entry (1-based), if the booklet has one.
     pub fn entry(&self, day: u32) -> Option<&Entry> {
         self.entries.iter().find(|e| e.day == day)
     }
 
-    /// The section `day` falls in, if the booklet is sectioned.
     pub fn section(&self, day: u32) -> Option<&Section> {
         self.sections.iter().find(|s| day >= s.from && day <= s.to)
     }
 
-    /// The booklet's words in `lang`, falling back to the base language.
     pub fn text(&self, lang: &str) -> Option<&BookletText> {
         self.texts.get(lang).or_else(|| self.texts.get(BASE_LANG))
     }
 
-    /// Whether this booklet has been translated into `lang` — an exact hit, not
-    /// the fallback. What a language picker would ask.
     pub fn has_lang(&self, lang: &str) -> bool {
         self.texts.contains_key(lang) && self.entries.iter().all(|e| e.texts.contains_key(lang))
     }
 }
 
 impl Entry {
-    /// This entry's words in `lang`, falling back to the base language, so a
-    /// half-translated language reads English rather than a blank page.
     pub fn text(&self, lang: &str) -> Option<&EntryText> {
         self.texts.get(lang).or_else(|| self.texts.get(BASE_LANG))
     }
@@ -166,10 +96,6 @@ struct CatalogueDoc {
     devotionals: Vec<Devotional>,
 }
 
-/// Load `data/devotional.json`. A missing file is an EMPTY catalogue, not an error
-/// (a trimmed home simply offers no devotionals), but one that exists and will not
-/// parse — or carries the wrong format tag — is a real error. The `hymnal::load`
-/// stance.
 pub fn load(path: impl AsRef<Path>) -> Result<Vec<Devotional>, Error> {
     let path = path.as_ref();
     match std::fs::read_to_string(path) {
@@ -179,7 +105,6 @@ pub fn load(path: impl AsRef<Path>) -> Result<Vec<Devotional>, Error> {
     }
 }
 
-/// Parse a catalogue. Refuses a format-tag mismatch (frozen contract).
 pub fn from_str(raw: &str) -> Result<Vec<Devotional>, Error> {
     let doc: CatalogueDoc = serde_json::from_str(raw).map_err(|e| Error::Parse(format!("devotional: {e}")))?;
     if doc.format != FORMAT {
@@ -188,36 +113,23 @@ pub fn from_str(raw: &str) -> Result<Vec<Devotional>, Error> {
     Ok(doc.devotionals)
 }
 
-// ── a reader's run ────────────────────────────────────────────────────────────
-
-/// One running booklet. Unknown fields are dropped on the next write, the
-/// `overlay-tag-v1` stance. `done` holds 1-based day numbers, sorted, deduped.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
     pub format: String,
-    /// The catalogue id this run follows.
     pub id: String,
     pub started: String,
-    /// Provenance (I18N.md): stamped at CREATE, never on re-save; absent means
-    /// unknown, not English.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lang: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub done: Vec<u32>,
-    /// The reader's LOCAL date (`YYYY-MM-DD`) a day was last banked — the whole of
-    /// the calendar this model keeps, and what holds tomorrow's entry until
-    /// tomorrow. `None` until the first Done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_done: Option<String>,
-    /// Set aside, kept whole: holds its place and its days, asks nothing — no
-    /// chip. Additive, and absent again the moment a run resumes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub paused: bool,
 }
 
 impl Run {
-    /// A fresh run of `id`, started now.
     pub fn new(id: &str, started: &str, lang: Option<&str>) -> Self {
         Run {
             format: RUN_FORMAT.to_string(),
@@ -231,24 +143,15 @@ impl Run {
     }
 }
 
-/// Where a run stands today.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Today {
-    /// The 1-based day now open — the lowest not yet banked.
     pub day: u32,
     pub days_done: u32,
     pub days_total: u32,
-    /// Whether this entry is offered TODAY. False for the rest of the day after
-    /// a Done: the entry is still readable, but nothing invites it (no chip).
     pub available: bool,
 }
 
-/// Where `run` stands on the reader's local `today` (`YYYY-MM-DD`), or `None`
-/// when every day has been banked — a finished booklet asks nothing.
-///
-/// `days_total` comes from the catalogue rather than the run file: the booklet
-/// is the authority on its own length, and a run outlives any one build of it.
 pub fn next_day(run: &Run, days_total: u32, today: &str) -> Option<Today> {
     let mut days_done = 0;
     let mut next: Option<u32> = None;
@@ -259,21 +162,9 @@ pub fn next_day(run: &Run, days_total: u32, today: &str) -> Option<Today> {
             next = Some(day);
         }
     }
-    next.map(|day| Today {
-        day,
-        days_done,
-        days_total,
-        // One entry a day: having banked one today, the next waits for midnight. A
-        // clock that moved BACKWARDS reads as "not today" and unlocks — permissive
-        // on purpose, since locking a reader out of their booklet is the failure
-        // that matters.
-        available: run.last_done.as_deref() != Some(today),
-    })
+    next.map(|day| Today { day, days_done, days_total, available: run.last_done.as_deref() != Some(today) })
 }
 
-/// Bank day `day` (1-based) on the reader's local `today`. Returns whether it
-/// was new — a second Done on a day already banked changes nothing, including
-/// the date, so it cannot be used to push tomorrow's entry further away.
 pub fn mark_done(run: &mut Run, day: u32, today: &str) -> bool {
     match run.done.binary_search(&day) {
         Ok(_) => false,
@@ -285,8 +176,6 @@ pub fn mark_done(run: &mut Run, day: u32, today: &str) -> bool {
     }
 }
 
-// ── the store ─────────────────────────────────────────────────────────────────
-
 fn runs_dir(home: impl AsRef<Path>) -> PathBuf {
     home.as_ref().join("devotionals")
 }
@@ -295,14 +184,12 @@ fn run_path(home: impl AsRef<Path>, id: &str) -> PathBuf {
     runs_dir(home).join(format!("{}.json", store::slug(id, "devotional")))
 }
 
-/// Every running booklet, plus one message per file that would not load. A damaged
-/// file is reported and left where it lies, never overwritten (the `reading` stance).
 pub fn load_runs(home: impl AsRef<Path>) -> (Vec<Run>, Vec<String>) {
     let mut runs = Vec::new();
     let mut errs = Vec::new();
     let entries = match std::fs::read_dir(runs_dir(&home)) {
         Ok(e) => e,
-        Err(_) => return (runs, errs), // no dir yet: nothing running, not an error
+        Err(_) => return (runs, errs),
     };
     let mut files: Vec<PathBuf> = entries
         .filter_map(Result::ok)
@@ -312,7 +199,7 @@ pub fn load_runs(home: impl AsRef<Path>) -> (Vec<Run>, Vec<String>) {
                 && !p.file_name().and_then(|n| n.to_str()).is_some_and(store::is_temp_name)
         })
         .collect();
-    files.sort(); // deterministic order, whatever the filesystem says
+    files.sort();
     for path in files {
         match std::fs::read_to_string(&path)
             .map_err(|e| e.to_string())
@@ -326,7 +213,6 @@ pub fn load_runs(home: impl AsRef<Path>) -> (Vec<Run>, Vec<String>) {
     (runs, errs)
 }
 
-/// Write (or rewrite) a run file atomically.
 pub fn write_run(home: impl AsRef<Path>, run: &Run) -> Result<(), Error> {
     let dir = runs_dir(&home);
     std::fs::create_dir_all(&dir).map_err(|e| Error::Io { path: dir.display().to_string(), source: e })?;
@@ -334,8 +220,6 @@ pub fn write_run(home: impl AsRef<Path>, run: &Run) -> Result<(), Error> {
     store::write_atomic(run_path(&home, &run.id), &json)
 }
 
-/// Remove a run's file. An absent run is a no-op, not an error — the
-/// `remove_plan` stance.
 pub fn remove_run(home: impl AsRef<Path>, id: &str) -> Result<bool, Error> {
     let path = run_path(&home, id);
     match std::fs::remove_file(&path) {
@@ -372,7 +256,6 @@ mod tests {
         let d = sample();
         assert_eq!(d.id, "sample");
         assert_eq!(d.entries.len(), 3);
-        // A single verse keeps `end` absent; a multi-range day keeps both.
         assert_eq!(d.entry(3).unwrap().scripture[0].end, None);
         assert_eq!(d.entry(2).unwrap().scripture.len(), 2);
     }
@@ -401,10 +284,8 @@ mod tests {
     #[test]
     fn an_untranslated_entry_falls_back_to_english() {
         let d = sample();
-        // Day 2 has German; day 1 does not, and reads English rather than blank.
         assert_eq!(d.entry(2).unwrap().text("de").unwrap().title, "Zwei");
         assert_eq!(d.entry(1).unwrap().text("de").unwrap().title, "One");
-        // …and the booklet is NOT advertised as translated on that basis.
         assert!(d.has_lang("en"));
         assert!(!d.has_lang("de"));
     }
@@ -417,8 +298,6 @@ mod tests {
         assert!(t.available, "nothing has been banked, so today's entry is on offer");
     }
 
-    /// The pacing rule in one pass: Done banks the day, the next entry is held back
-    /// for the rest of the calendar day, and offered again at the next local midnight.
     #[test]
     fn the_next_entry_waits_for_the_next_local_day() {
         let mut run = Run::new("sample", "2026-08-26T10:00:00Z", Some("en"));
@@ -438,8 +317,6 @@ mod tests {
     fn banking_a_day_twice_cannot_push_tomorrow_further_away() {
         let mut run = Run::new("sample", "2026-08-26T10:00:00Z", Some("en"));
         assert!(mark_done(&mut run, 1, "2026-08-26"));
-        // The same Done arriving the NEXT day (a stale tab, a tap across midnight)
-        // must not re-stamp the date and hold day 2 back again.
         assert!(!mark_done(&mut run, 1, "2026-08-27"));
         assert_eq!(run.last_done.as_deref(), Some("2026-08-26"));
         assert!(next_day(&run, 3, "2026-08-27").unwrap().available);
@@ -464,7 +341,6 @@ mod tests {
         assert!(next_day(&run, 3, "2026-08-30").is_none());
     }
 
-    /// A clock that moved backwards must not lock a reader out of their booklet.
     #[test]
     fn a_backwards_clock_unlocks_rather_than_locking_out() {
         let mut run = Run::new("sample", "2026-08-26T10:00:00Z", Some("en"));
@@ -507,8 +383,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// The SHIPPED catalogue, not a fixture — the only test that would notice
-    /// `scripts/build-devotional.mjs` and this loader disagreeing.
     #[test]
     fn the_shipped_catalogue_loads() {
         let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -519,8 +393,6 @@ mod tests {
         }
         let all = load(&path).unwrap();
         assert!(!all.is_empty());
-        // The new-believer flag is `#[serde(default)]`, so a rename mismatch does
-        // not error — it silently reads false and the welcome starts nothing.
         assert_eq!(
             all.iter().filter(|d| d.new_believer).count(),
             1,

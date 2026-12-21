@@ -35,8 +35,6 @@ DIVINE = {"Éternel", "ÉTERNEL", "Jéhovah"}
 ELISION = ("jusqu'", "lorsqu'", "puisqu'", "quoiqu'", "qu'", "l'", "d'", "j'", "n'", "s'", "t'", "c'", "m'")
 PRE_PUNCT = set('(["')
 
-# The twenty TR discriminators (`TODO.md` §The rule): present with real text —
-# at least three tokens — or the corpus is rejected. Acts 8:37 is the gate.
 TR = [
     ("Matt", 17, 21), ("Matt", 18, 11), ("Matt", 23, 14), ("Mark", 7, 16),
     ("Mark", 9, 44), ("Mark", 9, 46), ("Mark", 11, 26), ("Mark", 15, 28),
@@ -45,9 +43,6 @@ TR = [
     ("Acts", 15, 34), ("Acts", 24, 7), ("Acts", 28, 29), ("Rom", 16, 24),
 ]
 
-# The alignment's directive sites, each pinned by words that must sit at the
-# REMAPPED address — these fail against a build whose cut or merge landed
-# elsewhere, which is the bug class the sequential aligner could hide.
 LANDMARKS = {
     ("Luke", 10, 42): "mais une seule est nécessaire",
     ("Acts", 19, 41): "il congédia l'assemblée",
@@ -64,28 +59,23 @@ LANDMARKS = {
     ("Isa", 9, 1): "la terre de Zabulon",
     ("Eccl", 11, 9): "Jeune homme, réjouis-toi",
 }
-# Rev 13:1 must carry BOTH halves in order: the prepended 12:18 and its own.
 REV_13_1 = ("je me tins debout", "je vis monter de la mer une bête")
 
 TWO_VERSE_TITLES = {30, 51, 52, 54, 60}
 
 VERSE_XML = re.compile(r"<verse osisID='([A-Za-z0-9]+)\.(\d+)\.(\d+)'\s*>(.*?)</verse>", re.S)
 
-
 def die(msg: str) -> None:
     print(f"FAIL: {msg}", file=sys.stderr)
     raise SystemExit(1)
 
-
 def letters(s: str) -> str:
     return "".join(c for c in s if unicodedata.category(c).startswith("L"))
-
 
 def main(src: str | None) -> int:
     lines = CORPUS.read_text(encoding="utf-8").splitlines()
     header = json.loads(lines[0])
 
-    # 1. Addresses are the KJV's.
     if header["tokenization"] != "ost1996-tok1":
         die(f"tokenization stamp {header['tokenization']}")
     kjv_set = set()
@@ -113,12 +103,10 @@ def main(src: str | None) -> int:
     if len({b for b, _, _ in verses}) != 66 or len({(b, c) for b, c, _ in verses}) != 1189:
         die("book or chapter count is not the canon's")
 
-    # 2. The twenty TR discriminators.
     for key in TR:
         if len(verses[key]) < 3:
             die(f"TR discriminator {key} has {len(verses[key])} tokens")
 
-    # 3. Tokens are sound; reassembly is possible.
     for key, toks in verses.items():
         if not toks:
             die(f"empty verse {key}")
@@ -128,8 +116,6 @@ def main(src: str | None) -> int:
             if any(c.isalpha() for c in post):
                 die(f"letters in post {post!r} at {key}")
             if any(c.isalpha() for c in pre):
-                # Leading punctuation (quotes, parens, a carried dialogue dash)
-                # then exactly one whitelisted elision prefix.
                 bare = pre
                 while bare and not bare[0].isalpha():
                     bare = bare[1:]
@@ -140,12 +126,10 @@ def main(src: str | None) -> int:
             if flags & FLAG_ADDED or flags & FLAG_PARA:
                 die(f"flag {flags} at {key}: no ADDED or PARA in this corpus")
 
-    # 4. NFC is a no-op (NFD deliberately unasserted — see the module doc).
     blob = "\n".join(lines)
     if unicodedata.normalize("NFC", blob) != blob:
         die("corpus is not NFC-normal")
 
-    # 5. The divine name: flagged wherever bare, only where bare, in band.
     flagged = 0
     for key, toks in verses.items():
         for _, word, _, _, flags in toks:
@@ -158,7 +142,6 @@ def main(src: str | None) -> int:
     if not 6000 <= flagged <= 7500:
         die(f"{flagged} divine-name tokens; expected the Ostervald band")
 
-    # 6. Superscriptions: Psalms only, verse 1 only, the 62 title psalms.
     titled = set()
     for (b, c, v), toks in verses.items():
         for _, _, _, _, flags in toks:
@@ -168,13 +151,11 @@ def main(src: str | None) -> int:
                 titled.add(c)
     if len(titled) != 62 or not TWO_VERSE_TITLES <= titled:
         die(f"{len(titled)} psalms carry titles; expected 62 including the five double-titled")
-    # A title is a heading, not the whole verse: body tokens must follow.
     for c in titled:
         toks = verses[("Ps", c, 1)]
         if all(f & FLAG_TITLE for _, _, _, _, f in toks):
             die(f"Ps {c}:1 is title-only; the body verse was not folded in")
 
-    # 7. Every directive site landed where the KJV puts it.
     def text_of(key) -> str:
         return " ".join(p + w + s for p, w, s, _, _ in verses[key])
 
@@ -185,8 +166,6 @@ def main(src: str | None) -> int:
     if not (REV_13_1[0] in rev and REV_13_1[1] in rev and rev.index(REV_13_1[0]) < rev.index(REV_13_1[1])):
         die("Rev 13:1 does not carry the prepended 12:18 ahead of its own text")
 
-    # 8. The splice guard (`check-indic.py` claim 10): a sentence terminator
-    # over 1% of the corpus's must be used by at least 90% of its books.
     term_total: dict = defaultdict(int)
     term_books: dict = defaultdict(set)
     for (b, _, _), toks in verses.items():
@@ -200,7 +179,6 @@ def main(src: str | None) -> int:
         if n > all_terms * 0.01 and len(term_books[ch]) < 60:
             die(f"terminator {ch!r} carries {n} uses but only {len(term_books[ch])} books")
 
-    # 9. The numbering table agrees with the corpus's own remap.
     rows = {}
     for line in NUMBERING.read_text(encoding="utf-8").splitlines():
         if line.startswith("#") or not line.strip():
@@ -218,11 +196,6 @@ def main(src: str | None) -> int:
         if rows.get(key) != want:
             die(f"numbering {key} = {rows.get(key)!r}, expected {want!r}")
 
-    # 10-11. With the source: NO LETTER lost, invented, or reordered — proved
-    # per BOOK, which is independent of the alignment entirely: titles fold,
-    # merges join and splits cut all preserve source order, so each book's
-    # letter stream must be identical through a deliberately naive second
-    # parser that shares nothing with the builder.
     if src:
         raw = Path(src).read_text(encoding="utf-8")
         src_stream: dict = defaultdict(list)
@@ -242,7 +215,6 @@ def main(src: str | None) -> int:
     print(f"ok: 31,102 KJV addresses, 20 TR discriminators, {flagged} divine-name tokens, "
           f"62 title psalms, {len(rows)} numbering rows, every directive landmark in place")
     return 0
-
 
 if __name__ == "__main__":
     if len(sys.argv) > 2:

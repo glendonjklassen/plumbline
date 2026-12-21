@@ -1,9 +1,3 @@
-// Minimal promise wrapper over IndexedDB — one database, two object stores:
-// "user"  — the authored home files (tags/threads/weaves/notes/memory/config),
-//           keyed by home-relative path, valued as bytes.
-// "cache" — rebuildable artifacts (the corpus idxcache), same keying.
-// No dependency: the app's storage needs are a flat key→bytes map.
-
 const DB_NAME = "plumbline";
 const DB_VERSION = 1;
 export type StoreName = "user" | "cache";
@@ -45,7 +39,6 @@ export async function idbEntries(store: StoreName): Promise<Map<string, Uint8Arr
   return out;
 }
 
-/// Apply a batch of writes + deletes in one transaction.
 export async function idbApply(
   store: StoreName,
   puts: Map<string, Uint8Array>,

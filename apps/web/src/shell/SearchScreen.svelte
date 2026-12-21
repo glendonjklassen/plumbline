@@ -1,15 +1,4 @@
 <script lang="ts">
-  // SEARCH — a destination, not a panel.
-  //
-  // The magnifying glass used to open a field in the app header whose answers
-  // came back in the study panel: a 380px sidebar shared with word study, on a
-  // phone a bottom sheet over the text. Searching is not a footnote about the
-  // verse you are looking at — it is a place you go, with room for the query,
-  // the scope, and results you can read without a sheet covering the Bible.
-  //
-  // The engine call is the same one the panel made; what is new is the SCOPE
-  // and the MATCH setting, which is why this screen exists rather than a
-  // taller sheet.
   import BlockList from "../study/BlockList.svelte";
   import { dispatchLink } from "../study/links";
   import { getSession } from "../state/session.svelte";
@@ -19,8 +8,6 @@
   const s = getSession();
 
   let field = $state<HTMLInputElement | null>(null);
-  // The field takes focus on arrival: the reader pressed a magnifying glass,
-  // so typing is the only thing they came here to do.
   $effect(() => {
     field?.focus();
   });
@@ -28,21 +15,12 @@
   const pane = $derived(s.panes[s.activePane]);
   const books = $derived((s.q("toc")?.books ?? []) as { id: string; name: string }[]);
 
-  // ── the range picker ───────────────────────────────────────────────────────
-  //
-  // "This book" and "this chapter" answer where a reader already is; a range
-  // answers a question they came with — the Sermon on the Mount, the exile,
-  // Paul on the law. It is a SPAN rather than a set of ticks because almost
-  // every such question is contiguous in canon order, and a span stays one
-  // range test in the engine (core::search::SearchScope::Span).
   let rangeOpen = $state(false);
   let fromBook = $state("");
   let fromChapter = $state(1);
   let toBook = $state("");
   let toChapter = $state(1);
 
-  // Opening the picker starts where the READER is, so the common edit is one
-  // field rather than four.
   function openRange(): void {
     const here = pane?.book ?? books[0]?.id ?? "";
     if (!fromBook) {
@@ -65,9 +43,6 @@
     rangeOpen = false;
   }
 
-  /** The canon's own sections (`reference::CANON_SEGMENTS`, the same rows the
-   *  canon strip paints) as ready-made spans — Law, Gospels, Letters. One
-   *  source, so a preset can never name a stretch the strip draws differently. */
   const presets = $derived.by(() => {
     const segs = (s.q("canonSegments")?.segments ?? []) as { label: string; first: number; last: number }[];
     return segs
@@ -84,8 +59,6 @@
       .filter((x): x is { label: string; token: string; range: string } => x !== null);
   });
 
-  /** What a span chip says: "John 3–8", "Matthew–John". Built from the token so
-   *  it describes the search that actually ran, not the picker's live fields. */
   function spanLabel(token: string): string {
     const [, fb, fc, tb, tc] = token.split(":");
     const name = (id: string) => books.find((b) => b.id === id)?.name ?? id;
@@ -93,14 +66,6 @@
     return `${name(fb)} ${fc} – ${name(tb)} ${tc}`;
   }
 
-  /**
-   * The chips, resolved against the active pane AT BUILD TIME — the two narrow
-   * ones carry a concrete book/chapter, so a result list keeps meaning what it
-   * meant when it was drawn even if the pane moves underneath it.
-   *
-   * `book`/`chapter` are absent when no pane has a chapter open yet (boot), and
-   * the chip is then simply not offered rather than being offered broken.
-   */
   const chips = $derived.by(() => {
     const out: { token: string; label: string }[] = [{ token: "all", label: t("search.scopeAll") }];
     if (pane?.book) {
@@ -113,17 +78,12 @@
       }
     }
     out.push({ token: "ot", label: t("search.scopeOT") }, { token: "nt", label: t("search.scopeNT") });
-    // The span in force keeps its own chip, so the reader can see what they
-    // chose and switch away and back without re-picking it.
     if (s.searchScope.startsWith("span:")) {
       out.push({ token: s.searchScope, label: spanLabel(s.searchScope) });
     }
     return out;
   });
 
-  // A scope the chips no longer offer (the pane moved to another book) still
-  // shows as selected — it is what the results below were actually searched
-  // with, and dropping the highlight would misreport them.
   const answer = $derived.by(() => {
     void s.studyEpoch;
     if (!s.searchQuery.trim()) return null;
@@ -131,13 +91,6 @@
   });
   const blocks = $derived(answer?.blocks ?? null);
 
-  // ── the match chips ────────────────────────────────────────────────────────
-  //
-  // How closely a verse must match: the word as typed, its other forms too
-  // ("worker" finds "workers"), or similar words as well. The settings are
-  // cumulative and the engine counts every one on each answer, so a chip can
-  // say what it would find — a reader on "Exact" with nothing sees the number
-  // on "Word forms" rather than an empty list and a guess.
   const matchChips = $derived.by(() => {
     const counts = answer?.counts as { exact: number; forms: number; similar: number } | undefined;
     return [
@@ -152,9 +105,6 @@
   }
 
   function onKey(e: KeyboardEvent): void {
-    // Escape empties a field with something in it, and leaves the screen when
-    // it is already empty — the two-stage Escape a search field is expected to
-    // have. Back/‹ always leaves.
     if (e.key !== "Escape") return;
     e.stopPropagation();
     if (s.searchDraft) s.setSearch("");
@@ -163,9 +113,6 @@
 
   function pick(token: string): void {
     s.searchScope = token;
-    // Choosing anything — a chip or a preset — settles the question the picker
-    // was open to ask, so it closes behind the choice rather than sitting over
-    // the results it just changed.
     rangeOpen = false;
   }
 
@@ -174,9 +121,6 @@
   }
 
   function onLink(uri: string, ev: MouseEvent): void {
-    // A result navigates the reader to the verse, which means leaving this
-    // screen — but the query and the scope are KEPT, so Back returns to the
-    // results rather than to an empty search box.
     void dispatchLink(s, uri, ev);
     s.screen = "read";
   }
@@ -220,10 +164,6 @@
     </div>
 
     {#if rangeOpen}
-      <!-- The picker is a PANEL, not a dialog: it sits under the chips it
-           belongs to, and the query and results stay on screen behind it, so
-           narrowing a search you can see is one gesture rather than a trip
-           through a modal. -->
       <div class="range-panel">
         <div class="presets">
           {#each presets as p (p.label)}
@@ -266,9 +206,6 @@
       {#if blocks}
         <BlockList {blocks} {onLink} />
       {:else if s.searchQuery.trim()}
-        <!-- The engine is answering. The last answer is NOT held on screen
-             here (unlike the panel): a full screen of stale hits under a new
-             query reads as an answer to it. -->
         <p class="hint">{t("search.searching")}</p>
       {:else}
         <p class="hint">{t("search.hint")}</p>
@@ -291,8 +228,6 @@
     min-height: 0;
     flex: 1;
     padding: 12px 14px 0;
-    /* The reader's column, centred — the same measure the text keeps, so a
-       result list on a wide desktop is not one word per line. */
     width: 100%;
     max-width: 720px;
     margin: 0 auto;
@@ -334,8 +269,6 @@
     background: var(--gold, #9e7d38);
     border-color: var(--gold, #9e7d38);
   }
-  /* The second row sits tight under the first: one question (where, how)
-     split over two lines, not two separate controls. */
   .chips.match {
     padding-top: 0;
   }

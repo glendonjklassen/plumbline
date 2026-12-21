@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Shared popup frame for the three analytical maps: light popup paper (by
-  // design, even in dark themes — matches the desktop shells), title bar,
-  // close button, optional pager, zoomable canvas host.
   import type { Snippet } from "svelte";
   import { getSession } from "../state/session.svelte";
   import { zoomable, type ZoomState } from "./zoomable";
@@ -14,8 +11,6 @@
     height: number;
     onZoom?: (z: ZoomState) => void;
     pager?: { page: number; maxPage: number; onPage: (d: -1 | 1) => void } | null;
-    /** True while the map's model is still being computed — the frame paints
-     *  the wait instead of leaving blank paper. */
     loading?: boolean;
     children: Snippet;
   }
@@ -32,15 +27,8 @@
 
   const s = getSession();
 
-  // Night is the one theme where light popup paper is wrong: #f2eee6 against a
-  // true-black reader is an 18:1 step, which glares. Night is always an explicit
-  // choice, never resolved from the system, so the config token is exact.
   const night = $derived((s.config.theme ?? "system") === "night");
 
-  // The first analytical map of a session pays for a corpus-wide sweep; the
-  // rest are instant. Blank paper for several seconds reads as broken, so once
-  // the wait is real, name it and say it is one-time. See the twin in
-  // StudyPanel.svelte.
   const SLOW_MAP_MS = 600;
   let slow = $state(false);
   $effect(() => {
@@ -99,7 +87,6 @@
     left: 50%;
     transform: translate(-50%, -50%);
     width: 96vw;
-    /* Analytical popups keep light paper in every theme (parity with GTK/WinUI). */
     background: #f2eee6;
     color: #211f1a;
     border: 1px solid #d8cba8;
@@ -167,7 +154,6 @@
     gap: 10px;
     padding: 0 12%;
     text-align: center;
-    /* The popup's own paper, so the canvas underneath never shows through. */
     background: #f2eee6;
   }
   .waitline {
@@ -181,9 +167,6 @@
     line-height: 1.5;
     max-width: 46ch;
   }
-  /* The breath runs between two solid tones, not opacity: 4.9:1 at the quiet
-     end, 14.2:1 at the loud one (opacity would put the words at 1.7:1 for most
-     of the cycle). */
   @keyframes waitpulse {
     0%,
     100% {
@@ -199,14 +182,6 @@
     width: 100%;
     height: 100%;
   }
-  /* NIGHT — dimmed, not inverted. Each map paints its own #f2eee6 paper onto the
-     canvas, so the frame can't just darken itself: it would leave a bright
-     rectangle inside a dark border. Dimming the canvas by the same factor the
-     frame restates keeps the two exactly matched (#f2eee6 × 0.70 = #a9a7a1) and
-     drops the popup's step from the black reader from 18.1:1 to 8.7:1.
-     Every value below is measured against that #a9a7a1: ink 6.8:1, muted 5.0:1,
-     both clear AA. It is one number — raise 0.70 for a brighter popup, lower it
-     for a darker one, and re-check the two text tones against the result. */
   .popup.night {
     background: #a9a7a1;
     border-color: #544f45;

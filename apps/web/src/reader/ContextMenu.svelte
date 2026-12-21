@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Verse context menu (Tier-0 #1): Copy · Copy passage… · Copy chapter · Share link · Note… ·
-  // Tag… / Add to thread… · Memorize · Mark chapter read…. Opened by right-click
-  // or long-press; the target verse rides in session state.
   import { getSession } from "../state/session.svelte";
   import { nowStamp } from "../engine/StudyEngine";
   import { dispatchLink } from "../study/links";
@@ -14,16 +11,12 @@
 
   const menu = $derived(s.contextMenu);
 
-  /** The verse as a reader says it ("Isaiah 53:5"), for the menu's own heading
-   *  and for every sentence this menu speaks. `menu.refKey` stays the OSIS form
-   *  wherever it is SENT — the engine calls and the `?at=` link below. */
   const shown = $derived(menu ? refDisplay(s, menu.refKey) : "");
 
   function close(): void {
     s.contextMenu = null;
   }
 
-  /** The reader's chosen copy shape (Settings ▸ Copy format). */
   const copyStyle = $derived(s.config.copyStyle ?? "verseRef");
 
   async function copy(kind: string): Promise<void> {
@@ -36,48 +29,25 @@
     }
   }
 
-  /** A run of verses as one copy — this verse starts it, the picker ends it,
-   *  the same sheet Memorize passage… uses. */
   function copyPassage(): void {
     const ref = menu!.refKey;
     close();
     s.copyPassageFrom = ref;
   }
 
-  /** Hand someone THIS verse.
-   *
-   *  `shareUrl` builds the link, never string concatenation: the reader's church
-   *  rides along (Settings ▸ Your church) exactly as it does from the header and
-   *  from Present, and the length clamps in `church.ts` are what keep a shared
-   *  URL scannable. The refKey is passed WHOLE — it is the frozen compact form
-   *  ("1John 3:16"), `sharedAtRef` shape-checks that form on arrival, and this
-   *  file does not need to know where it splits.
-   *
-   *  Phone-first, so the platform share sheet where there is one. Where there
-   *  isn't, the clipboard — and it SAYS so, because a share button that appears
-   *  to do nothing reads as a broken app. */
   async function shareLink(): Promise<void> {
     const ref = menu!.refKey;
-    // Read the display form BEFORE close(): `shown` derives from
-    // `s.contextMenu`, which close() nulls, and a stale $derived recomputes the
-    // moment it is read again (the bug PassagePicker.commit documents). What the
-    // recipient READS is the book's name; what travels in `?at=` is `ref`.
     const said = shown;
     close();
     const url = shareUrl(s.shareBase, s.church, { at: ref });
     const title = hasChurch(s.church)
       ? t("menu.shareTitleChurch", { passage: said, church: s.church.name })
       : t("menu.shareTitle", { passage: said });
-    // Reached with no await before it on purpose: the share sheet is gated on the
-    // click's transient user activation, which awaiting anything first can lose.
     if (navigator.share) {
       try {
         await navigator.share({ title, url });
         return;
       } catch (e) {
-        // A dismissed sheet is an answer, not a failure — falling through would
-        // overwrite the reader's clipboard for a share they just cancelled.
-        // Every other rejection still gets the fallback.
         if ((e as DOMException | undefined)?.name === "AbortError") return;
       }
     }
@@ -92,8 +62,6 @@
   function note(): void {
     const ref = menu!.refKey;
     close();
-    // A verse holds any number of notes, so "Note…" always adds one; the
-    // existing ones are edited from the study panel or the notes list.
     void dispatchLink(s, `addnote:${ref}`);
   }
 
@@ -116,17 +84,12 @@
     void s.author("memoryAdd", ref, nowStamp()).then((err) => s.showToast(err ?? t("menu.memorizing", { passage: said })));
   }
 
-  /** A whole section as one row of the hub — this verse starts it, the picker ends it. */
   function memorizePassage(): void {
     const ref = menu!.refKey;
     close();
     s.memorizePassageFrom = ref;
   }
 
-  /** Read aloud (Web Speech API): the whole chapter, or from this verse to the
-   *  chapter's end. Texts are fetched per verse from THIS PANE's own language
-   *  handle (`callIn`), so a German pane is read in German — the voice must
-   *  match the words, not the UI. */
   async function readAloud(wholeChapter: boolean): Promise<void> {
     const ref = menu!.refKey;
     const said = wholeChapter ? shown.slice(0, shown.lastIndexOf(":")) : shown;
@@ -146,7 +109,6 @@
     ttsSpeak(said, bodies, paneLang || lang());
   }
 
-  // Clamp the menu into the viewport.
   let el: HTMLDivElement | undefined = $state();
   const pos = $derived.by(() => {
     if (!menu) return { x: 0, y: 0 };
@@ -201,11 +163,6 @@
     padding: 6px;
     display: flex;
     flex-direction: column;
-    /* Nine rows at the 44px tap floor (app.css) plus separators is taller than a
-       phone held sideways, and `pos` places this menu from its MEASURED height —
-       so a menu taller than the viewport is pushed off the TOP, losing Copy and
-       Note… rather than the last row. Capped, it keeps its first row on screen
-       and scrolls the rest, as the ≡ menu already does. */
     max-height: calc(100dvh - 16px);
     overflow-y: auto;
   }

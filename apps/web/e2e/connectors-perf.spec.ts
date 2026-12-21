@@ -1,36 +1,12 @@
-// The ambient weave connectors are drawn on one canvas spanning the pane row, and the effect that
-// draws them depends on every pane's scrollY, so it runs on every scroll frame. It used to open
-// that draw with an unconditional `canvas.width = ...; canvas.height = ...`, and assigning either
-// reallocates and clears the backing store even when the value is the one already there. On a
-// phone there is one pane and so no cross-pane connector to draw: the whole cost was a
-// full-viewport allocation per frame to paint nothing.
-//
-// So these count the allocations themselves — the HTMLCanvasElement width/height setters are
-// patched in the page, recording which canvas took each write and whether the value was already
-// there. Three states, one per part of the fix: one pane (the overlay is not mounted), two panes
-// with a weave link across them (draws every frame, sizes its canvas once), and two panes with
-// nothing woven between them (mounted, effect runs, frame must cost nothing).
-//
-// No time budget anywhere: the assertions are "zero" and "did not grow when the frame count
-// doubled", both exact, and neither can pass on a fast machine by luck the way a fixed-millisecond
-// ceiling can. e2e/connectors.spec.ts is the equivalence half — it asserts the connectors still
-// meet their verses; this file only asserts what the frame costs.
 import { expect, test, type Page } from "@playwright/test";
 
 interface Counts {
-  /** width/height writes on a canvas inside the connectors overlay. */
   overlaySize: number;
-  /** ...of those, writes whose value was already there: pure reallocation. */
   overlayRedundant: number;
-  /** clearRect calls on the overlay's context — one per frame that really drew. */
   overlayFrames: number;
-  /** setTransform calls on a reader pane's canvas — one per pane repaint, and the witness that
-   *  the scroll drove frames at all in the one-pane test, where the overlay leaves no trace. */
   paneFrames: number;
 }
 
-/** Patch the canvas size setters before any app code runs, per canvas, so the reader panes (which
- *  guard their own resize) cannot be mistaken for the overlay. */
 async function instrument(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const c: Counts = { overlaySize: 0, overlayRedundant: 0, overlayFrames: 0, paneFrames: 0 };
@@ -57,7 +33,6 @@ async function instrument(page: Page): Promise<void> {
         set(this: HTMLCanvasElement, v: number) {
           if (isOverlay(this)) {
             c.overlaySize++;
-            // The value already there. Writing it anyway is the reallocation.
             if (d.get!.call(this) === v) c.overlayRedundant++;
           }
           d.set!.call(this, v);
@@ -91,10 +66,6 @@ interface Pair {
   bChapter: number;
 }
 
-/** Open the two chapters of one stock weave link side by side, specifically one whose left chapter
- *  is longer than the pane: a chapter that fits has no scroll range, so `scrollTop` never moves
- *  and the frames this file measures never happen. The link comes from the engine's own pairs
- *  rather than being named here, so it does not rot when the stock set changes. */
 async function openScrollableWovenPair(page: Page): Promise<void> {
   const candidates: Pair[] = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
@@ -120,7 +91,6 @@ async function openScrollableWovenPair(page: Page): Promise<void> {
       s.navigate(0, c.aBook, c.aChapter);
       s.navigate(1, c.bBook, c.bChapter);
     }, c);
-    // Both panes laid out, at the chapters just asked for.
     await page.waitForFunction(
       (c: Pair) => {
         const s = (window as any).__plumbline;
@@ -149,16 +119,9 @@ async function openScrollableWovenPair(page: Page): Promise<void> {
 interface Unwoven {
   p0: string;
   p1: string;
-  /** Pairs crossing the two panes as they FINALLY stand — the number the draw
-   *  itself computes, recounted after the navigation settled rather than assumed
-   *  from the chapter that was asked for. */
   crossing: number;
 }
 
-/** Leave pane 0 on the scrollable chapter it already holds and send pane 1 to a
- *  chapter NOTHING in the weaves connects to it — the commonest two-pane state
- *  there is. The chapter is found by asking the engine's own pairs, so this does
- *  not rot when the stock set changes. */
 async function sendPane1SomewhereUnwoven(page: Page): Promise<Unwoven> {
   const want = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
@@ -189,9 +152,6 @@ async function sendPane1SomewhereUnwoven(page: Page): Promise<Unwoven> {
     { timeout: 60_000 },
   );
 
-  // Recount against the settled panes: the premise of the whole test is that this
-  // configuration gives the draw nothing to do, and a navigation that landed
-  // somewhere else must not pass for one that did.
   const where = await page.evaluate(async () => {
     const s = (window as any).__plumbline;
     const pairs: any[] = ((await s.fetchQ("linkPairs"))?.pairs ?? []).filter((p: any) => p.resolved);
@@ -209,8 +169,6 @@ async function sendPane1SomewhereUnwoven(page: Page): Promise<Unwoven> {
   return where;
 }
 
-/** Drive a real native scroll for `frames` animation frames, one small step per
- *  frame, and return once the last step's draw has had two frames to land. */
 async function scrollFrames(page: Page, frames: number): Promise<void> {
   await page.evaluate(
     (frames: number) =>
@@ -238,12 +196,10 @@ async function scrollFrames(page: Page, frames: number): Promise<void> {
 const counts = (page: Page) => page.evaluate(() => (window as any).__cvx.read() as Counts);
 const reset = (page: Page) => page.evaluate(() => (window as any).__cvx.reset());
 
-/** Long enough that a per-frame allocation is unmistakable, short enough to stay
- *  inside a chapter's scroll range at 3px a frame. */
 const BURST = 30;
 
 test("scrolling a one-pane reader allocates no connector canvas at all", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); // a phone: narrow, one pane
+  await page.setViewportSize({ width: 390, height: 844 });
   await instrument(page);
   await boot(page);
 
@@ -269,8 +225,6 @@ test("scrolling a one-pane reader allocates no connector canvas at all", async (
       `value is unchanged: the draw must bail before it, not after.`,
   ).toBe(0);
 
-  // And the strongest form of that: on one pane the overlay is not mounted, so
-  // its canvas cannot cost anything, ever.
   expect(
     await page.locator(".panes .overlay canvas").count(),
     "a one-pane reader should not carry a connectors overlay at all",
@@ -284,17 +238,12 @@ test("two panes redraw their connectors every scroll frame without reallocating"
   await instrument(page);
   await boot(page);
 
-  // Put the two chapters of one stock weave link side by side, chosen from the
-  // engine's own pairs so this does not rot when the stock set changes.
   await openScrollableWovenPair(page);
-  // Let the overlay mount, size its canvas once, and settle.
   await expect(page.locator(".panes .overlay canvas")).toHaveCount(1);
   await page.waitForFunction(() => (window as any).__cvx.read().overlayFrames > 0, undefined, {
     timeout: 30_000,
   });
 
-  // Two bursts, the second twice the first. A per-frame allocation grows with the
-  // frames; a size that is only written when it changes does not.
   await reset(page);
   await scrollFrames(page, BURST);
   const one = await counts(page);
@@ -326,8 +275,6 @@ test("two panes redraw their connectors every scroll frame without reallocating"
     "no canvas size write may assign the value that is already there — that is the reallocation",
   ).toBe(0);
 
-  // The connectors are still on the canvas after all that: a "cheap" frame that
-  // draws nothing would satisfy every count above.
   expect(
     await page.evaluate(() => {
       const c = document.querySelector<HTMLCanvasElement>(".panes .overlay canvas")!;
@@ -341,23 +288,13 @@ test("two panes redraw their connectors every scroll frame without reallocating"
 });
 
 test("two panes with nothing woven between them allocate no canvas either", async ({ page }) => {
-  // The commonest two-pane state on a desk: the overlay IS mounted, the effect
-  // still runs on every scroll frame, and there is not one connector to draw. The
-  // one-pane test above cannot reach this path, because there the overlay is not
-  // mounted at all — so without this the "bail before the allocation" half of the
-  // fix is only proven for a phone.
   await page.setViewportSize({ width: 1400, height: 950 });
   await instrument(page);
   await boot(page);
 
-  // Borrow the woven-pair setup for its scrollable left chapter, then break the
-  // weave by moving the right pane somewhere unrelated.
   await openScrollableWovenPair(page);
   await expect(page.locator(".panes .overlay canvas")).toHaveCount(1);
   const where = await sendPane1SomewhereUnwoven(page);
-  // A few frames BEFORE the counters are read, so the one legitimate erase — the
-  // previous configuration's connectors being wiped off the canvas — is spent
-  // outside the measurement instead of racing it.
   await scrollFrames(page, 4);
 
   await reset(page);

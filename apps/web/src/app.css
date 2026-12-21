@@ -1,9 +1,3 @@
-/* Global styles: resets and the palette exposed as CSS variables (set from
-   plumbline_theme_palette_json at boot / theme switch — the core is the single
-   palette source, same as GTK/WinUI). The scripture font's @font-face lives
-   in public/fonts.css (linked from index.html) so its URLs stay
-   base-relative — see the note there. */
-
 * {
   margin: 0;
   padding: 0;
@@ -17,63 +11,20 @@ body,
   overscroll-behavior: none;
 }
 
-/* THE NOTCH, NAMED ONCE.
-   `index.html` asks for `viewport-fit=cover`, so in an installed PWA the page
-   runs under the status bar, the home indicator and — held sideways, which is
-   how someone reads — the camera cutout. Only the bottom bar honoured any of
-   that; the header sat under the clock and the reader's first characters sat
-   behind the notch.
-
-   These four are the only place `env()` is written. Every surface reads the
-   variable, which is worth an indirection twice over: the insets stop being
-   restated per file, and a test can SET them. There is no way to give a headless
-   browser a notch, so a safe-area fix stated directly in `env()` can never be
-   exercised — and `e2e/safe-area.spec.ts` overrides these four to prove the
-   chrome actually moves, which is the difference between a fix and a hope. */
 :root {
   --safeTop: env(safe-area-inset-top, 0px);
   --safeRight: env(safe-area-inset-right, 0px);
   --safeBottom: env(safe-area-inset-bottom, 0px);
   --safeLeft: env(safe-area-inset-left, 0px);
 
-  /* THE CHROME'S TEXT SIZE, NAMED ONCE.
-     Every font-size outside the reader is written `calc(Npx * var(--uiScale, 1))`,
-     where N is the size the control was drawn at. At 1 nothing moves.
-
-     Overwritten on this element by lib/uiScale.ts as an inline style, which is
-     how it beats this declaration. Two things go into it: the reader's own text
-     size (Settings ▸ Text size, 18px is 1) and the browser's default font size,
-     which a chrome written in px cannot otherwise hear. Declared here as well so
-     the chrome has a value before the shell mounts and after it unmounts.
-
-     NOT THE READER. The scripture is painted into a canvas from the engine's own
-     font size, and the canvas takes no CSS font-size at all — turning the text
-     up moves the page and the chrome together, through two separate mechanisms
-     reading the same setting. */
   --uiScale: 1;
 }
 
 html {
-  /* NO tap flash. Mobile WebKit/Blink paint a translucent overlay on whatever
-     element a tap lands on — and the reader is a single <canvas> at width:100%
-     filling the scrollport, with a click handler on it. So every tap to scroll
-     lit the ENTIRE screen and then faded: a flashbang, reported from a phone PWA
-     2026-07-28. The property is inherited, so declaring it once here covers the
-     canvas, the chrome and every button.
-
-     Nothing is lost by removing it: buttons carry their own hover/pressed
-     styling, and word taps answer with the study sheet, which is feedback enough. */
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  /* The CHROME face — config `chromeFont`, one of the two independent type axes
-     (core::font). Set on the root by `session.applyFonts()`; the literal here is
-     only what paints before that runs, and it is the shipped default.
-
-     This used to be a hardcoded "EB Garamond" that arrived with the very first
-     web-shell scaffold and was never a decision — Android was later matched TO
-     it, and the manifest wrote it up as design. It is a setting now. */
   font-family: var(--chrome-font, "EB Garamond", Georgia, serif);
   background: var(--paper, #fcf9f4);
   color: var(--ink, #211f1a);
@@ -96,36 +47,6 @@ textarea {
   color: inherit;
 }
 
-/* THE TAP-TARGET FLOOR, declared once for the whole chrome.
-
-   Every control a thumb has to find is at least 44×44. This used to be stated
-   per component — seven `min-height: 44px` lines across five files — and the
-   consequence of a rule you have to remember is the controls nobody remembered:
-   the search glass was 20px wide, the ≡ menu 27px, and the study sheet's ✕, the
-   context-menu rows and the Present stepbar were all a padding value away from
-   being un-hittable. One declaration cannot be forgotten by the next dialog.
-
-   A FLOOR IS NOT A SIZE. Nothing here inflates a glyph: `min-*` only does
-   anything where padding and content already fall short, so every control that
-   was comfortable keeps the size it was drawn at and only the small ones grow
-   into the space around them.
-
-   `align-content: center` is for `<summary>` — a `<button>` centres its own
-   content inside a taller box, a list-item does not, so without it "Show the
-   verse" would sit at the top of a 44px band. On a flex button (the bottom nav,
-   Present's thread cards) it is inert: a single-line flex container ignores it.
-
-   THE READER IS NOT IN THIS. `.pane .nav` sets its own floor and its scoped
-   selectors out-specify this one, so the text column is untouched. The single
-   exception in the other direction is `BlockList`'s in-sentence links, which
-   turn it back off where it is stated — see the note there.
-
-   IT STAYS IN PX WHILE THE TEXT SCALES (`--uiScale`), and that is the right way
-   round rather than an oversight. This is the size of a THUMB, and a thumb does
-   not get bigger when a reader turns the text up. It cannot fight the scaling
-   either: `min-height` is a floor, so a control whose label has grown past 44px
-   simply grows with it, and one whose label has shrunk keeps a target a finger
-   can still land on — which is the whole reason the number is here. */
 button,
 summary {
   min-height: 44px;
@@ -133,20 +54,3 @@ summary {
   align-content: center;
 }
 
-/* THE ONE HAZARD OF THE FLOOR ABOVE, written down so the next component does
-   not have to rediscover it on a phone. A `min-height` REPLACES a grid or flex
-   item's *automatic minimum size* — the rule that otherwise refuses to lay an
-   item out shorter than its own content. So a button that stacks its own
-   wrapping text (a card with a name and a description) can be sized BELOW that
-   text and spill it past the border, at every text scale, purely because the
-   floor is stated. Explore's cards shipped that way.
-
-   A component whose button lays out multi-line content of its own therefore
-   declares `min-height: auto` and lets padding carry the thumb target — which
-   any two-line card clears several times over. */
-
-/* A theme that glows (`palette.glow`) lights the reader's page only: its
-   verse numbers, the divine name and psalm titles, drawn on the canvas
-   (reader/paint.ts). The app's own text is not lit (maintainer, 2026-12-13):
-   it was a `text-shadow` on `body`, and every menu, setting and toast read as
-   blurred. `data-glow` is still on <html> for anything that asks. */

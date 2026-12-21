@@ -1,12 +1,6 @@
-//! Unit tests for the panel producer, driven by a hand-built fake
-//! [`PanelSource`] — so the block output is checked with no shell, no engine,
-//! and no data files. Each view asserts the block shape + the pre-baked URIs a
-//! shell routes back through the dispatcher.
-
 use super::*;
 use std::collections::HashMap;
 
-/// A minimal in-memory source: enough tagged data to exercise every branch.
 #[derive(Default)]
 struct Fake {
     words: HashMap<(String, u32), String>,
@@ -47,8 +41,6 @@ impl PanelSource for Fake {
         self.word_usage.clone()
     }
     fn code_usage(&self, _code: &str, _scope: &str, _page: u32, family: bool) -> Option<WordUsageView> {
-        // The family fold is a different answer: the Fake hands back a view whose
-        // count says which was asked for, so a card test can tell them apart.
         self.code_usage.clone().map(|mut v| {
             if family {
                 v.total += 1000;
@@ -121,8 +113,6 @@ impl PanelSource for Fake {
     }
 }
 
-/// Every link `uri` present across the blocks (order-preserving), for asserting
-/// the routes a shell would fire.
 fn uris(blocks: &[Block]) -> Vec<String> {
     let mut out = Vec::new();
     for b in blocks {
@@ -137,7 +127,6 @@ fn uris(blocks: &[Block]) -> Vec<String> {
     out
 }
 
-/// The concatenated visible text of a block (runs joined), for content asserts.
 fn text_of(b: &Block) -> String {
     match b {
         Block::Para { runs, .. } => runs.iter().map(|r| r.text.as_str()).collect(),
@@ -172,29 +161,23 @@ fn go_uri_splits_on_the_last_space() {
 
 #[test]
 fn parse_link_round_trips_the_producer_uris() {
-    // The go: verb a producer bakes parses back to the same reference — even
-    // for a multi-word book.
     assert_eq!(
         parse_link(&go_uri("1 John 3:16")),
         Some(PanelLink::Go { book: "1 John".into(), chapter: 3, verse: Some(16) })
     );
     assert_eq!(parse_link("go:John:3"), Some(PanelLink::Go { book: "John".into(), chapter: 3, verse: None }));
 
-    // Read verbs.
     assert_eq!(parse_link("occ:G25"), Some(PanelLink::Occurrences { code: "G25".into() }));
-    // The rendering concordance went with the analysis tiers: its verb is unknown now.
     assert_eq!(parse_link("rend:G25:loved"), None);
     assert_eq!(
         parse_link("code:G5368:loved"),
         Some(PanelLink::CodeStudy { code: "G5368".into(), word: "loved".into() })
     );
-    // code: with no word is allowed.
     assert_eq!(parse_link("code:G5368"), Some(PanelLink::CodeStudy { code: "G5368".into(), word: "".into() }));
     assert_eq!(parse_link("thread:2"), Some(PanelLink::Thread { index: 2 }));
     assert_eq!(parse_link("tag:0"), Some(PanelLink::Tag { index: 0 }));
     assert_eq!(parse_link("weave:4"), Some(PanelLink::Weave { index: 4 }));
 
-    // Write verbs (refkeys may contain spaces + a colon; only the verb splits).
     assert_eq!(parse_link("addtag:John 3:16"), Some(PanelLink::AddTag { refkey: "John 3:16".into() }));
     assert_eq!(parse_link("addthread:John 3:16"), Some(PanelLink::AddThread { refkey: "John 3:16".into() }));
     assert_eq!(parse_link("untag:1:John 3:16"), Some(PanelLink::Untag { tag: 1, refkey: "John 3:16".into() }));
@@ -212,17 +195,15 @@ fn parse_link_round_trips_the_producer_uris() {
     assert_eq!(parse_link("editweavenotes:5"), Some(PanelLink::EditWeaveNotes { index: 5 }));
     assert_eq!(parse_link("editentrynote:2:4"), Some(PanelLink::EditEntryNote { thread: 2, entry: 4 }));
 
-    // Personal note + help verbs.
     assert_eq!(parse_link("addnote:John 3:16"), Some(PanelLink::AddNote { refkey: "John 3:16".into() }));
     assert_eq!(parse_link("editnote:abc123"), Some(PanelLink::EditNote { id: "abc123".into() }));
     assert_eq!(parse_link("guide"), Some(PanelLink::Guide));
     assert_eq!(parse_link("about"), Some(PanelLink::About));
 
-    // Unknown verb / malformed payload → None (the shell ignores the click).
     assert_eq!(parse_link("bogus:x"), None);
     assert_eq!(parse_link("thread:notanumber"), None);
-    assert_eq!(parse_link("go:John"), None); // chapter missing
-    assert_eq!(parse_link("rend:G25"), None); // rendering missing
+    assert_eq!(parse_link("go:John"), None);
+    assert_eq!(parse_link("rend:G25"), None);
 }
 
 #[test]
@@ -237,10 +218,6 @@ fn simple_word_study_is_the_word_and_the_way_to_its_verses() {
     );
 
     let blocks = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
-    // Header, the big word, the reader's own note slot (near the top — their
-    // words before the evidence), a rule, the code header, the lemma and how
-    // it is said. `StrongsView` has no field for a definition, a derivation or
-    // a list of renderings, so the card cannot show one.
     assert_eq!(text_of(&blocks[0]), "John 3:16");
     assert_eq!(text_of(&blocks[1]), "God");
     assert!(text_of(&blocks[2]).starts_with("✎"), "the note slot leads with the pencil");
@@ -248,12 +225,10 @@ fn simple_word_study_is_the_word_and_the_way_to_its_verses() {
     assert_eq!(text_of(&blocks[4]), "G2316   1317 occurrences ▸");
     assert_eq!(text_of(&blocks[5]), "θεός");
     assert_eq!(text_of(&blocks[6]), "/theh'-os/");
-    // The occurrence + note links are pre-baked; author actions are ungated.
     let u = uris(&blocks);
     assert!(u.contains(&"occ:G2316".to_string()));
     assert!(u.contains(&"addnote:John 3:16".to_string()));
     assert!(u.contains(&"addtag:John 3:16".to_string()));
-    // The card is the original word and the reader's own rows: no analysis sections.
     assert!(section_titles(&blocks).is_empty());
 }
 
@@ -289,17 +264,13 @@ fn verse_extras_prebake_author_uris() {
     let u = uris(&blocks);
     assert!(u.contains(&"addtag:John 3:16".to_string()));
     assert!(u.contains(&"addthread:John 3:16".to_string()));
-    assert!(u.contains(&"weave:2".to_string())); // xref weave → compare card
-    assert!(u.contains(&"go:John:3:18".to_string())); // xref verse → navigate
+    assert!(u.contains(&"weave:2".to_string()));
+    assert!(u.contains(&"go:John:3:18".to_string()));
     assert!(u.contains(&"tag:0".to_string()));
     assert!(u.contains(&"untag:0:John 3:16".to_string()));
     assert!(blocks.iter().any(|b| text_of(b) == "Or, begotten"));
 }
 
-/// Tapping a verse says WHICH WEAVES IT IS IN, not just what it links to. The
-/// two are different questions and the partner list answers only the second: a
-/// verse with six links into one weave is one membership, and a verse in three
-/// weaves must name all three even when one of them contributes a single link.
 #[test]
 fn a_verse_names_the_weaves_it_belongs_to_once_each() {
     let mut f = Fake::default();
@@ -316,14 +287,10 @@ fn a_verse_names_the_weaves_it_belongs_to_once_each() {
     f.xrefs.insert(
         "John 3:16".into(),
         vec![
-            // Three links into ONE weave, then a second weave, then back to the
-            // first — the interleaving is what a canon-ordered partner list
-            // actually looks like, and what a naive "dedupe neighbours" breaks on.
             x("John 3:18", "Belief", Some(2)),
             x("Rom 5:8", "Love of God", Some(5)),
             x("John 6:47", "Belief", Some(2)),
             x("1 John 4:9", "Love of God", Some(5)),
-            // A weave the library cannot resolve: named, but not a link.
             x("Isa 53:5", "Unfiled", None),
         ],
     );
@@ -331,27 +298,18 @@ fn a_verse_names_the_weaves_it_belongs_to_once_each() {
     let blocks = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
     let texts: Vec<String> = blocks.iter().map(text_of).collect();
 
-    // The heading counts DISTINCT weaves (three), not the five links.
     assert!(texts.iter().any(|t| t == "in 3 weaves"), "membership heading missing from {texts:?}");
-    // Each weave named exactly once, in the order its first link appeared.
     let names: Vec<&String> =
         texts.iter().filter(|t| ["Belief", "Love of God", "Unfiled"].contains(&t.as_str())).collect();
     assert_eq!(names, vec!["Belief", "Love of God", "Unfiled"], "each weave once, in first-seen order");
 
-    // A resolvable weave is a link to its compare card; an unresolvable one is
-    // still named, just not clickable.
     let u = uris(&blocks);
     assert!(u.contains(&"weave:2".to_string()));
     assert!(u.contains(&"weave:5".to_string()));
-    // The partner list is still there and still separate — five links, all of them.
-    // `go:` keeps the book's display form, space and all (go_uri splits on the
-    // LAST space) — see go_uri_splits_on_the_last_space above.
     assert!(u.contains(&"go:1 John:4:9".to_string()));
     assert!(texts.iter().any(|t| t == "cross-references (5)"), "the partner list must stay");
 }
 
-/// One weave, one link: the heading has to be singular, and the section must
-/// not appear at all for a verse in no weave.
 #[test]
 fn weave_membership_is_singular_at_one_and_absent_at_none() {
     let mut f = Fake::default();
@@ -388,7 +346,7 @@ fn code_study_card_is_standalone() {
         StrongsView { lemma: Some("φιλέω".into()), xlit: Some("philéō".into()), ..Default::default() },
     );
     let blocks = code_study_card(&f, "G5368");
-    assert_eq!(text_of(&blocks[0]), ""); // opens with a rule
+    assert_eq!(text_of(&blocks[0]), "");
     assert!(matches!(blocks[0], Block::Rule));
     assert!(blocks.iter().any(|b| text_of(b).contains("φιλέω")));
     assert!(uris(&blocks).contains(&"occ:G5368".to_string()));
@@ -409,10 +367,8 @@ fn concordance_caps_and_counts() {
     assert_eq!(text_of(&blocks[0]), "G2316  θεός");
     assert_eq!(text_of(&blocks[1]), "5 occurrences");
     assert!(uris(&blocks).contains(&"go:John:3:16".to_string()));
-    // total (5) > shown (2) → an "N more" tail.
     assert!(blocks.iter().any(|b| text_of(b) == "… 3 more"));
 
-    // An absent code says so.
     let empty = concordance(&f, "G9999");
     assert!(empty.iter().any(|b| text_of(b) == "no occurrences of G9999"));
 }
@@ -447,10 +403,6 @@ fn threads_list_and_detail() {
     assert_eq!(text_of(&list[0]), "Threads (1)");
     assert!(uris(&list).contains(&"thread:0".to_string()));
 
-    // The read view: clean rows — content, navigation, and ONE action: the
-    // edit pencil, an icon pinned to the end of the name row. No drag (dropped
-    // as the reorder gesture, 2026-08-30), no management links, no word
-    // buttons.
     let detail = thread_detail(&f, 0, false);
     assert!(text_of(&detail[0]).starts_with("Grace"));
     let u = uris(&detail);
@@ -476,9 +428,6 @@ fn threads_list_and_detail() {
     assert!(pencil.end);
     assert_eq!(pencil.uri.as_deref(), Some("threadedit:0:1"));
 
-    // Edit mode: management moves here — delete across from the stat, the
-    // Notes ＋ header, and per-entry ↑ ↓ ＋ ✕ pinned to the end of the
-    // reference row (arrows omitted at the ends). The pencil, lit, leads out.
     let editing = thread_detail(&f, 0, true);
     let u = uris(&editing);
     assert!(u.contains(&"editthreadnotes:0".to_string()));
@@ -491,8 +440,6 @@ fn threads_list_and_detail() {
     assert!(!u.contains(&"moveentry:0:1:1".to_string()));
     assert!(u.contains(&"threadedit:0:0".to_string()));
     assert!(editing.iter().all(|b| !matches!(b, Block::Para { drag: Some(_), .. })));
-    // The first entry's reference row carries its controls as end-pinned
-    // glyphs, in order: ↓ (no ↑ at the top), note ＋, then ✕.
     let entry_row = editing
         .iter()
         .find_map(|b| match b {
@@ -503,20 +450,9 @@ fn threads_list_and_detail() {
     let trail: Vec<&str> = entry_row.iter().filter(|r| r.end).map(|r| r.text.as_str()).collect();
     assert_eq!(trail, ["↓", "＋", "✕"]);
 
-    // An out-of-range index falls back to the list.
     assert_eq!(text_of(&thread_detail(&f, 9, false)[0]), "Threads (1)");
 }
 
-/// The bookends: their text reads in both modes, their "＋" headers appear only
-/// in edit mode, and a thread that HAS NONE renders neither — no heading over a
-/// gap, and no stray rule below the last passage.
-///
-/// The absent case is checked against the same `Fake` as the present one, so
-/// the two cannot pass for the same reason. Rendering an empty bookend
-/// unconditionally — the natural mistake, since `ThreadView` carries `opening`
-/// as a plain `String` that is always there — leaves the read view's block
-/// count unchanged only if the blank block is invisible, which it is not: the
-/// bare-thread assertions below count blocks and would see the extra ones.
 #[test]
 fn thread_bookends_render_only_when_they_exist() {
     let with = |opening: &str, closing: &str| Fake {
@@ -536,8 +472,6 @@ fn thread_bookends_render_only_when_they_exist() {
         ..Default::default()
     };
 
-    // Set: the text reads in BOTH modes — a presenter reads it without first
-    // entering an editor — and lands on the right side of the passages.
     let f = with("Start here.", "End here.");
     let read = thread_detail(&f, 0, false);
     let texts: Vec<String> = read.iter().map(text_of).collect();
@@ -546,23 +480,17 @@ fn thread_bookends_render_only_when_they_exist() {
     let close_at = texts.iter().position(|t| t == "End here.").expect("the closing reads");
     assert!(open_at < verse_at, "the opening must come before the first passage: {texts:?}");
     assert!(close_at > verse_at, "the closing must come after the last passage: {texts:?}");
-    // Read mode offers no way to edit them; edit mode offers exactly one each.
     assert!(!uris(&read).iter().any(|u| u.starts_with("editthread")));
     let u = uris(&thread_detail(&f, 0, true));
     assert!(u.contains(&"editthreadopening:0".to_string()), "{u:?}");
     assert!(u.contains(&"editthreadclosing:0".to_string()), "{u:?}");
 
-    // ABSENT: read mode paints nothing for either — no header, and no trailing
-    // rule where the closing would have gone.
     let bare = with("", "");
     let read = thread_detail(&bare, 0, false);
     let texts: Vec<String> = read.iter().map(text_of).collect();
     assert!(!texts.iter().any(|t| t == "Opening" || t == "Closing"), "{texts:?}");
     assert!(!matches!(read.last(), Some(Block::Rule)), "a bookendless thread must not end on a rule");
-    // Two bookends' worth of blocks fewer than the thread that has them — the
-    // count is what catches a blank block being emitted for an empty bookend.
     assert_eq!(read.len() + 2, thread_detail(&with("Start here.", "End here."), 0, false).len() - 1);
-    // Edit mode still shows both headers — that is how an absent one is written.
     let editing = thread_detail(&bare, 0, true);
     let texts: Vec<String> = editing.iter().map(text_of).collect();
     assert!(texts.iter().any(|t| t.starts_with("Opening")), "{texts:?}");
@@ -599,17 +527,11 @@ fn tags_list_and_detail_verse_and_code_members() {
     let u = uris(&d);
     assert!(u.contains(&"go:Matt:6:33".to_string()));
     assert!(u.contains(&"occ:G932".to_string()));
-    // The card's housekeeping line: rename beside delete, both by library ordinal.
     assert!(u.contains(&"renametag:0".to_string()), "{u:?}");
     assert!(u.contains(&"deletetag:0".to_string()), "{u:?}");
     assert!(d.iter().any(|b| text_of(b).contains("seek first")));
 }
 
-/// `kind` decides the row, not whether `verse` happens to be filled. A member
-/// tagged from a word study can carry both — a Strong's code and the verse it
-/// was tagged from — and it is still a code row. Reading the presence of
-/// `verse` alone turns every such member into a navigation link and loses the
-/// occurrence lookup that is the whole point of tagging a code.
 #[test]
 fn a_code_member_stays_a_code_row_even_when_it_carries_a_verse() {
     let f = Fake {
@@ -654,7 +576,6 @@ fn weaves_list_sorts_by_link_count_desc() {
     };
     f.weaves = vec![mk(0, "small", 1), mk(1, "big", 3)];
     let list = weaves_list(&f);
-    // "big" (3 links) sorts before "small" (1); links carry weave:INDEX.
     let u = uris(&list);
     assert_eq!(u, vec!["weave:1".to_string(), "weave:0".to_string()]);
 }
@@ -694,8 +615,6 @@ fn compare_card_spans_bold_and_added_italic() {
     assert_eq!(text_of(&blocks[0]), "Adam   type");
     assert!(uris(&blocks).contains(&"editweavenotes:0".to_string()));
     assert!(blocks.iter().any(|b| text_of(b) == "“living soul”"));
-    // The Gen 2:7 token para: token 1 ("living") in span → bold; token 2
-    // ("soul") is translator-added → italic + faded.
     let side = blocks
         .iter()
         .find_map(|b| match b {
@@ -731,14 +650,13 @@ fn suggested_queue_actions() {
     let u = uris(&blocks);
     assert!(u.contains(&"approve:0".to_string()));
     assert!(u.contains(&"reject:0".to_string()));
-    assert!(u.contains(&"weave:4".to_string())); // compare (lib_index)
+    assert!(u.contains(&"weave:4".to_string()));
     assert!(u.contains(&"editweavenotes:4".to_string()));
     assert!(u.contains(&"go:Isa:53:5".to_string()));
 }
 
 #[test]
 fn search_goto_vs_hits_with_snippet() {
-    // Goto: a direct navigation link.
     let g = Fake {
         search: Some(SearchView::Goto {
             book: "John".into(),
@@ -751,7 +669,6 @@ fn search_goto_vs_hits_with_snippet() {
     let gb = search(&g, "john 3:16");
     assert!(uris(&gb).contains(&"go:John:3:16".to_string()));
 
-    // Hits: header + per-hit link + a snippet windowed around the match.
     let mut f = Fake {
         search: Some(SearchView::Hits {
             how: "phrase".into(),
@@ -772,7 +689,6 @@ fn search_goto_vs_hits_with_snippet() {
     let blocks = search(&f, "loved");
     assert_eq!(text_of(&blocks[0]), "2 results");
     assert!(uris(&blocks).contains(&"go:John:3:16".to_string()));
-    // The snippet bolds the matched word.
     let snip = blocks
         .iter()
         .find_map(|b| match b {
@@ -781,11 +697,8 @@ fn search_goto_vs_hits_with_snippet() {
         })
         .unwrap();
     assert!(snip.iter().any(|r| r.text == "loved" && r.bold));
-    // capped → an "N more" tail (2 total − 1 shown).
     assert!(blocks.iter().any(|b| text_of(b) == "… 1 more"));
 
-    // A query that also names a book ("lament") is searched as a word, with
-    // the book one link above the count.
     let both = Fake {
         search: Some(SearchView::Hits {
             how: String::new(),
@@ -813,26 +726,18 @@ fn word_study_shows_personal_note_and_edit_link_in_both_modes() {
         vec![("n1".into(), "the whole gospel in one verse".into()), ("n2".into(), "preached, Easter".into())],
     );
 
-    // The personal note and its edit link are on the card.
     let sb = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
-    // An add link on the header, and an edit link on EACH note, by its id.
     assert!(uris(&sb).contains(&"addnote:John 3:16".to_string()));
     assert!(uris(&sb).contains(&"editnote:n1".to_string()));
     assert!(uris(&sb).contains(&"editnote:n2".to_string()));
     assert!(sb.iter().any(|b| text_of(b).starts_with("the whole gospel in one verse")));
     assert!(sb.iter().any(|b| text_of(b).starts_with("preached, Easter")));
     let row = sb.iter().map(text_of).find(|t| t.starts_with('✎')).expect("the note header row");
-    // ONE pencil on the row, not two. The label IS the glyph and the verb used to
-    // carry a second — "✎   ✎ add" (maintainer, 2026-08-26). Counting rather
-    // than matching a literal, because the gap between them is three spaces and a
-    // `contains("✎ add")` would pass again the moment either side changes width.
     assert_eq!(row.matches('✎').count(), 1, "two pencils on the note row: {row:?}");
     assert!(row.contains("add"), "the header adds a note: {row:?}");
-    // The notes themselves carry the edit verb, and no pencil of their own.
     let note_row = sb.iter().map(text_of).find(|t| t.starts_with("the whole gospel")).unwrap();
     assert!(note_row.ends_with("edit") && !note_row.contains('✎'), "{note_row:?}");
 
-    // With no note, the link says "add" — and still just the one pencil.
     let mut g = Fake::default();
     g.displays.insert("John 3:16".into(), "John 3:16".into());
     g.words.insert(("John 3:16".into(), 1), "God".into());
@@ -844,12 +749,9 @@ fn word_study_shows_personal_note_and_edit_link_in_both_modes() {
 
 #[test]
 fn guide_and_about_are_two_cards_and_about_opens_with_its_verses() {
-    // The guide is the tour and nothing else: no About content at its end.
     let guide = guide_blocks();
     assert!(guide.iter().any(|b| text_of(b).contains("Using Plumbline")));
     assert!(!guide.iter().any(|b| text_of(b).contains("COVENANT")), "About is still inlined in the guide");
-    // About: its heading, then each verse it was handed with a reference that
-    // opens it, then the edition and the covenant.
     let verses: Vec<AboutVerse> = ABOUT_VERSES
         .iter()
         .map(|r| AboutVerse { refkey: r.to_string(), display: format!("<{r}>"), body: format!("text of {r}") })
@@ -862,30 +764,9 @@ fn guide_and_about_are_two_cards_and_about_opens_with_its_verses() {
         assert!(crate::VRef::parse_ref_key(r).is_some(), "{r} is not a refKey");
     }
     assert!(text.iter().any(|t| t.contains("COVENANT")));
-    // With no Bible to read them from, the card is the rest of itself.
     assert!(about_blocks(&[]).iter().any(|b| text_of(b).contains("COVENANT")));
 }
 
-/// THE GUIDE IS THE LAST PLACE ENGLISH HID.
-///
-/// Roughly forty paragraphs of it lived as literals in this file — every other
-/// user-visible string had been moved into the catalogue, so a German reader met a
-/// fully German app right up until they opened Guide & About, and then met a wall
-/// of English.
-///
-/// The completeness test in `i18n.rs` proves every id HAS German. It cannot prove
-/// the guide asks for those ids: literals left behind would sail past it, since a
-/// literal is not a missing key. So this reads the rendered card in German and
-/// looks for the English it used to be built from.
-///
-/// The phrases are the section headings and a few distinctive sentence openings —
-/// they must not appear in the German card at all. `PROVENANCE`/`BIBLIOGRAPHY.md`
-/// are deliberately not among them: the credits name real projects and a filename,
-/// which stay as they are in every language.
-///
-/// MUTATION: put any one paragraph back as a literal — e.g. `Block::para(vec![
-/// Run::new("MAKE IT YOURS", …)])` in `guide_blocks` instead of its id. Red here,
-/// and green in `every_shipped_string_is_translated`, which is why both exist.
 #[test]
 fn the_guide_is_readable_by_a_german_reader() {
     const ENGLISH_ONLY_IN_THE_OLD_GUIDE: [&str; 9] = [
@@ -899,11 +780,6 @@ fn the_guide_is_readable_by_a_german_reader() {
         "THE COVENANT",
         "A weave is a connection you FIND",
     ];
-    // `guide_blocks_in`, NOT `set_active`: the active language is a process global,
-    // so the first draft of this test set it to German and broke eight unrelated
-    // tests that were reading English in parallel at the time. That is what the
-    // explicit-language entry point is for.
-    // The guide and About are two cards now; a German reader opens both.
     let german = guide_blocks_in(crate::i18n::Lang::De)
         .iter()
         .chain(&about_blocks_in(crate::i18n::Lang::De, &[]))
@@ -917,26 +793,16 @@ fn the_guide_is_readable_by_a_german_reader() {
             "the German guide still says {phrase:?} — that paragraph is a literal, not a catalogue id"
         );
     }
-    // And it is not empty or half-built: the German headings are really there.
     for id in ["guide.title", "guide.read.title", "guide.memorize.title", "about.covenant.title"] {
         let heading = crate::i18n::t(crate::i18n::Lang::De, id, &[]);
         assert!(german.contains(&heading), "the German guide is missing {id} ({heading:?})");
     }
-    // Roughly forty paragraphs of prose, so a card that lost its body is caught
-    // rather than passing for want of English.
     assert!(german.len() > 4_000, "the German guide is only {} characters — it lost its body", german.len());
-    // A MISTYPED ID RENDERS AS ITSELF (`i18n::t` returns the id, on purpose), and
-    // that is invisible to every assertion above: `guide.yours.p9` is not English
-    // and not a missing key. So no id may survive into the rendered card.
     for leak in ["guide.", "about.", "panel."] {
         assert!(!german.contains(leak), "the German guide printed a raw id containing {leak:?}:\n{german}");
     }
 }
 
-/// A heading over nothing is a panel that looks broken. Threads, tags and the
-/// review queue always said what to do when empty; the weave library and a
-/// fruitless search did not — fixing them in the core fixes both shells, which is
-/// the whole reason the copy lives here.
 #[test]
 fn an_empty_weave_library_says_what_to_do() {
     let f = Fake::default();
@@ -947,8 +813,6 @@ fn an_empty_weave_library_says_what_to_do() {
     assert!(body.contains("make weave"), "the empty state should name the way in: {body}");
 }
 
-/// "0 results" alone leaves the reader unable to tell a typo from a broken
-/// search. The guidance names the three shapes a query can take.
 #[test]
 fn a_search_with_no_hits_says_what_a_query_can_be() {
     let f = Fake {
@@ -971,8 +835,6 @@ fn a_search_with_no_hits_says_what_a_query_can_be() {
     }
 }
 
-/// And the guidance is for an empty result, not a decoration on every search: a
-/// search WITH hits must not carry it.
 #[test]
 fn the_no_hits_guidance_stays_out_of_a_search_that_found_something() {
     let f = Fake {
@@ -995,9 +857,6 @@ fn the_no_hits_guidance_stays_out_of_a_search_that_found_something() {
     assert!(!body.contains("Nothing matched"), "the empty-state guidance leaked into a search with hits: {body}");
 }
 
-/// Every list producer answers with SOMETHING, whatever the reader has (or has
-/// not) made. The web shell treats an empty block list as "not loaded yet", so a
-/// producer that returned nothing would show "— loading —" for ever.
 #[test]
 fn no_list_producer_answers_with_nothing() {
     let f = Fake::default();
@@ -1011,8 +870,6 @@ fn no_list_producer_answers_with_nothing() {
         assert!(!blocks.is_empty(), "the {what} panel is empty with an empty source");
     }
 }
-
-// ── the word-usage card (word-first study candidate) ──────────────────────────
 
 fn usage_view() -> WordUsageView {
     WordUsageView {
@@ -1032,7 +889,6 @@ fn usage_view() -> WordUsageView {
     }
 }
 
-/// Every `(text, uri, bold)` in the card's paragraphs, flattened.
 fn flat_runs(blocks: &[Block]) -> Vec<(String, Option<String>, bool)> {
     let mut out = Vec::new();
     for b in blocks {
@@ -1061,7 +917,6 @@ fn wusage_link_round_trips() {
             all_codes: false
         })
     );
-    // Scope omitted → "all".
     assert_eq!(
         parse_link("wusage:0:mercy"),
         Some(PanelLink::WordUsage {
@@ -1072,10 +927,9 @@ fn wusage_link_round_trips() {
             all_codes: false
         })
     );
-    assert_eq!(parse_link("wusage:0::ot"), None); // word missing
-    assert_eq!(parse_link("wusage:x:mercy:all"), None); // page not a number
+    assert_eq!(parse_link("wusage:0::ot"), None);
+    assert_eq!(parse_link("wusage:x:mercy:all"), None);
 
-    // The lens verb: page, code, word, then the scope remainder.
     assert_eq!(
         parse_link("lusage:1:H2617:mercy:book:Gen"),
         Some(PanelLink::CodeUsage {
@@ -1088,14 +942,12 @@ fn wusage_link_round_trips() {
             all_codes: false
         })
     );
-    assert_eq!(parse_link("lusage:0::mercy:all"), None); // code missing
+    assert_eq!(parse_link("lusage:0::mercy:all"), None);
 
-    // The thread edit-mode toggle.
     assert_eq!(parse_link("threadedit:3:1"), Some(PanelLink::ThreadEditMode { index: 3, edit: true }));
     assert_eq!(parse_link("threadedit:3:0"), Some(PanelLink::ThreadEditMode { index: 3, edit: false }));
     assert_eq!(parse_link("threadedit:3:2"), None);
 
-    // What the producer bakes parses back unchanged.
     assert_eq!(
         parse_link(&wusage_uri("mercy", "book:Gen", 1, false, false)),
         Some(PanelLink::WordUsage {
@@ -1118,8 +970,6 @@ fn wusage_link_round_trips() {
             all_codes: false
         })
     );
-    // The family fold rides as a `+` on the code, so an old link without it
-    // still parses and means the one word.
     assert_eq!(
         parse_link(&lusage_uri("H2617", "mercy", "ot", 2, true, false, false)),
         Some(PanelLink::CodeUsage {
@@ -1133,7 +983,6 @@ fn wusage_link_round_trips() {
         })
     );
     assert_eq!(parse_link("lusage:0:+:mercy:all"), None);
-    // The by-book flag rides the page segment, on both verbs.
     assert_eq!(
         parse_link(&wusage_uri("mercy", "all", 3, true, false)),
         Some(PanelLink::WordUsage {
@@ -1163,8 +1012,6 @@ fn wusage_link_round_trips() {
 
 #[test]
 fn word_usage_card_waits_politely() {
-    // A source with no word index (or one still warming) answers None; the
-    // card carries the loading line rather than a false "0 occurrences".
     let f = Fake::default();
     let blocks = word_usage_card(&f, &usage_query("mercy", "all", 0, &[]));
     let texts: Vec<String> = flat_runs(&blocks).into_iter().map(|(t, _, _)| t).collect();
@@ -1179,28 +1026,18 @@ fn word_usage_card_lays_out_the_evidence() {
     let runs = flat_runs(&blocks);
     let uri_of = |text: &str| runs.iter().find(|(t, _, _)| t == text).and_then(|(_, u, _)| u.clone());
 
-    // Scope chips, spelled like the search screen's: the active one is inert;
-    // the others re-open at page 0.
     assert_eq!(uri_of("Everywhere"), None);
     assert_eq!(uri_of("Old Testament"), Some("wusage:0:mercy:ot".into()));
     assert_eq!(uri_of("New Testament"), Some("wusage:0:mercy:nt".into()));
 
-    // Distribution: book chips in the order the view gave them — canon order.
-    // The producer must never reorder these into a by-count ranking (the
-    // card's no-ranking rule): sorting by count here would swap Genesis after
-    // a higher-count book and this positional check would see it.
     let gen = runs.iter().position(|(t, _, _)| t == "Genesis").expect("Genesis chip");
     let matt = runs.iter().position(|(t, _, _)| t == "Matthew").expect("Matthew chip");
     assert!(gen < matt);
     assert_eq!(uri_of("Genesis"), Some("wusage:0:mercy:book:Gen".into()));
 
-    // Paging from page 1 of 3: both arrows, scope carried.
     assert_eq!(uri_of("‹"), Some("wusage:0:mercy:all".into()));
     assert_eq!(uri_of("›"), Some("wusage:2:mercy:all".into()));
 
-    // The code shows twice, correctly: as the lens chip (labelled by the code
-    // here — this Fake has no dictionary entry to supply a lemma) and as the
-    // dictionary footer, through the existing code: verb.
     let h_uris: Vec<String> = runs.iter().filter(|(t, _, _)| t == "H2617").filter_map(|(_, u, _)| u.clone()).collect();
     assert!(h_uris.contains(&"lusage:0:H2617:mercy:all".to_string()), "{h_uris:?}");
     assert!(h_uris.contains(&"code:H2617:mercy".to_string()), "{h_uris:?}");
@@ -1208,9 +1045,6 @@ fn word_usage_card_lays_out_the_evidence() {
 
 #[test]
 fn word_usage_card_lens_switches_to_the_original_word() {
-    // A tagged word offers the original word as a chip, LABELLED BY LEMMA;
-    // switching the lens re-links every scope/page verb through lusage:, so
-    // the reader stays in the original word wherever they scope to.
     let codes = vec!["H2617".to_string()];
     let mut f = Fake { code_usage: Some(usage_view()), ..Default::default() };
     f.entries.insert(
@@ -1231,26 +1065,18 @@ fn word_usage_card_lens_switches_to_the_original_word() {
     };
     let blocks = word_usage_card(&f, &q);
     let runs = flat_runs(&blocks);
-    // First LINKED run with this text — the headline repeats the word inertly.
     let uri_of = |text: &str| runs.iter().filter(|(t, _, _)| t == text).find_map(|(_, u, _)| u.clone());
 
-    // The surface chip leads back; the lemma chip is the active (inert) one,
-    // and the original word is named in full for a reader without the script.
     assert_eq!(uri_of("mercy"), Some("wusage:0:mercy:all".into()));
     assert!(runs.iter().any(|(t, u, bold)| t == "חֶסֶד" && u.is_none() && *bold));
     assert!(runs.iter().any(|(t, _, _)| t == "chesed"));
 
-    // Scope chips and paging carry the lens.
     assert_eq!(uri_of("Old Testament"), Some("lusage:0:H2617:mercy:ot".into()));
     assert_eq!(uri_of("›"), Some("lusage:2:H2617:mercy:all".into()));
 }
 
 #[test]
 fn word_usage_card_lens_names_the_same_root_beside_the_letters() {
-    // The lens over a code whose derivation family has other members: the lemma
-    // and its transliteration share one line, and a row names each relative —
-    // the evidence the source folds in (its `code_usage` covers the family) —
-    // opening that relative's dictionary card. A code standing alone gets no row.
     let codes = vec!["G1140".to_string()];
     let mut f = Fake { code_usage: Some(usage_view()), ..Default::default() };
     f.entries.insert(
@@ -1278,27 +1104,20 @@ fn word_usage_card_lens_names_the_same_root_beside_the_letters() {
     let blocks = word_usage_card(&f, &q);
     let runs = flat_runs(&blocks);
 
-    // One line: letters, then the transliteration beside them.
     let header = blocks.iter().find(|b| text_of(b).starts_with("δαιμόνιον")).expect("the lens header");
     assert_eq!(text_of(header), "δαιμόνιον  daimónion");
-    // The relatives, each a door to its own card; the lensed code is not listed as its own relative.
     let row = blocks.iter().find(|b| text_of(b).starts_with("Same root (Strong’s):")).expect("the same-root row");
     assert_eq!(text_of(row), "Same root (Strong’s):  δαιμονίζομαι  ·  δαίμων daímōn");
     let uri_of = |text: &str| runs.iter().filter(|(t, _, _)| t == text).find_map(|(_, u, _)| u.clone());
     assert_eq!(uri_of("δαίμων"), Some("code:G1142".into()));
     assert_eq!(uri_of("δαιμονίζομαι"), Some("code:G1139".into()));
 
-    // The toggle beside the relatives: the one word is active (inert ink), the
-    // family is a link that re-opens the lens widened at page 0 — and the
-    // evidence asked for is the ONE word's (the Fake marks a family answer).
     let only = runs.iter().find(|(t, _, _)| t == "Only this word").expect("the one-word chip");
     assert!(only.1.is_none() && only.2);
     assert_eq!(uri_of("Include same root"), Some("lusage:0:G1140+:devils:all".into()));
     assert!(runs.iter().any(|(t, _, _)| t == "1 occurrence" || t.ends_with(" occurrences")));
     assert!(!runs.iter().any(|(t, _, _)| t.starts_with("100")), "a one-word lens must not fetch the family: {runs:?}");
 
-    // Widened: the chips swap roles, every scope/page verb keeps the `+`, and
-    // the family's evidence is what is fetched.
     let q = UsageQuery {
         word: "devils",
         lens: Some("G1140"),
@@ -1318,7 +1137,6 @@ fn word_usage_card_lens_names_the_same_root_beside_the_letters() {
     assert_eq!(uri_of("Old Testament"), Some("lusage:0:G1140+:devils:ot".into()));
     assert!(runs.iter().any(|(t, _, _)| t.starts_with("100") && t.ends_with("occurrences")), "{runs:?}");
 
-    // Alone in its family: no row at all, and no toggle either.
     let solo = vec!["G2316".to_string()];
     let mut g = Fake { code_usage: Some(usage_view()), ..Default::default() };
     g.entries.insert("G2316".into(), StrongsView { lemma: Some("θεός".into()), ..Default::default() });
@@ -1340,9 +1158,6 @@ fn word_usage_card_lens_names_the_same_root_beside_the_letters() {
 
 #[test]
 fn word_usage_card_hides_a_long_by_book_list_until_asked() {
-    // Two books (the fixture): listed outright, no toggle. Sixty-six: the
-    // testament totals stand, the list is behind "Show by book", and asking
-    // for it re-opens the same page with the `b` flag and a "Hide by book".
     let f = Fake { word_usage: Some(usage_view()), ..Default::default() };
     let runs = flat_runs(&word_usage_card(&f, &usage_query("mercy", "all", 1, &[])));
     assert!(runs.iter().any(|(t, _, _)| t == "Genesis"));
@@ -1372,18 +1187,12 @@ fn word_usage_card_hides_a_long_by_book_list_until_asked() {
     let uri_of = |text: &str| runs.iter().filter(|(t, _, _)| t == text).find_map(|(_, u, _)| u.clone());
     assert!(runs.iter().any(|(t, _, _)| t == "Book 66"));
     assert_eq!(uri_of("Hide by book"), Some("wusage:1:the:all".into()));
-    // The flag travels with every other verb on the card.
     assert_eq!(uri_of("Old Testament"), Some("wusage:0b:the:ot".into()));
     assert_eq!(uri_of("›"), Some("wusage:2b:the:all".into()));
 }
 
 #[test]
 fn word_usage_card_caps_the_original_word_chips() {
-    // "the" on an untagged token falls back to every code the word has ever
-    // rendered — hundreds. The row shows the first USAGE_LENS_CAP (the source
-    // hands them most frequent first) and says how many more; the Strong's
-    // footer names the same set; and a lens on a code past the cap is still
-    // shown, so the card can say what it is looking at.
     let codes: Vec<String> = (1..=10).map(|i| format!("G{i}")).collect();
     let f = Fake { word_usage: Some(usage_view()), code_usage: Some(usage_view()), ..Default::default() };
     let blocks = word_usage_card(&f, &usage_query("the", "all", 0, &codes));
@@ -1421,7 +1230,6 @@ fn word_usage_card_caps_the_original_word_chips() {
     );
     assert!(runs.iter().any(|(t, _, _)| t == "… 3 more"));
 
-    // Opened: all ten, and the way back.
     let q = UsageQuery {
         word: "the",
         lens: None,
@@ -1447,8 +1255,6 @@ fn word_usage_card_caps_the_original_word_chips() {
 
 #[test]
 fn word_usage_card_notes_are_a_section_with_a_plus() {
-    // The reader's note slot: a "Notes" header with a ＋, then what they wrote
-    // (the old row read "✎  add" — maintainer, 2026-08-30).
     let f = Fake {
         word_usage: Some(usage_view()),
         displays: HashMap::from([("Gen 1:1".to_string(), "Genesis 1:1".to_string())]),
@@ -1471,11 +1277,7 @@ fn word_usage_card_notes_are_a_section_with_a_plus() {
     assert!(runs.iter().any(|(t, u, bold)| t == "Notes" && u.is_none() && *bold));
     assert!(runs.iter().any(|(_, u, _)| u.as_deref() == Some("editnote:n1")), "each note carries its own edit link");
     assert!(runs.iter().any(|(t, _, _)| t == "steadfast love"));
-    // And no stray pencil: the glyph row this replaced is gone.
     assert!(!runs.iter().any(|(t, _, _)| t.contains('✎')));
-    // Add note, tag and thread are one row in one form (2026-12-09). The
-    // note's verb was a bare ＋ at the far end of the heading: that fails the
-    // order below, and a card that still carries it fails the last line.
     let verbs: Vec<Option<String>> = blocks
         .iter()
         .find_map(|b| match b {
@@ -1496,7 +1298,6 @@ fn word_usage_card_notes_are_a_section_with_a_plus() {
     assert!(!runs.iter().any(|(t, _, _)| t == "＋"));
 }
 
-/// The Notes heading is there only with a note under it.
 #[test]
 fn a_verse_with_no_note_has_no_notes_heading() {
     let f = Fake {
@@ -1522,14 +1323,6 @@ fn a_verse_with_no_note_has_no_notes_heading() {
 
 #[test]
 fn occurrence_lines_are_scripture_verbatim() {
-    // No app words among the verses (the card's rule): the verse row must be
-    // the segs' text EXACTLY — concatenated, it IS the verse — with the
-    // studied word's tokens as the only emphasized runs.
-    //
-    // This fails against the bug it describes by construction rather than by
-    // mutation (CLAUDE.md, UI testing): a producer that decorates the verse
-    // row — a label, an ellipsis, a separator run — changes the concatenation
-    // asserted below, and one that emphasizes anything else flips a `bold`.
     let f = Fake { word_usage: Some(usage_view()), ..Default::default() };
     let blocks = word_usage_card(&f, &usage_query("mercy", "all", 1, &[]));
     let line = blocks

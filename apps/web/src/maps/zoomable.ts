@@ -1,7 +1,3 @@
-// Pinch-zoom + pan for the map canvases (the Compose shells' zoomable
-// pattern): scale clamped to [1, 4], offset bounded so the content can't be
-// flung off-screen, pinned at 1×. Desktop keeps wheel+drag when zoomed.
-
 export interface ZoomState {
   scale: number;
   x: number;
