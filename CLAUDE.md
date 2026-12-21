@@ -134,6 +134,12 @@ guidance lives.
 - Stock plan names are short and carry their length: "Bible in a year",
   "Bible in 180 days", "Chronological", "New Testament in 90 days". A toast
   names its plan, never "Reading plan".
+- A plan table may name each day's chapters (`byDay`), and then its days are
+  read as written (`plan::table_schedule`). "Psalms & Proverbs in a month" is
+  such a table: day N is Psalms N, N+30, N+60, N+90 and N+120 and Proverbs N,
+  and day 30 also reads Proverbs 31.
+- A retired stock plan keeps its row (`Builtin.retired`) so a plan under way
+  keeps its name, icon and schedule. It is not offered.
 - The Plans screen is three tabs: Current, Start a plan, Finished. It opens
   on Current with anything under way, else on Start.
 - A devotional is one entry a day, completion declared by the reader, and the

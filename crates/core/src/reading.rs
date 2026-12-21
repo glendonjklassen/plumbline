@@ -230,6 +230,11 @@ pub struct ChapterWords {
 }
 
 impl ChapterWords {
+    #[cfg(test)]
+    pub(crate) fn from_counts(by_book: impl IntoIterator<Item = (String, Vec<u32>)>) -> Self {
+        ChapterWords { by_book: by_book.into_iter().collect() }
+    }
+
     pub fn build(corpus: &Corpus) -> Self {
         let mut by_book: HashMap<String, Vec<u32>> = HashMap::new();
         for v in corpus.verses_iter() {

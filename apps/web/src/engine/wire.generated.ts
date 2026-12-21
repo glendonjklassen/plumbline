@@ -68,7 +68,7 @@ export type WireBlock = { "kind": "section", title: string, markGlyph: string | 
 
 export type WireBooklet = { id: string, name: string, days: number, newBeliever: boolean, translated: boolean, sections: Array<WireSection>, };
 
-export type WireBuiltin = { id: string, nameKey: string, class: string, kind: Kind, icon: string, };
+export type WireBuiltin = { id: string, nameKey: string, class: string, kind: Kind, icon: string, retired?: boolean, };
 
 export type WireCanonSegment = { label: string, first: number, last: number, };
 

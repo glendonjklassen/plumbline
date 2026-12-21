@@ -95,6 +95,8 @@ pub(crate) struct WireBuiltin {
     class: String,
     kind: plan::Kind,
     icon: &'static str,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    retired: bool,
 }
 
 fn chapter_read(plan: &Plan, store: &reading::Store, book: &str, chapter: u16) -> bool {
@@ -110,8 +112,7 @@ fn schedule_of(plan: &Plan, words: &ChapterWords, home: Option<&std::path::Path>
         (Some(g), _) => plan::schedule(&plan::scope_chapters(&g.scope, words), words, g.days),
         (None, Some(id)) => {
             let Some(t) = home.and_then(|h| plan::load_table(h, id)) else { return Vec::new() };
-            let order: Vec<_> = t.order.into_iter().filter(|(b, c)| *c <= words.chapters(b)).collect();
-            plan::schedule(&order, words, t.days)
+            plan::table_schedule(&t, words)
         }
         (None, None) => Vec::new(),
     }
@@ -226,6 +227,7 @@ pub unsafe extern "C" fn plumbline_engine_plans_json(
                 class: b.class.to_string(),
                 kind: b.kind,
                 icon: b.icon,
+                retired: b.retired,
             })
             .collect();
         let parts = reading::sections(words, &store)

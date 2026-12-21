@@ -167,6 +167,7 @@ pub struct Builtin {
     pub generator: Option<Generator>,
     pub table: Option<&'static str>,
     pub icon: &'static str,
+    pub retired: bool,
 }
 
 pub fn builtins() -> Vec<Builtin> {
@@ -180,6 +181,7 @@ pub fn builtins() -> Vec<Builtin> {
             generator: gen(Scope::Canon, 365),
             table: None,
             icon: "calendar",
+            retired: false,
         },
         Builtin {
             id: "bible-180",
@@ -189,6 +191,7 @@ pub fn builtins() -> Vec<Builtin> {
             generator: gen(Scope::Canon, 180),
             table: None,
             icon: "hourglass",
+            retired: false,
         },
         Builtin {
             id: "bible-90",
@@ -198,6 +201,7 @@ pub fn builtins() -> Vec<Builtin> {
             generator: gen(Scope::Canon, 90),
             table: None,
             icon: "bolt",
+            retired: false,
         },
         Builtin {
             id: "nt-90",
@@ -207,6 +211,7 @@ pub fn builtins() -> Vec<Builtin> {
             generator: gen(Scope::Nt, 90),
             table: None,
             icon: "cross",
+            retired: false,
         },
         Builtin {
             id: "chronological",
@@ -216,6 +221,17 @@ pub fn builtins() -> Vec<Builtin> {
             generator: None,
             table: Some("chronological"),
             icon: "timeline",
+            retired: false,
+        },
+        Builtin {
+            id: "psalms-proverbs-daily",
+            name_key: "plans.psalmsProverbs30",
+            class: CLASS_DEVOTIONAL,
+            kind: Kind::Schedule,
+            generator: None,
+            table: Some("psalms-proverbs"),
+            icon: "music",
+            retired: false,
         },
         Builtin {
             id: "psalms-proverbs-30",
@@ -225,6 +241,7 @@ pub fn builtins() -> Vec<Builtin> {
             generator: gen(Scope::Books { books: vec!["Ps".into(), "Prov".into()] }, 30),
             table: None,
             icon: "music",
+            retired: true,
         },
     ]
 }
@@ -234,6 +251,22 @@ pub const TABLE_FORMAT: &str = "plumbline-plan-table-v1";
 pub struct PlanTable {
     pub days: u32,
     pub order: Vec<(String, u16)>,
+    pub by_day: Option<Vec<Vec<(String, u16)>>>,
+}
+
+pub fn table_schedule(table: &PlanTable, words: &ChapterWords) -> Vec<Vec<(String, u16)>> {
+    let shipped = |(b, c): &(String, u16)| *c <= words.chapters(b);
+    match &table.by_day {
+        Some(days) => days
+            .iter()
+            .map(|day| day.iter().filter(|ch| shipped(ch)).cloned().collect::<Vec<_>>())
+            .filter(|day| !day.is_empty())
+            .collect(),
+        None => {
+            let order: Vec<_> = table.order.iter().filter(|ch| shipped(ch)).cloned().collect();
+            schedule(&order, words, table.days)
+        }
+    }
 }
 
 pub fn load_table(home: impl AsRef<Path>, id: &str) -> Option<PlanTable> {
@@ -242,6 +275,8 @@ pub fn load_table(home: impl AsRef<Path>, id: &str) -> Option<PlanTable> {
         format: String,
         days: u32,
         segments: Vec<(String, u16, u16)>,
+        #[serde(default, rename = "byDay")]
+        by_day: Option<Vec<Vec<(String, u16)>>>,
     }
     let path = home.as_ref().join("data").join(format!("{}.json", store::slug(id, "table")));
     let s = std::fs::read_to_string(path).ok()?;
@@ -258,7 +293,12 @@ pub fn load_table(home: impl AsRef<Path>, id: &str) -> Option<PlanTable> {
             order.push((book.clone(), c));
         }
     }
-    Some(PlanTable { days: t.days, order })
+    if let Some(days) = &t.by_day {
+        if days.iter().flatten().any(|(book, chapter)| canon::book_by_id(book).is_none() || *chapter < 1) {
+            return None;
+        }
+    }
+    Some(PlanTable { days: t.days, order, by_day: t.by_day })
 }
 
 pub fn scope_chapters(scope: &Scope, words: &ChapterWords) -> Vec<(String, u16)> {
@@ -619,7 +659,11 @@ mod tests {
         let all = builtins();
         for b in &all {
             assert!(ICONS.contains(&b.icon), "{}: icon {:?} is not in ICONS", b.id, b.icon);
-            assert_eq!(all.iter().filter(|x| x.icon == b.icon).count(), 1, "{}: icon {:?} is shared", b.id, b.icon);
+            if b.retired {
+                continue;
+            }
+            let offered = all.iter().filter(|x| !x.retired && x.icon == b.icon).count();
+            assert_eq!(offered, 1, "{}: icon {:?} is shared", b.id, b.icon);
         }
         assert!(ICONS.contains(&DEFAULT_ICON));
     }
@@ -872,6 +916,51 @@ mod tests {
         assert_eq!(chrono.table, Some("chronological"));
         assert!(all.iter().any(|b| b.class == CLASS_NEW_TESTAMENT));
         assert!(all.iter().any(|b| b.class == CLASS_DEVOTIONAL));
+    }
+
+    fn shipped_home() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn psalter() -> ChapterWords {
+        let mut per_book: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+        per_book.insert("Ps".into(), vec![100; 150]);
+        per_book.insert("Prov".into(), vec![100; 31]);
+        ChapterWords::from_counts(per_book)
+    }
+
+    #[test]
+    fn psalms_and_proverbs_are_each_read_once_five_psalms_and_a_proverb_a_day() {
+        let table = load_table(shipped_home(), "psalms-proverbs").expect("the shipped table loads");
+        let sched = table_schedule(&table, &psalter());
+        assert_eq!(sched.len(), 30);
+        for (i, day) in sched.iter().enumerate() {
+            let n = i as u16 + 1;
+            let mut want: Vec<(String, u16)> = (0..5).map(|k| ("Ps".to_string(), n + 30 * k)).collect();
+            want.push(("Prov".into(), n));
+            if n == 30 {
+                want.push(("Prov".into(), 31));
+            }
+            assert_eq!(day, &want, "day {n}");
+        }
+        let mut all: Vec<(String, u16)> = sched.into_iter().flatten().collect();
+        all.sort();
+        let mut every: Vec<(String, u16)> = (1..=31).map(|c| ("Prov".to_string(), c)).collect();
+        every.extend((1..=150).map(|c| ("Ps".to_string(), c)));
+        assert_eq!(all, every, "every psalm and every proverb exactly once");
+    }
+
+    #[test]
+    fn the_retired_month_plan_is_not_offered_and_keeps_its_own_schedule() {
+        let all = builtins();
+        let old = all.iter().find(|b| b.id == "psalms-proverbs-30").expect("its row stays for plans under way");
+        assert!(old.retired);
+        let g = old.generator.clone().expect("it keeps its generator");
+        let sched = schedule(&scope_chapters(&g.scope, &psalter()), &psalter(), g.days);
+        assert_eq!(sched[0][0], ("Ps".to_string(), 1));
+        assert_eq!(sched[0][1], ("Ps".to_string(), 2), "the old plan still walks the psalms in order");
+        let offered: Vec<_> = all.iter().filter(|b| !b.retired && b.class == CLASS_DEVOTIONAL).map(|b| b.id).collect();
+        assert_eq!(offered, vec!["psalms-proverbs-daily"]);
     }
 
     #[test]

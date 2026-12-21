@@ -73,7 +73,7 @@
 
   function offerable(p: W.WirePlans | null): W.WireBuiltin[] {
     const runningClasses = new Set((p?.running ?? []).map((r) => r.class).filter(Boolean));
-    return (p?.builtins ?? []).filter((b) => !runningClasses.has(b.class));
+    return (p?.builtins ?? []).filter((b) => !b.retired && !runningClasses.has(b.class));
   }
 
   function planName(p: W.WireRunning): string {
