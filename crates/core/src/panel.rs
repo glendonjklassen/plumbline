@@ -97,14 +97,6 @@ fn sa(id: &str, args: &[(&str, &str)]) -> String {
     crate::i18n::t(crate::i18n::active(), id, args)
 }
 
-/// Whether the active language's dictionary has MACHINE-TRANSLATED definitions, as
-/// opposed to merely being that language's own file: a dictionary ships localized
-/// renderings as soon as the tagged corpus exists but its translated prose only
-/// after a translation run, and the disclosure follows the second.
-fn machine_translated() -> bool {
-    crate::i18n::active().spec().lexicon.is_some_and(|l| l.machine_translated)
-}
-
 /// The same, with `{n}` filled.
 fn sn(id: &str, n: usize) -> String {
     crate::i18n::t(crate::i18n::active(), id, &[("n", &n.to_string())])
@@ -143,15 +135,13 @@ mod sz {
 
 // ── projected data the producer renders ───────────────────────────────────────
 
-/// A Strong's dictionary entry, projected to plain strings.
+/// The original word of a Strong's entry, projected to plain strings: how it
+/// is written and said, and nothing about what it means.
 #[derive(Debug, Clone, Default)]
 pub struct StrongsView {
     pub lemma: Option<String>,
     pub xlit: Option<String>,
     pub pron: Option<String>,
-    pub deriv: Option<String>,
-    pub def: Option<String>,
-    pub kjv: Option<String>,
 }
 
 /// A concept chip: the code plus its English gloss, original lemma and the
@@ -342,6 +332,9 @@ pub enum SearchView {
         capped: bool,
         hits: Vec<SearchHitView>,
         counts: crate::search::MatchCounts,
+        /// The book the query also names (`lament`, `john`): its id and the
+        /// display of its first chapter, for a link over the rows.
+        book: Option<(String, String)>,
     },
 }
 
@@ -365,13 +358,6 @@ pub trait PanelSource {
     /// concordance work) but which the KJV-token-anchored overlay does not fit.
     fn is_kjv_text(&self) -> bool {
         true
-    }
-    /// Whether the loaded Strong's dictionary is a LOCALIZED one (`strongs-de.json`)
-    /// rather than the English source: machine-translated definitions plus
-    /// renderings from that language's own tagged corpus. Drives the renderings
-    /// label and the machine-translation caveat.
-    fn lexicon_localized(&self) -> bool {
-        false
     }
     /// A verse's display form (`"John 3:16"`), if it resolves.
     fn verse_display(&self, refkey: &str) -> Option<String>;
@@ -821,15 +807,17 @@ pub fn word_study(src: &dyn PanelSource, verse: &str, token: u32, codes: &[Strin
         for code in codes {
             code_study(src, code, &mut out);
         }
-        lexicon_caveat(src, &mut out);
     }
     verse_extras(src, verse, &mut out);
     out
 }
 
-/// The study of one Strong's code, appended to `out`: its dictionary entry and
-/// the way into its concordance. Rendered inline for each of a tapped word's
-/// codes and standalone by [`code_study_card`].
+/// The study of one Strong's code, appended to `out`: the original word (its
+/// lemma, transliteration and pronunciation) and the way into its concordance.
+/// Nothing that says what the word means: the dictionary's definition, its
+/// derivation prose and its list of renderings are never shown (maintainer,
+/// 2026-12-20). A word is studied by the verses that use it. Rendered inline
+/// for each of a tapped word's codes and standalone by [`code_study_card`].
 fn code_study(src: &dyn PanelSource, code: &str, out: &mut Vec<Block>) {
     out.push(Block::Rule);
 
@@ -845,29 +833,6 @@ fn code_study(src: &dyn PanelSource, code: &str, out: &mut Vec<Block>) {
             lemma_line(&e, out);
             if let Some(p) = &e.pron {
                 out.push(Block::para(vec![Run::new(format!("/{p}/"), sz::SMALL, Color::Mono)]));
-            }
-            if let Some(d) = &e.deriv {
-                out.push(Block::para(vec![Run::new(d, sz::SMALL, Color::Faded).italic()]));
-            }
-            if let Some(d) = &e.def {
-                let mut runs = vec![Run::new(d, sz::BODY, Color::Ink)];
-                if src.lexicon_localized() && machine_translated() {
-                    // The at-a-glance mark on the definition it qualifies; the full
-                    // caveat closes the card. Only where the definitions REALLY are
-                    // translated — localized renderings over Strong's own English
-                    // prose must not be marked as AI output. See `i18n::LexiconSpec`.
-                    runs.push(Run::new("  ", sz::NOTE, Color::Faded));
-                    runs.push(Run::new(s("study.aiMark"), sz::NOTE, Color::Faded).italic());
-                }
-                out.push(Block::para(runs));
-            }
-            if let Some(k) = &e.kjv {
-                // In a localized dictionary this slot holds that language's own
-                // renderings, from its tagged corpus. The Bible's name comes from
-                // the language's row, so a new one is labelled by having been added.
-                let label =
-                    if src.lexicon_localized() { i18n::active().corpus().label } else { i18n::Lang::En.corpus().label };
-                out.push(Block::para(vec![Run::new(format!("{label}: {k}"), sz::NOTE, Color::Faded)]));
             }
         }
         None => out.push(Block::para(vec![Run::new(s("panel.notInDictionary"), sz::BODY, Color::Faded).italic()])),
@@ -1008,33 +973,12 @@ fn note_rows(src: &dyn PanelSource, verse: &str, out: &mut Vec<Block>) {
     }
 }
 
-/// The machine-translation caveat, once per card, when a localized dictionary
-/// is serving: what the definitions are, and where to report a bad one (the
-/// maintainer's ask, 2026-08-11 — an AI-generated lexicon must say so, and a
-/// reader who spots an error should have somewhere to send it).
-///
-/// The sentence names the Bible the renderings came out of, from the language's
-/// row. It used to name Luther in the string itself, in both catalogues.
-fn lexicon_caveat(src: &dyn PanelSource, out: &mut Vec<Block>) {
-    if !src.lexicon_localized() || !machine_translated() {
-        return;
-    }
-    let bible = i18n::active().corpus().label;
-    out.push(Block::para(vec![
-        Run::new(i18n::t(i18n::active(), "study.lexCaveat", &[("bible", bible)]), sz::NOTE, Color::Faded).italic(),
-        Run::new("  ", sz::NOTE, Color::Faded),
-        Run::new(s("study.lexCaveatLink"), sz::NOTE, Color::Gold)
-            .link("ext:https://github.com/glendonjklassen/plumbline/issues"),
-    ]));
-}
-
 /// The standalone `code:CODE[:word]` study card (the reverse rendering-lens
 /// target): the code's own entry, so "'love' also translates G5368" lands on
 /// G5368 rather than a bare concordance. `word` is the surface that led here.
 pub fn code_study_card(src: &dyn PanelSource, code: &str) -> Vec<Block> {
     let mut out = Vec::new();
     code_study(src, code, &mut out);
-    lexicon_caveat(src, &mut out);
     out
 }
 
@@ -1849,9 +1793,17 @@ pub fn search_in(src: &dyn PanelSource, query: &str, scope: &str, matching: &str
                 counts: None,
             }
         }
-        SearchView::Hits { how, total, capped, hits, counts } => {
-            let mut out =
-                vec![Block::para(vec![Run::new(sp("panel.results", total), sz::SUGGEST_HEAD, Color::Ink).bold()])];
+        SearchView::Hits { how, total, capped, hits, counts, book } => {
+            let mut out = Vec::new();
+            if let Some((book, display)) = &book {
+                out.push(Block::para(vec![Run::new(
+                    crate::i18n::t(crate::i18n::active(), "panel.goTo", &[("passage", display)]),
+                    sz::LIST,
+                    Color::Gold,
+                )
+                .link(format!("go:{book}:1"))]));
+            }
+            out.push(Block::para(vec![Run::new(sp("panel.results", total), sz::SUGGEST_HEAD, Color::Ink).bold()]));
             if !how.is_empty() {
                 out.push(Block::para(vec![Run::new(how, sz::CAPTION, Color::Faded).italic()]));
             }

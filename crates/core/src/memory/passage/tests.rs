@@ -872,10 +872,20 @@ fn upkeep_tells_a_missed_day_from_a_day_that_owed_nothing() {
         recent(&cards, &day(4)).unwrap(),
         [DAY_FREE, DAY_FREE, DAY_FREE, DAY_MISSED, DAY_MISSED, DAY_REVIEWED, DAY_FREE]
     );
-    // The 7 days through the 4th: five kept. Today alone: kept, nothing owed.
-    let windows = pace(&cards, &day(4), None).unwrap();
+    // The verse was added on the 1st, so the 7 days through the 4th hold four
+    // days of memorization: two kept, of four. Today alone: kept, nothing
+    // owed. Can it fail? The three days before the verse existed owed nothing,
+    // and counted they read 5 of 7 — and 363 of 365 for the year, to a reader
+    // four days in (maintainer, 2026-12-16). The reader's time with the app
+    // (`since`) is longer than the memorization and must not widen it either.
+    let windows = pace(&cards, &day(4), Some("2026-01-01")).unwrap();
     let get = |id: &str| windows.iter().find(|w| w.id == id).unwrap();
-    assert_eq!((get("week").kept, get("day").kept), (5, 1));
+    assert_eq!((get("week").kept, get("week").kept_of), (2, 4));
+    assert_eq!((get("day").kept, get("day").kept_of), (1, 1));
+    assert_eq!((get("year").kept, get("year").kept_of), (2, 4));
+    assert_eq!((get("all").kept, get("all").kept_of), (2, 4));
+    // No earlier period reaches back before the first verse.
+    assert_eq!(get("day").prev_days, 0);
     // Left alone it falls due on the 8th, and that day is missed.
     let eighth = date_to_days(&day(8)).unwrap();
     let upkeep = Upkeep::new(&cards, eighth);

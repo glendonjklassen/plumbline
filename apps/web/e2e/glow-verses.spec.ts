@@ -102,11 +102,15 @@ test("a tagged verse and a verse with a note are lit, and the weave dots can be 
     await st.author("userNoteAdd", `${chapter}:2`, "glow probe", "2026-12-13T00:00:00Z");
   }, chapter);
 
-  expect((await painted()).lit).toBe(0);
+  // A verse with a note is lit without being asked (2026-12-20). Can it fail?
+  // The note's halo was off until switched on, and nothing was lit here.
+  await expect.poll(async () => (await painted()).lit).toBeGreaterThan(0);
+  await set(page, { glowNotesOff: true });
+  await expect.poll(async () => (await painted()).lit).toBe(0);
   await set(page, { glowTagged: true });
   await expect.poll(async () => (await painted()).lit).toBeGreaterThan(0);
   const tagged = (await painted()).lit;
-  await set(page, { glowNotes: true });
+  await set(page, { glowNotesOff: undefined });
   await expect.poll(async () => (await painted()).lit).toBeGreaterThan(tagged);
 
   // A colour for the tagged verse alone: its words are haloed in the theme's
@@ -115,7 +119,7 @@ test("a tagged verse and a verse with a note are lit, and the weave dots can be 
   await page.evaluate(() => (window as any).__plumbline.setGlowColor("tagged", "teal"));
   await expect.poll(async () => (await painted()).colors).toContain(teal);
   expect((await painted()).colors.length).toBeGreaterThan(1);
-  await set(page, { glowNotes: undefined });
+  await set(page, { glowNotesOff: true });
   await expect.poll(async () => (await painted()).colors).toEqual([teal]);
 
   // The high strength: a wider halo, and each lit word filled twice.
@@ -131,15 +135,15 @@ test("a tagged verse and a verse with a note are lit, and the weave dots can be 
 
   // A verse being memorized is lit by its own switch. Can it fail? There was
   // no such switch: with the other two off below, nothing on the page is lit.
-  await set(page, { glowTagged: undefined, glowNotes: undefined });
+  await set(page, { glowTagged: undefined, glowNotesOff: true, glowMemorizedOff: true });
   await expect.poll(async () => (await painted()).lit).toBe(0);
   await page.evaluate(
     (chapter) => (window as any).__plumbline.author("memoryAdd", `${chapter}:4`, new Date().toISOString()),
     chapter,
   );
-  await set(page, { glowMemorized: true });
+  await set(page, { glowMemorizedOff: undefined });
   await expect.poll(async () => (await painted()).lit).toBeGreaterThan(0);
-  await set(page, { glowMemorized: undefined });
+  await set(page, { glowMemorizedOff: true });
 
   await expect.poll(async () => (await painted()).lit).toBe(0);
 

@@ -24,11 +24,12 @@ const setTheme = (page: Page, theme: string): Promise<void> =>
   page.evaluate((theme) => (window as any).__plumbline.setTheme(theme), theme);
 const setGlow = (page: Page, on: boolean): Promise<void> => page.evaluate((on) => (window as any).__plumbline.setGlow(on), on);
 const html = (page: Page) => page.locator("html");
-/** The three verse switches, as the config has them. */
+/** The three verse switches, as the config has them: tagged is on when set,
+ *  and the ones for notes and memorized verses are on unless switched off. */
 const verseGlows = (page: Page): Promise<boolean[]> =>
   page.evaluate(() => {
     const c = (window as any).__plumbline.config;
-    return [c.glowTagged === true, c.glowNotes === true, c.glowMemorized === true];
+    return [c.glowTagged === true, c.glowNotesOff !== true, c.glowMemorizedOff !== true];
   });
 
 test("the glow is switched for the theme on screen, and a change of theme puts it back", async ({ page }) => {
@@ -49,13 +50,13 @@ test("the glow is switched for the theme on screen, and a change of theme puts i
   await expect(html(page)).not.toHaveAttribute("data-glow");
   await setTheme(page, "nord");
   await expect(html(page)).not.toHaveAttribute("data-glow");
-  expect(await verseGlows(page)).toEqual([false, false, false]);
+  expect(await verseGlows(page)).toEqual([false, true, true]);
   // One turned on by hand for Nord is the reader's, until the next change.
   await page.evaluate(() => ((window as any).__plumbline.config.glowTagged = true));
   await setTheme(page, "nord");
-  expect(await verseGlows(page)).toEqual([true, false, false]);
+  expect(await verseGlows(page)).toEqual([true, true, true]);
   await setTheme(page, "lagoon");
-  expect(await verseGlows(page)).toEqual([false, false, false]);
+  expect(await verseGlows(page)).toEqual([false, true, true]);
   await setTheme(page, "revelation");
   await expect(html(page)).toHaveAttribute("data-glow");
   expect(await verseGlows(page)).toEqual([true, true, true]);

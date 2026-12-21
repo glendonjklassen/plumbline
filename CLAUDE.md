@@ -120,7 +120,13 @@
   not a dotted ring for the readers who have done the most.
   Memorization is judged by the days its
   reviews were kept up (`memory::Upkeep`), not by how many there were: a
-  schedule asks for fewer as verses mature. The card holds its shape
+  schedule asks for fewer as verses mature. Those days are counted from
+  the day the first verse was added (`MemoryWindow.kept_of`, 2026-12-16), and
+  its earlier period must lie after that day too: a day before any verse
+  owed nothing, and counted as kept it read "up to date on 365 of 365 days"
+  to a reader a month in. The bar leaves an unfinished today out when that
+  is the better figure, as reading's does (`shell/standing.ts`): a review
+  owed this morning is not a day missed yet. The card holds its shape
   (2026-12-02): the mark on the title's line, the chips on their own row, the
   practices in places the card's width alone decides, and every line one
   height with or without an arrow — nothing moves when a chip is picked. The
@@ -214,13 +220,14 @@
   theme cards, where it was too prominent), and a change of theme puts every glow back to the new theme's own
   (2026-12-14, `Session.setTheme`: it was kept per theme, and a glow turned
   on once came back with that theme). A theme that comes with the glow comes
-  with all of it, so the change also turns the three verse switches below on
-  for those three themes and off for every other; the colours and the
+  with all of it, so the change also turns the tagged-verse switch below on
+  for those three themes and off for every other, and puts the other two
+  back on (their default since 2026-12-20, see below); the colours and the
   strength stay, and it is not offered on a light theme, where a halo of
   dark ink is a smudge. Under it (2026-12-13) are a switch that lights the
   text of tagged verses (`config.glowTagged`), one for verses with a note
-  (`config.glowNotes`) and one for verses being memorized
-  (`config.glowMemorized`, 2026-12-14: every verse with a card or inside a
+  (`config.glowNotesOff`, on unless set) and one for verses being memorized
+  (`config.glowMemorizedOff`, on unless set; 2026-12-14: every verse with a card or inside a
   passage), the one case of a halo on body text, drawn in any theme. A verse
   that is more than one takes the colour of the later in that order. Each of
   the four kinds has its own colour (`config.glowColors`,
@@ -256,6 +263,60 @@
   coming up made it jump about on a Pixel 9 Pro Fold).
 - **The Study page leads with four doors** (2026-12-06): Plans, Memorize, Tags
   and Notes, two by two on a phone and four across from 720px.
+- **A word is studied by its verses, never by a definition** (2026-12-20).
+  The card for a word names the original word (lemma, transliteration,
+  pronunciation) and links to every verse with the same native-language word,
+  the same original word, and its same-root family. Strong's definition, its
+  derivation prose and its list of renderings are extrabiblical and are never
+  shown: not on the card (`panel::code_study`, whose `StrongsView` has no
+  field for them), not in the reader's hover tooltip, not as a distilled
+  gloss, and the wire's `def`/`deriv`/`kjv` keys are always empty. The
+  machine-translated German and Spanish dictionaries, their caveat and the
+  "English Strong's definitions" setting went with them. Do not add a gloss,
+  a definition or commentary beside the text. Still owed: the pack ships
+  `strongs-de.json` and `strongs-es.json`, which now feed nothing on screen.
+- **A finished chapter is acknowledged, quietly** (2026-12-20). Under the
+  last verse the reader shows "Read" once this visit's pass over the chapter
+  is complete, and always the way to the next chapter
+  (`ReaderPane`'s `chapter-end`, `Session.readJust`). A plan day closed by
+  that chapter, or the plan itself, is named in one toast ("Bible in a year:
+  day 12 of 365 read"), and only within seconds of a completed pass, so a
+  restore or a chapter marked by hand says nothing. No animation, and no
+  toast for the chapter itself. It was silent on purpose until then.
+- **An answered prayer is remembered on its date** (2026-12-20,
+  `prayer::answered_years_ago`). In every later year, on the day it was
+  answered, it leads the Pray screen with the note written at the time, and a
+  chip under the reader says "Answered 2 years ago" until Pray is opened that
+  day. An archived prayer is not remembered, and 29 February is kept on the
+  28th in a year without one.
+- **Verses with a note and verses being memorized glow unless switched off**
+  (2026-12-20). `config.glowNotesOff` and `config.glowMemorizedOff` replace
+  `glowNotes` and `glowMemorized`, which were off unless set; a file that
+  still has an old key is asking for what is now the default. Tagged verses
+  stay off unless switched on (`config.glowTagged`).
+- **A book's name alone is searched as a word** (2026-12-20,
+  `search::book_query`): "lament", "john", "kings". The results carry a link
+  to the book above the count, and the query is an address only when the text
+  has no such word. A query with a chapter ("john 3") is always an address.
+- **A weave shows its passages, not commentary** (2026-12-20,
+  `Weave::own_notes`). Generated notes are never shown and the stock set
+  ships none; a note the reader wrote (`notesSource: "hand"`) is. Homes seeded
+  earlier keep the generated text on file, unseen. Do not ship prose with a
+  stock weave.
+- **A monthly backup reminder** (2026-12-20, `shell/backupReminder.ts`): a
+  sticky notice after 30 days without a backup on this device, counted from
+  the last backup, the last dismissal or the first day the reminder ran
+  there. Its switch is in the Backup dialog, and both are in the shell's
+  `localStorage`, since when a device last backed up is not something a
+  restore should carry to another.
+- **More data from the engine refreshes; only a write invalidates**
+  (2026-12-20, `Session.refresh`). When the dictionary lands, the indexes
+  finish or the overlay switches on, cached reads are marked and asked again
+  on their next read, each kept on screen until its new answer arrives, and
+  an answer that comes back equal wakes nobody. `invalidate()` there emptied
+  every open surface up to three times in the first seconds of a visit
+  (`e2e/boot-steady.spec.ts`). `invalidate()` stays for writes, where a list
+  whose rows moved must not be answered from before the move.
 - **Re-adding a tag is a no-op** (`tag::add_member`): nothing is written when
   the verse is already in the tag, and a name that slugs to an existing tag's
   file is that tag.

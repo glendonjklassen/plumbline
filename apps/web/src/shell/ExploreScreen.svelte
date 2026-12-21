@@ -161,7 +161,7 @@
   // Memorization over the same windows (`memory::pace`): reviews done and
   // verses added. Empty until there is a card. Verses added is shown as the
   // window's count and is not compared with the period before.
-  type MemoryWindow = { id: string; days: number; reviews: number; added: number; prevDays: number; prevReviews: number; prevAdded: number; kept: number; prevKept: number };
+  type MemoryWindow = { id: string; days: number; reviews: number; added: number; prevDays: number; prevReviews: number; prevAdded: number; kept: number; keptOf: number; prevKept: number };
   const memQ = $derived(s.qStale("memoryPace", dayStamp()));
   const memWindows = $derived((memQ?.windows ?? []) as MemoryWindow[]);
   const mem = $derived(memWindows.find((w) => w.id === paceId) ?? null);
@@ -173,11 +173,9 @@
   const prayWindows = $derived((prayQ?.windows ?? []) as PrayerWindow[]);
   const pray = $derived(prayWindows.find((w) => w.id === paceId) ?? null);
   // The card is there from the first open, with zeros (maintainer,
-  // 2026-12-08: it appeared only once something had been done). A window the
-  // core has not reported yet is its length in days with nothing in it; all
-  // time is then one day long, today.
-  const WINDOW_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365, all: 1 };
-  const windowDays = $derived(WINDOW_DAYS[paceId] ?? 1);
+  // 2026-12-08: it appeared only once something had been done). With no verse
+  // added the reviews are up to date on 0 of 0 days, never on every day of
+  // the window: those are days nothing was memorized.
 
   // Each figure against the period before it, which the core works out
   // (`reading::baseline`): the last 7 days against the 7 before them, the 30
@@ -627,9 +625,9 @@
                          kept up, and verses added. Reviews a day is gone: it
                          drove nothing and fell as verses matured. -->
                     <p class="pace-fact" data-fact="kept">
-                      {t((mem?.days ?? windowDays) === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
-                        n: nf.format(mem?.kept ?? windowDays),
-                        days: nf.format(mem?.days ?? windowDays),
+                      {t((mem?.keptOf ?? 0) === 1 ? "explore.paceKept.one" : "explore.paceKept.other", {
+                        n: nf.format(mem?.kept ?? 0),
+                        days: nf.format(mem?.keptOf ?? 0),
                       })}{@render arrow(keptTrend)}
                     </p>
                     <!-- Verses added is a count for the window, with no arrow

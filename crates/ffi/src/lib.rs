@@ -108,8 +108,12 @@ pub const PLUMBLINE_WIRE_VERSION: u32 = 2;
 ///
 /// `allow(dead_code)`: its two callers are the wasm-only export and the tests, and a plain
 /// host build compiles neither.
+///
+/// 1024 since 2026-12-20. At 2048 a slice of the rendering lens ran 35 to 55 ms on a desktop,
+/// several times that on a phone, and every tap in the first seconds of a visit (the
+/// navigator's reading map, the hymn list) waited behind one.
 #[allow(dead_code)]
-pub(crate) const WARM_SLICE: usize = 2048;
+pub(crate) const WARM_SLICE: usize = 1024;
 
 // ── opaque handles ────────────────────────────────────────────────────────────
 
@@ -2805,10 +2809,6 @@ impl PanelSource for PlumblineEngine {
     fn is_kjv_text(&self) -> bool {
         self.corpus.tokenization_version() == canon::TOKENIZATION_VERSION
     }
-    fn lexicon_localized(&self) -> bool {
-        self.strongs_localized.load(std::sync::atomic::Ordering::Relaxed)
-    }
-
     fn token_word(&self, verse: &str, token: u32) -> Option<String> {
         let v = VRef::parse_ref_key(verse)?;
         self.corpus.verse(&v)?.tokens.get(token as usize).map(|t| t.word.clone())
@@ -2821,14 +2821,7 @@ impl PanelSource for PlumblineEngine {
     }
     fn strongs(&self, code: &str) -> Option<panel::StrongsView> {
         let e = self.strongs().get(code)?;
-        Some(panel::StrongsView {
-            lemma: e.lemma.clone(),
-            xlit: e.xlit.clone(),
-            pron: e.pron.clone(),
-            deriv: e.deriv.clone(),
-            def: e.def.clone(),
-            kjv: e.kjv.clone(),
-        })
+        Some(panel::StrongsView { lemma: e.lemma.clone(), xlit: e.xlit.clone(), pron: e.pron.clone() })
     }
     fn gloss(&self, code: &str) -> Option<String> {
         english_gloss(self, code)
@@ -3027,7 +3020,7 @@ impl PanelSource for PlumblineEngine {
                 index,
                 name: lw.weave.name.clone(),
                 kind_label: lw.weave.kind.label().to_string(),
-                notes: lw.weave.notes.clone(),
+                notes: lw.weave.own_notes().to_string(),
                 suggested: plumbline_core::weave::is_suggested(lw),
                 links: lw
                     .weave
@@ -3062,7 +3055,7 @@ impl PanelSource for PlumblineEngine {
                     index,
                     name: lw.weave.name.clone(),
                     kind: lw.weave.kind.token().to_string(),
-                    notes: lw.weave.notes.clone(),
+                    notes: lw.weave.own_notes().to_string(),
                     lib_index,
                     links: lw
                         .weave
@@ -3120,6 +3113,10 @@ impl PanelSource for PlumblineEngine {
                     total,
                     capped,
                     counts,
+                    book: search::book_query(query.trim()).map(|book| {
+                        let display = VRef::new(book.clone(), 1, 1).chapter_display_in(i18n::active());
+                        (book, display)
+                    }),
                     hits: hits
                         .into_iter()
                         .map(|h| panel::SearchHitView {
@@ -3137,6 +3134,7 @@ impl PanelSource for PlumblineEngine {
                 capped: false,
                 hits: Vec::new(),
                 counts: Default::default(),
+                book: None,
             },
         }
     }
@@ -3368,37 +3366,13 @@ fn english_gloss(e: &PlumblineEngine, code: &str) -> Option<String> {
         ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         return Some(ranked.swap_remove(0).0);
     }
-    // No tagged occurrence — distil the dictionary instead.
-    let entry = e.strongs().get(code)?;
-    entry.def.as_deref().and_then(distil_gloss).or_else(|| entry.kjv.as_deref().and_then(distil_gloss))
+    // No tagged occurrence, no gloss: the dictionary's own wording is never
+    // shown (maintainer, 2026-12-20), so it is not distilled into one either.
+    None
 }
 
 fn normalise_word(w: &str) -> String {
     w.trim_matches(|c: char| !c.is_alphanumeric()).to_string()
-}
-
-/// Distil the first clean English fragment from a Strong's definition/KJV
-/// field: drop parenthetical asides, take the leading comma/semicolon clause,
-/// cap its length.
-fn distil_gloss(raw: &str) -> Option<String> {
-    let mut cleaned = String::with_capacity(raw.len());
-    let mut depth: i32 = 0;
-    for ch in raw.chars() {
-        match ch {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth = (depth - 1).max(0),
-            _ if depth == 0 => cleaned.push(ch),
-            _ => {}
-        }
-    }
-    let first = cleaned.split([',', ';']).map(str::trim).find(|p| p.chars().any(|c| c.is_alphabetic()))?;
-    let capped: String = first.chars().take(30).collect();
-    let g = capped.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
-    if g.is_empty() {
-        None
-    } else {
-        Some(g)
-    }
 }
 
 /// Author a weave link carrying word spans. Span bounds are token indices; pass a negative

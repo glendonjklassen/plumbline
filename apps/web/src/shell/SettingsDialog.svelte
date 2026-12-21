@@ -16,7 +16,6 @@
     deviceLocale,
     fill,
     hasOwnBible,
-    hasOwnLexicon,
     languageLabel,
     languages,
     plural,
@@ -116,15 +115,6 @@
         await s.rpc.installLangPack(code).catch(() => false);
       }
     }
-    location.reload();
-  }
-
-  /** English definitions over this language's own dictionary: flush, await,
-   *  reload — setLanguage's discipline, because it is picked at open. */
-  async function setBaseLexicon(off: boolean): Promise<void> {
-    s.config.localizedLexiconOff = off;
-    s.flushConfig();
-    await s.rpc.flush();
     location.reload();
   }
 
@@ -570,22 +560,6 @@
           <option value={l.code}>{languageLabel(l)}</option>
         {/each}
       </select>
-      {#if hasOwnLexicon()}
-        <!-- Escape hatch from a machine-translated dictionary back to the English
-             original. Shown for any language the registry says has one of its
-             own. Reloads: the dictionary is picked when the engine opens. -->
-        <label class="toggle">
-          <span class="body">
-            <span class="name">{t("settings.baseLexicon")}</span>
-            <span class="desc">{t("settings.baseLexiconDesc")}</span>
-          </span>
-          <input
-            type="checkbox"
-            checked={s.config.localizedLexiconOff === true}
-            onchange={(e) => void setBaseLexicon(e.currentTarget.checked)}
-          />
-        </label>
-      {/if}
       {:else if page === "appearance"}
       <ThemePicker
         {themes}
@@ -703,12 +677,12 @@
           s.config.glowTagged = s.config.glowTagged !== true ? true : undefined;
           s.saveConfig();
         })}
-        {@render glowRow("notes", t("settings.glowNotes"), t("settings.glowNotesDesc"), s.config.glowNotes === true, () => {
-          s.config.glowNotes = s.config.glowNotes !== true ? true : undefined;
+        {@render glowRow("notes", t("settings.glowNotes"), t("settings.glowNotesDesc"), s.config.glowNotesOff !== true, () => {
+          s.config.glowNotesOff = s.config.glowNotesOff !== true ? true : undefined;
           s.saveConfig();
         })}
-        {@render glowRow("memorized", t("settings.glowMemorized"), t("settings.glowMemorizedDesc"), s.config.glowMemorized === true, () => {
-          s.config.glowMemorized = s.config.glowMemorized !== true ? true : undefined;
+        {@render glowRow("memorized", t("settings.glowMemorized"), t("settings.glowMemorizedDesc"), s.config.glowMemorizedOff !== true, () => {
+          s.config.glowMemorizedOff = s.config.glowMemorizedOff !== true ? true : undefined;
           s.saveConfig();
         })}
         <!-- One strength for every glow, ordinary or high (maintainer,

@@ -5,6 +5,7 @@
 // deriveds re-run, and the value is there. Panels tolerate a null block list, so
 // "loading" is a frame or two of empty rather than a frozen UI.
 
+import { backupReminderDue, restartBackupClock } from "../shell/backupReminder";
 import { precacheShell } from "../engine/precache";
 import { updateAvailable } from "../engine/update";
 import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_FILES } from "../engine/fonts.generated";
@@ -251,11 +252,12 @@ export class Session {
     return pal.dark === true && typeof own === "boolean" ? own : pal.glow === true;
   }
 
-  /** Choose a theme. A change of theme puts every glow back to the new
-   *  theme's own (maintainer, 2026-12-14): a theme that comes with the glow
-   *  (Phosphor, Synthwave, Revelation) comes with all of it, its own and the
-   *  one on tagged verses, on verses with a note and on verses being
-   *  memorized; every other theme comes with none. The switches are for the
+  /** Choose a theme. A change of theme puts every glow back to where a new
+   *  home has it (maintainer, 2026-12-14): the theme's own to what its
+   *  palette says, the one on tagged verses on for a theme that comes with
+   *  the glow (Phosphor, Synthwave, Revelation) and off for every other, and
+   *  the ones on verses with a note and verses being memorized on in every
+   *  theme, which is their default since 2026-12-20. The switches are for the
    *  theme the reader is looking at. The theme's own was kept per theme, so a
    *  glow turned on once came back with that theme weeks later. The colours
    *  and the strength are not the theme's and stay. Picking the theme already
@@ -265,8 +267,8 @@ export class Session {
       const lit = (this.#palettes[this.#resolveTheme(token)] ?? {}).glow === true ? true : undefined;
       this.config.glowThemes = undefined;
       this.config.glowTagged = lit;
-      this.config.glowNotes = lit;
-      this.config.glowMemorized = lit;
+      this.config.glowNotesOff = undefined;
+      this.config.glowMemorizedOff = undefined;
     }
     this.config.theme = token;
     this.saveConfig();
@@ -474,6 +476,21 @@ export class Session {
   settingsPage = $state("");
   /** Backup and restore (BackupDialog), raised from the ≡ menu. */
   showBackup = $state(false);
+  /** This device has gone a month without a backup (`shell/backupReminder.ts`):
+   *  the sticky notice in the shell. Asked at boot and on a return to the
+   *  foreground, since an installed app can stay open for weeks. */
+  backupDue = $state(false);
+
+  /** Ask again whether the backup reminder is owed. */
+  checkBackupReminder(): void {
+    this.backupDue = backupReminderDue();
+  }
+
+  /** A backup was handed over, or the reminder was dismissed: a month from now. */
+  backupReminderDone(): void {
+    restartBackupClock();
+    this.backupDue = false;
+  }
   /** The weekly feature card (shell/spotlight.ts): the feature id it is open
    *  on, or null. The chip itself reads `config.spotlight`. */
   spotlight = $state<string | null>(null);
@@ -589,6 +606,14 @@ export class Session {
   /** "Mark chapter read…" dialog target — the by-hand date for a paper-Bible
    *  read (core::reading::mark_read). */
   markReadFor = $state<{ book: string; chapter: number } | null>(null);
+  /** The chapter whose reading pass was completed in this visit, most recent
+   *  only, and when (`performance.now()`): the reader says so under its last
+   *  verse, and a plan day closed by it is named in a toast (Shell.svelte). */
+  readJust = $state<{ book: string; chapter: number; at: number } | null>(null);
+  /** The day (`dayStamp()`) on which the Pray screen was last opened in this
+   *  visit: the reader has then seen the answers remembered that day, and
+   *  the reader's chip for them retires until the next. */
+  answersSeenOn = $state<string | null>(null);
   /** Present mode — fullscreen, high-contrast thread presentation. */
   showPresent = $state(false);
   /** Present opens straight into this thread when set (first-run "Sharing
@@ -906,6 +931,35 @@ export class Session {
 
   #cache = new Map<string, any>();
   #pending = new Set<string>();
+  /** Keys [[refresh]] marked: still answered from the cache, and asked again
+   *  on their next read. */
+  #stale = new Set<string>();
+
+  /** Ask the worker for `key` and keep the answer. An answer equal to the one
+   *  already held keeps the held object and wakes nobody: after [[refresh]]
+   *  most answers come back as they were, and a new object for each would
+   *  redraw every list on screen for nothing. */
+  #ask(key: string, ask: () => Promise<any>, warn?: string): void {
+    this.#pending.add(key);
+    ask()
+      .then((v) => {
+        this.#pending.delete(key);
+        const refreshed = this.#stale.delete(key);
+        if (refreshed && this.#cache.has(key) && JSON.stringify(this.#cache.get(key)) === JSON.stringify(v)) return;
+        this.#store(key, v);
+        this.cacheEpoch++;
+      })
+      .catch((e) => {
+        this.#pending.delete(key);
+        if (warn) console.warn(`[plumbline] ${warn} failed:`, e);
+      });
+  }
+
+  /** A cache hit, asked again in the background when [[refresh]] marked it. */
+  #hit(key: string, ask: () => Promise<any>, warn?: string): any {
+    if (this.#stale.has(key) && !this.#pending.has(key)) this.#ask(key, ask, warn);
+    return this.#touch(key);
+  }
 
   /**
    * How many engine reads the cache may hold at once. Several call sites mint a
@@ -979,6 +1033,7 @@ export class Session {
       this.#lastKnown.delete(this.#lastKnown.keys().next().value!);
     }
     this.#cache.set(key, value);
+    this.#stale.delete(key);
     const method = this.#methodOf(key);
     const own = method === null ? undefined : Session.PER_METHOD_CAP[method];
     if (method !== null && own !== undefined) this.#trimMethod(method, own);
@@ -994,21 +1049,9 @@ export class Session {
   q(method: string, ...args: unknown[]): any {
     void this.cacheEpoch; // register the dependency
     const key = cacheKey(method, args);
-    if (this.#cache.has(key)) return this.#touch(key);
-    if (!this.#pending.has(key)) {
-      this.#pending.add(key);
-      this.rpc
-        .call(method, ...args)
-        .then((v) => {
-          this.#store(key, v);
-          this.#pending.delete(key);
-          this.cacheEpoch++;
-        })
-        .catch((e) => {
-          this.#pending.delete(key);
-          console.warn(`[plumbline] ${method} failed:`, e);
-        });
-    }
+    const ask = () => this.rpc.call(method, ...args);
+    if (this.#cache.has(key)) return this.#hit(key, ask, method);
+    if (!this.#pending.has(key)) this.#ask(key, ask, method);
     return null;
   }
 
@@ -1044,21 +1087,9 @@ export class Session {
     if (!lang) return this.q(method, ...args);
     void this.cacheEpoch;
     const key = cacheKey(`${method}@${lang}`, args);
-    if (this.#cache.has(key)) return this.#touch(key);
-    if (!this.#pending.has(key)) {
-      this.#pending.add(key);
-      this.rpc
-        .callIn(lang, method, ...args)
-        .then((v) => {
-          this.#store(key, v);
-          this.#pending.delete(key);
-          this.cacheEpoch++;
-        })
-        .catch((e) => {
-          this.#pending.delete(key);
-          console.warn(`[plumbline] ${method}@${lang} failed:`, e);
-        });
-    }
+    const ask = () => this.rpc.callIn(lang, method, ...args);
+    if (this.#cache.has(key)) return this.#hit(key, ask, `${method}@${lang}`);
+    if (!this.#pending.has(key)) this.#ask(key, ask, `${method}@${lang}`);
     return null;
   }
 
@@ -1128,7 +1159,7 @@ export class Session {
   /** Await an engine read AND leave it in the cache (prefetch / imperative). */
   async fetchQ(method: string, ...args: unknown[]): Promise<any> {
     const key = cacheKey(method, args);
-    if (this.#cache.has(key)) return this.#touch(key);
+    if (this.#cache.has(key) && !this.#stale.has(key)) return this.#touch(key);
     const v = await this.rpc.call(method, ...args);
     this.#store(key, v);
     this.cacheEpoch++;
@@ -1139,7 +1170,7 @@ export class Session {
   async fetchQIn(lang: string | null | undefined, method: string, ...args: unknown[]): Promise<any> {
     if (!lang) return this.fetchQ(method, ...args);
     const key = cacheKey(`${method}@${lang}`, args);
-    if (this.#cache.has(key)) return this.#touch(key);
+    if (this.#cache.has(key) && !this.#stale.has(key)) return this.#touch(key);
     const v = await this.rpc.callIn(lang, method, ...args);
     this.#store(key, v);
     this.cacheEpoch++;
@@ -1220,6 +1251,9 @@ export class Session {
       ["threads"],
       ["tags"],
       ["weaves"],
+      // And the hymn list, so its tab opens drawn.
+      ["hymnal"],
+      ["hymnFavourites"],
     ];
     for (const [method, ...args] of reads) {
       try {
@@ -1300,6 +1334,20 @@ export class Session {
    *  the prefix here. */
   invalidate(): void {
     for (const key of [...this.#cache.keys()]) if (!isPinned(key)) this.#cache.delete(key);
+    this.#stale.clear();
+    this.cacheEpoch++;
+  }
+
+  /** Ask for every cached read again, keeping each answer on screen until its
+   *  new one lands (2026-12-20). For the moments the ENGINE has more to say and
+   *  the reader has changed nothing: the dictionary arriving, the indexes
+   *  finishing, the overlay switching on. [[invalidate]] there emptied every
+   *  open surface three times in the first seconds of a visit, and the
+   *  navigator's reading map and the hymn list blinked out and back each time.
+   *  Never after a write: a list whose rows moved must not be answered from
+   *  before the move, which is what `invalidate` is for. */
+  refresh(): void {
+    for (const key of this.#cache.keys()) if (!isPinned(key)) this.#stale.add(key);
     this.cacheEpoch++;
   }
 
@@ -1311,7 +1359,10 @@ export class Session {
    *  away for a bookkeeping tick. */
   invalidateOnly(...methods: string[]): void {
     for (const key of [...this.#cache.keys()])
-      if (methods.some((m) => key.startsWith(m + KEY_SEP))) this.#cache.delete(key);
+      if (methods.some((m) => key.startsWith(m + KEY_SEP))) {
+        this.#cache.delete(key);
+        this.#stale.delete(key);
+      }
     this.cacheEpoch++;
   }
 
@@ -1751,7 +1802,7 @@ export class Session {
     };
     rpc.onCoreReady = () => {
       // Strong's + margin notes just arrived — panels re-fetch.
-      this.invalidate();
+      this.refresh();
       this.studyEpoch++;
       // The overlay rides in on the same stage: only now is it known whether this
       // home has one, and only now can the reader's saved preference be handed to
@@ -1761,7 +1812,7 @@ export class Session {
         if (yes && this.config.akjvOverlay === true) {
           void this.rpc.call("setAkjvOverlay", true).then(() => {
             this.layoutEpoch++;
-            this.invalidate();
+            this.refresh();
             this.studyEpoch++;
           });
         }
@@ -1772,7 +1823,7 @@ export class Session {
       // sections whose indexes existed — the engine will not build one inside a
       // tap, which froze the worker for 22 seconds on a phone. They exist now, so
       // re-fetch and the panel fills in.
-      this.invalidate();
+      this.refresh();
       this.studyEpoch++;
       // This stage wipes the cache, so it is also where the hub's warm has to
       // be re-taken — a warm from before it would have been thrown away.
@@ -1810,9 +1861,11 @@ export class Session {
     // too ([[reclaimEdges]]) — the home indicator's bar is lost the same way and
     // at the same moments as the status bar's colour.
     addEventListener("pageshow", () => this.applyChrome());
+    this.checkBackupReminder();
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") return;
       this.applyChrome();
+      this.checkBackupReminder();
       // The same moment is when the SEATING can have changed under a page that
       // never reloaded: Saturday night's app, brought back in the pew. Boot's
       // question, asked again — with the restore, because a different seating
@@ -2653,22 +2706,25 @@ export class Session {
     this.saveConfig();
   }
 
+  /** The chapter one step from a pane's, crossing into the adjacent book of
+   *  the canon; null at either end of the Bible. */
+  adjacentChapter(paneIdx: number, dir: -1 | 1): { book: string; chapter: number } | null {
+    const pane = this.panes[paneIdx];
+    if (!pane) return null;
+    const count = this.chapterCount(pane.book) || 1;
+    const chapter = pane.chapter + dir;
+    if (chapter >= 1 && chapter <= count) return { book: pane.book, chapter };
+    const books: any[] = this.q("toc")?.books ?? [];
+    const i = books.findIndex((b) => b.id === pane.book);
+    const adj = books[i + dir];
+    if (!adj) return null;
+    return { book: adj.id, chapter: dir < 0 ? Number(adj.chapters) || 1 : 1 };
+  }
+
   /** ±1 chapter with cross-book stepping (canon-adjacent, like the desktops). */
   stepChapter(paneIdx: number, dir: -1 | 1): void {
-    const pane = this.panes[paneIdx];
-    if (!pane) return;
-    const count = this.chapterCount(pane.book) || 1;
-    let book = pane.book;
-    let chapter = pane.chapter + dir;
-    if (chapter < 1 || chapter > count) {
-      const books: any[] = this.q("toc")?.books ?? [];
-      const i = books.findIndex((b) => b.id === pane.book);
-      const adj = books[i + dir];
-      if (!adj) return;
-      book = adj.id;
-      chapter = dir < 0 ? Number(adj.chapters) || 1 : 1;
-    }
-    this.navigate(paneIdx, book, chapter);
+    const to = this.adjacentChapter(paneIdx, dir);
+    if (to) this.navigate(paneIdx, to.book, to.chapter);
   }
 
   // ── the address bar: one bookmarkable address per chapter ───────────────────

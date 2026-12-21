@@ -45,6 +45,7 @@
   import { DEFAULT_FONT, FONT_SCALE } from "../engine/fonts.generated";
   import { getSession, Session } from "../state/session.svelte";
   import { startReadingTracker } from "../state/readingTracker";
+  import { planName } from "./planToday";
 
   const s = getSession();
 
@@ -68,10 +69,37 @@
         s.rpc
           .call("readingTick", book, chapter, reached, step, interacted, new Date().toISOString())
           .catch(() => null),
-      // No completion toast: the read lands in the map, the plans and the streak
-      // silently. Finishing a chapter is not something to congratulate.
+      // A finished chapter is acknowledged, quietly (maintainer, 2026-12-20; it
+      // was silent on purpose until then): the reader marks it under the last
+      // verse, and a plan day it closed is named below. No toast for the
+      // chapter itself.
+      onCompleted: (book, chapter) => (s.readJust = { book, chapter, at: performance.now() }),
     }),
   );
+
+  // A plan day closed by the chapter just read, or the plan itself, is said
+  // once in a toast. Days done are remembered per plan for the visit, and a
+  // rise counts only within a few seconds of a completed pass: a restore, a
+  // chapter marked read by hand or a plan started over read chapters moves
+  // the same figure and is not the reader finishing today's portion. The first
+  // sight of a plan sets its figure and says nothing.
+  const PLAN_TOAST_WINDOW_MS = 15_000;
+  const planDays = new Map<string, number>();
+  $effect(() => {
+    void s.studyEpoch;
+    const q = s.q("plans", "");
+    if (q == null) return;
+    const fresh = s.readJust !== null && performance.now() - s.readJust.at < PLAN_TOAST_WINDOW_MS;
+    for (const p of (q.running ?? []) as any[]) {
+      if (p.kind !== "schedule" || !Array.isArray(p.scheduleProgress)) continue;
+      const [done, total] = p.scheduleProgress as [number, number];
+      const was = planDays.get(p.id);
+      planDays.set(p.id, done);
+      if (was === undefined || done <= was || !fresh) continue;
+      const name = planName(q, p);
+      s.showToast(done >= total ? t("plans.finishedToast", { name }) : t("plans.dayDone", { name, day: done, total }));
+    }
+  });
 
   /** The service the app takes the reader to be in, for the bar's mark: a
    *  named seating only (the everyday one is the absence of a mark). It is the
@@ -531,6 +559,24 @@
     <span>{t("update.ready")}</span>
     <button class="upd" onclick={() => s.applyUpdate()}>{t("update.action")}</button>
     <button class="dismiss" aria-label={t("update.notNow")} onclick={() => (s.updateReady = false)}>✕</button>
+  </div>
+{/if}
+
+<!-- A month without a backup on this device. Sticky, and below the update and
+     the failed write when either is up: those are about now. The button opens
+     the Backup dialog and takes the notice down for this visit; the ✕ starts
+     the month again. Turned off in the Backup dialog. -->
+{#if s.backupDue && !s.updateReady && !s.persistFailed && !s.showBackup}
+  <div class="toast update" role="status" data-notice="backup">
+    <span>{t("backup.reminder")}</span>
+    <button
+      class="upd"
+      onclick={() => {
+        s.backupDue = false;
+        s.showBackup = true;
+      }}>{t("settings.backupPlainVerb")}</button
+    >
+    <button class="dismiss" aria-label={t("boot.dismiss")} onclick={() => s.backupReminderDone()}>✕</button>
   </div>
 {/if}
 

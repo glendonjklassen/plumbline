@@ -124,11 +124,15 @@ pub struct Config {
     pub glow_themes: BTreeMap<String, bool>,
     /// Draw a halo round the text of every verse that is in a tag.
     pub glow_tagged: bool,
-    /// Draw a halo round the text of every verse that has a note.
-    pub glow_notes: bool,
-    /// Draw a halo round the text of every verse that is being memorized: one
-    /// with a card, or inside a passage that has one.
-    pub glow_memorized: bool,
+    /// Do NOT draw a halo round the text of every verse that has a note. The
+    /// halo is drawn unless this says otherwise (2026-12-20; until then it was
+    /// `glowNotes`, off unless set, and a file that still carries that key has
+    /// what it asked for).
+    pub glow_notes_off: bool,
+    /// Do NOT draw a halo round the text of every verse that is being
+    /// memorized: one with a card, or inside a passage that has one. Drawn
+    /// unless this says otherwise, like [`Config::glow_notes_off`].
+    pub glow_memorized_off: bool,
     /// How strong every glow is: one of [`GLOW_STRENGTHS`], or empty for the
     /// ordinary strength.
     pub glow_strength: String,
@@ -360,8 +364,8 @@ impl Default for Config {
             service_detection_off: false,
             glow_themes: BTreeMap::new(),
             glow_tagged: false,
-            glow_notes: false,
-            glow_memorized: false,
+            glow_notes_off: false,
+            glow_memorized_off: false,
             glow_strength: String::new(),
             glow_colors: BTreeMap::new(),
             weave_dots_off: false,
@@ -442,12 +446,12 @@ struct ConfigWire {
     /// Absent → off, and off is not written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     glow_tagged: bool,
-    /// Absent → off, and off is not written.
+    /// Absent → the halo is drawn, and that is not written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    glow_notes: bool,
-    /// Absent → off, and off is not written.
+    glow_notes_off: bool,
+    /// Absent → the halo is drawn, and that is not written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    glow_memorized: bool,
+    glow_memorized_off: bool,
     /// Absent → the ordinary strength.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     glow_strength: String,
@@ -694,8 +698,8 @@ impl Config {
             service_detection_off: w.service_detection_off,
             glow_themes: w.glow_themes,
             glow_tagged: w.glow_tagged,
-            glow_notes: w.glow_notes,
-            glow_memorized: w.glow_memorized,
+            glow_notes_off: w.glow_notes_off,
+            glow_memorized_off: w.glow_memorized_off,
             glow_strength: glow_strength(&w.glow_strength),
             glow_colors: glow_colors(&w.glow_colors),
             weave_dots_off: w.weave_dots_off,
@@ -797,8 +801,8 @@ impl Config {
             service_detection_off: self.service_detection_off,
             glow_themes: self.glow_themes.clone(),
             glow_tagged: self.glow_tagged,
-            glow_notes: self.glow_notes,
-            glow_memorized: self.glow_memorized,
+            glow_notes_off: self.glow_notes_off,
+            glow_memorized_off: self.glow_memorized_off,
             glow_strength: self.glow_strength.clone(),
             glow_colors: self.glow_colors.clone(),
             weave_dots_off: self.weave_dots_off,
@@ -1051,8 +1055,8 @@ mod tests {
             service_detection_off: true,
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
             glow_tagged: true,
-            glow_notes: true,
-            glow_memorized: true,
+            glow_notes_off: true,
+            glow_memorized_off: true,
             glow_strength: "high".to_string(),
             glow_colors: BTreeMap::from([("tagged".to_string(), "teal".to_string())]),
             weave_dots_off: true,
@@ -1438,8 +1442,8 @@ mod tests {
             service_detection_off: true,
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
             glow_tagged: true,
-            glow_notes: true,
-            glow_memorized: true,
+            glow_notes_off: true,
+            glow_memorized_off: true,
             glow_strength: "high".to_string(),
             glow_colors: BTreeMap::from([("tagged".to_string(), "teal".to_string())]),
             weave_dots_off: true,

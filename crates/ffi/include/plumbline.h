@@ -1290,7 +1290,7 @@ char *plumbline_engine_memory_next_json(const struct PlumblineEngine *engine,
                                         const char *now);
 
 // Memorization activity over the reading pace's windows, as
-// `{windows:[{id,days,reviews,added,kept,prevDays,prevReviews,prevAdded,prevKept}],recent,known}` — [`memory::pace`] over the home's
+// `{windows:[{id,days,reviews,added,kept,keptOf,prevDays,prevReviews,prevAdded,prevKept}],recent,known}` — [`memory::pace`] over the home's
 // cards at `now` (RFC3339 UTC). No cards, or no home, answers no windows.
 // Never null on a live engine.
 //
@@ -1471,7 +1471,7 @@ char *plumbline_engine_plan_restart(struct PlumblineEngine *engine,
 // The prayer list at `today` (`YYYY-MM-DD`) as
 // `{praying:[…],answered:[…],kinds:[…],confession:[{label,verses}]}`, each prayer
 // `{id,title,kind,created,prayedDays,prayedToday,lastPrayed?,answered?,
-// answer?,ongoing}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
+// answer?,ongoing,yearsAgo?}` and each kind `{id,answerable,example,exampleLabel}`. Both lists
 // are newest first: `praying` by the day added, `answered` by the day
 // answered. Never null on a live engine.
 //

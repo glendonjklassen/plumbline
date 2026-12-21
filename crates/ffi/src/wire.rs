@@ -213,9 +213,11 @@ pub fn strongs_to_wire(code: &str, e: &StrongsEntry) -> WireStrongs {
         lemma: e.lemma.clone(),
         xlit: e.xlit.clone(),
         pron: e.pron.clone(),
-        deriv: e.deriv.clone(),
-        def: e.def.clone(),
-        kjv: e.kjv.clone(),
+        // The dictionary's prose stays in the engine: the keys are part of the
+        // wire and are kept, always empty (maintainer, 2026-12-20).
+        deriv: None,
+        def: None,
+        kjv: None,
     }
 }
 
@@ -589,7 +591,7 @@ pub fn suggested_weaves_to_wire(loaded: &[LoadedWeave]) -> WireSuggestedWeaves {
             index,
             name: lw.weave.name.clone(),
             kind: lw.weave.kind.token(),
-            notes: lw.weave.notes.clone(),
+            notes: lw.weave.own_notes().to_string(),
             links: lw
                 .weave
                 .links
@@ -674,7 +676,7 @@ pub fn weaves_to_wire(loaded: &[LoadedWeave], corpus: &Corpus) -> WireWeaves {
                     name: w.name.clone(),
                     kind: w.kind.token(),
                     kind_label: w.kind.label(),
-                    notes: w.notes.clone(),
+                    notes: w.own_notes().to_string(),
                     notes_source: w.notes_source.token(),
                     created: w.created.clone(),
                     approved: w.approved,
@@ -1158,15 +1160,16 @@ pub struct WireConfigState {
     /// every theme as its palette has it.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub glow_themes: std::collections::BTreeMap<String, bool>,
-    /// A halo on verses that are in a tag, and on verses with a note
-    /// (additive). Absent → off.
+    /// A halo on verses that are in a tag (additive). Absent → off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glow_tagged: bool,
+    /// No halo on verses with a note (additive). Absent → the halo is drawn.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub glow_notes: bool,
-    /// A halo on verses being memorized (additive). Absent → off.
+    pub glow_notes_off: bool,
+    /// No halo on verses being memorized (additive). Absent → the halo is
+    /// drawn.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub glow_memorized: bool,
+    pub glow_memorized_off: bool,
     /// Every glow's strength, one of `config::GLOW_STRENGTHS` (additive).
     /// Absent → the ordinary strength.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1397,8 +1400,8 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         service_detection_off: cfg.service_detection_off,
         glow_themes: cfg.glow_themes.clone(),
         glow_tagged: cfg.glow_tagged,
-        glow_notes: cfg.glow_notes,
-        glow_memorized: cfg.glow_memorized,
+        glow_notes_off: cfg.glow_notes_off,
+        glow_memorized_off: cfg.glow_memorized_off,
         glow_strength: cfg.glow_strength.clone(),
         glow_colors: cfg.glow_colors.clone(),
         weave_dots_off: cfg.weave_dots_off,
@@ -1482,8 +1485,8 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         service_detection_off: w.service_detection_off,
         glow_themes: w.glow_themes.clone(),
         glow_tagged: w.glow_tagged,
-        glow_notes: w.glow_notes,
-        glow_memorized: w.glow_memorized,
+        glow_notes_off: w.glow_notes_off,
+        glow_memorized_off: w.glow_memorized_off,
         glow_strength: plumbline_core::config::glow_strength(&w.glow_strength),
         glow_colors: plumbline_core::config::glow_colors(&w.glow_colors),
         weave_dots_off: w.weave_dots_off,

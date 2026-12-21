@@ -116,6 +116,7 @@ impl PanelSource for Fake {
             capped: false,
             hits: Vec::new(),
             counts: Default::default(),
+            book: None,
         })
     }
 }
@@ -225,35 +226,34 @@ fn parse_link_round_trips_the_producer_uris() {
 }
 
 #[test]
-fn simple_word_study_is_just_display_word_and_dictionary() {
+fn simple_word_study_is_the_word_and_the_way_to_its_verses() {
     let mut f = Fake::default();
     f.displays.insert("John 3:16".into(), "John 3:16".into());
     f.words.insert(("John 3:16".into(), 1), "God".into());
     f.occ_count.insert("G2316".into(), 1317);
     f.entries.insert(
         "G2316".into(),
-        StrongsView {
-            lemma: Some("θεός".into()),
-            def: Some("a deity".into()),
-            kjv: Some("God".into()),
-            ..Default::default()
-        },
+        StrongsView { lemma: Some("θεός".into()), pron: Some("theh'-os".into()), ..Default::default() },
     );
 
     let blocks = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
     // Header, the big word, the reader's own note slot (near the top — their
-    // words before the evidence), a rule, the code header, lemma, def, KJV.
+    // words before the evidence), a rule, the code header, the lemma and how
+    // it is said. `StrongsView` has no field for a definition, a derivation or
+    // a list of renderings, so the card cannot show one.
     assert_eq!(text_of(&blocks[0]), "John 3:16");
     assert_eq!(text_of(&blocks[1]), "God");
     assert!(text_of(&blocks[2]).starts_with("✎"), "the note slot leads with the pencil");
     assert!(matches!(blocks[3], Block::Rule));
     assert_eq!(text_of(&blocks[4]), "G2316   1317 occurrences ▸");
+    assert_eq!(text_of(&blocks[5]), "θεός");
+    assert_eq!(text_of(&blocks[6]), "/theh'-os/");
     // The occurrence + note links are pre-baked; author actions are ungated.
     let u = uris(&blocks);
     assert!(u.contains(&"occ:G2316".to_string()));
     assert!(u.contains(&"addnote:John 3:16".to_string()));
     assert!(u.contains(&"addtag:John 3:16".to_string()));
-    // The card is the dictionary and the reader's own rows: no analysis sections.
+    // The card is the original word and the reader's own rows: no analysis sections.
     assert!(section_titles(&blocks).is_empty());
 }
 
@@ -385,12 +385,13 @@ fn code_study_card_is_standalone() {
     f.occ_count.insert("G5368".into(), 25);
     f.entries.insert(
         "G5368".into(),
-        StrongsView { lemma: Some("φιλέω".into()), def: Some("to be a friend".into()), ..Default::default() },
+        StrongsView { lemma: Some("φιλέω".into()), xlit: Some("philéō".into()), ..Default::default() },
     );
     let blocks = code_study_card(&f, "G5368");
     assert_eq!(text_of(&blocks[0]), ""); // opens with a rule
     assert!(matches!(blocks[0], Block::Rule));
-    assert!(blocks.iter().any(|b| text_of(b).contains("to be a friend")));
+    assert!(blocks.iter().any(|b| text_of(b).contains("φιλέω")));
+    assert!(uris(&blocks).contains(&"occ:G5368".to_string()));
 }
 
 #[test]
@@ -763,6 +764,7 @@ fn search_goto_vs_hits_with_snippet() {
                 why: "3× love".into(),
             }],
             counts: Default::default(),
+            book: None,
         }),
         ..Default::default()
     };
@@ -781,6 +783,23 @@ fn search_goto_vs_hits_with_snippet() {
     assert!(snip.iter().any(|r| r.text == "loved" && r.bold));
     // capped → an "N more" tail (2 total − 1 shown).
     assert!(blocks.iter().any(|b| text_of(b) == "… 1 more"));
+
+    // A query that also names a book ("lament") is searched as a word, with
+    // the book one link above the count.
+    let both = Fake {
+        search: Some(SearchView::Hits {
+            how: String::new(),
+            total: 0,
+            capped: false,
+            hits: Vec::new(),
+            counts: Default::default(),
+            book: Some(("Lam".into(), "Lamentations 1".into())),
+        }),
+        ..Default::default()
+    };
+    let bb = search(&both, "lament");
+    assert_eq!(uris(&bb).first(), Some(&"go:Lam:1".to_string()));
+    assert!(bb.iter().any(|b| text_of(b) == "0 results"));
 }
 
 #[test]
@@ -939,6 +958,7 @@ fn a_search_with_no_hits_says_what_a_query_can_be() {
             capped: false,
             hits: Vec::new(),
             counts: Default::default(),
+            book: None,
         }),
         ..Default::default()
     };
@@ -967,6 +987,7 @@ fn the_no_hits_guidance_stays_out_of_a_search_that_found_something() {
                 why: String::new(),
             }],
             counts: Default::default(),
+            book: None,
         }),
         ..Default::default()
     };

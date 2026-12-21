@@ -146,7 +146,7 @@
   const memorizedVerses = $derived.by(() => {
     void s.studyEpoch;
     const set = new Set<number>();
-    if (s.config.glowMemorized !== true) return set;
+    if (s.config.glowMemorizedOff === true) return set;
     const prefix = `${pane.book} ${pane.chapter}:`;
     for (const v of s.q("memoryCoverage", dayStamp())?.verses ?? [])
       if (typeof v.ref === "string" && v.ref.startsWith(prefix)) set.add(verseNumOf(v.ref));
@@ -158,7 +158,7 @@
   // verse that is more than one takes the later's colour in that order.
   const glowVerses = $derived.by(() => {
     const map = new Map<number, string | null>();
-    if (s.config.glowNotes === true) {
+    if (s.config.glowNotesOff !== true) {
       const c = s.glowColorOf(s.resolvedTheme, "notes") ?? null;
       for (const v of noteVerses) map.set(v, c);
     }
@@ -281,6 +281,23 @@
     });
   });
 
+  // The row under the chapter's last verse: "Read", once this visit's pass over
+  // the chapter is complete (the first pane only, which is the one read), and
+  // the way to the next chapter. It sits in the chapter's own coordinates, so
+  // it scrolls with the text. A phone already has a screen of room under the
+  // last line; a desktop stops at the content's bottom, so the row gets
+  // END_ROOM there.
+  const END_ROOM = 40;
+  const readHere = $derived(
+    paneIdx === 0 && s.readJust?.book === pane.book && s.readJust?.chapter === pane.chapter,
+  );
+  const nextChapter = $derived.by(() => {
+    const to = s.adjacentChapter(paneIdx, 1);
+    if (!to) return null;
+    const name = toc?.books?.find((b: any) => b.id === to.book)?.name ?? to.book;
+    return `${name} ${to.chapter}`;
+  });
+
   // The top of the chapter's last text line — where overscroll stops. Falls
   // back to the content bottom for a layout with no words (never in practice).
   const lastLineTop = $derived(
@@ -293,7 +310,7 @@
     // leave a blank pane; the spacer below carries the same tail, so it is real
     // scroll room with no rubber-band snap-back. Desktops keep the classic stop.
     if (s.narrow) return lastLineTop + MARGIN;
-    return Math.max(0, contentH + 2 * MARGIN - cssH);
+    return Math.max(0, contentH + 2 * MARGIN + END_ROOM - cssH);
   }
   function clampScroll(): void {
     // No layout yet: leave pane.scrollY alone — it may hold a restored offset
@@ -306,7 +323,7 @@
   // cssH + maxScroll(), so the browser's own clamp agrees with clampScroll.
   const spacerH = $derived(
     contentH > 0
-      ? cssH + (s.narrow ? lastLineTop + MARGIN : Math.max(0, contentH + 2 * MARGIN - cssH))
+      ? cssH + (s.narrow ? lastLineTop + MARGIN : Math.max(0, contentH + 2 * MARGIN + END_ROOM - cssH))
       : cssH,
   );
   let programmaticScroll = false;
@@ -656,7 +673,8 @@
     openContextMenu(e.clientX, e.clientY, e);
   }
 
-  // Hover gloss: native tooltip when the word carries Strong's refs.
+  // Hover: a native tooltip naming the original word, when the word carries
+  // Strong's refs.
   let hoverTitle = $state("");
   function onMouseMove(e: MouseEvent): void {
     const hit = hitAt(e);
@@ -665,9 +683,8 @@
       // this pane's text (qIn), so the gloss agrees with the study card a click
       // opens — plain `q` answers from the app-language engine instead.
       const st = s.qIn(pane.lang, "strongs", hit.strongs[0]);
-      hoverTitle = st
-        ? `${st.code}  ${st.lemma ?? ""}${st.xlit ? `  ${st.xlit}` : ""}\n${(st.kjv || st.def || "").slice(0, 80)}`
-        : "";
+      // The original word, never what a dictionary says it means.
+      hoverTitle = st ? `${st.code}  ${st.lemma ?? ""}${st.xlit ? `  ${st.xlit}` : ""}` : "";
       canvas.style.cursor = "pointer";
     } else {
       hoverTitle = "";
@@ -809,6 +826,24 @@
         onpointercancel={onPointerCancel}
         onmousemove={onMouseMove}
       ></canvas>
+      {#if items.length > 0 && contentH > 0}
+        <div
+          class="chapter-end"
+          data-surface="chapter-end"
+          style:top={`${contentH + MARGIN + 4}px`}
+          style:padding-inline={`${marginX}px`}
+        >
+          {#if readHere}
+            <span class="read-mark" data-read>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
+              {t("pane.chapterRead")}
+            </span>
+          {/if}
+          {#if nextChapter}
+            <button class="next" onclick={() => s.stepChapter(paneIdx, 1)}>{nextChapter} ›</button>
+          {/if}
+        </div>
+      {/if}
     </div>
     <!-- The chapter as text; the canvas above is a picture of these same words,
          hence aria-hidden — one pane must report its chapter once. -->
@@ -974,6 +1009,42 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  /* Under the last verse, in the text's column: what was done on the left,
+     where to go on the right. Above the canvas, which is the layer it lies
+     on, and no taller than END_ROOM. */
+  .chapter-end {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 1;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: calc(13.5px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+    pointer-events: none;
+  }
+  .read-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .read-mark svg {
+    width: 16px;
+    height: 16px;
+    fill: var(--gold, #9e7d38);
+  }
+  .chapter-end .next {
+    margin-inline-start: auto;
+    pointer-events: auto;
+    background: none;
+    border: 0;
+    padding: 8px 0;
+    font: inherit;
+    color: var(--gold, #9e7d38);
+    cursor: pointer;
   }
   canvas {
     /* Pinned to the scrollport while the spacer provides the scroll range;

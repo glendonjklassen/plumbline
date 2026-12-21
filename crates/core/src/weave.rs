@@ -928,6 +928,19 @@ pub fn reject_weave(lw: &LoadedWeave) -> Result<(), Error> {
     }
 }
 
+impl Weave {
+    /// The notes a person wrote on this weave, and `""` for generated ones:
+    /// a weave shows its parallel passages, and commentary only when it is
+    /// the reader's own. The generated text stays on file in homes seeded
+    /// before 2026-12-20 and is never shown.
+    pub fn own_notes(&self) -> &str {
+        match self.notes_source {
+            NotesSource::Hand => &self.notes,
+            NotesSource::Generated => "",
+        }
+    }
+}
+
 /// Replace the notes document of the weave named `name` (case-insensitive among
 /// `loaded`), marking `notesSource` as hand-written since a person edited it.
 /// The weave must already exist.
@@ -979,6 +992,10 @@ mod tests {
         let (loaded, _) = load_weaves(&home);
         assert_eq!(loaded[0].weave.notes, "God will provide himself a lamb");
         assert_eq!(loaded[0].weave.notes_source, NotesSource::Hand);
+        assert_eq!(loaded[0].weave.own_notes(), "God will provide himself a lamb");
+        let mut generated = loaded[0].weave.clone();
+        generated.notes_source = NotesSource::Generated;
+        assert_eq!(generated.own_notes(), "");
         assert!(set_weave_notes(&loaded, "nope", "x", "2026-07-30T00:00:00Z").is_err());
 
         let _ = std::fs::remove_dir_all(&home);
