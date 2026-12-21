@@ -312,6 +312,7 @@ struct CorpusCache {
 const DIR_CACHE_MAGIC: &[u8; 8] = b"PLBC0001";
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct DirCache {
     src_len: u64,
     src_mtime: i64,

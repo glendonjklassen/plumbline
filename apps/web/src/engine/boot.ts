@@ -157,8 +157,8 @@ export async function boot(
   if (!handedOff) trace.push(["engine bytes not stored — instantiate refetches", 1]);
   const wasm = await timed("wasm compile+instantiate", () => instantiate(home.root));
 
-  const cfg = configLoad(wasm) ?? {};
-  const chosen = typeof cfg.language === "string" ? cfg.language : "";
+  const cfg = configLoad(wasm);
+  const chosen = cfg?.language ?? "";
   const resolved = i18nSetLanguage(wasm, chosen || sharedLang, locale);
 
   const stale = fromPin && pinIsFromAnOlderBuild(pinned);

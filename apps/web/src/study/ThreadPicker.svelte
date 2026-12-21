@@ -13,7 +13,7 @@
   const threads = $derived.by(() => {
     void s.studyEpoch;
     if (!s.threadPickFor) return [];
-    const all: any[] = s.q("threads")?.threads ?? [];
+    const all = s.q("threads")?.threads ?? [];
     return [...all].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   });
 

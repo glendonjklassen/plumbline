@@ -70,7 +70,7 @@
     const q = s.q("plans", "");
     if (q == null) return;
     const fresh = s.readJust !== null && performance.now() - s.readJust.at < PLAN_TOAST_WINDOW_MS;
-    for (const p of (q.running ?? []) as any[]) {
+    for (const p of (q.running ?? [])) {
       if (p.kind !== "schedule" || !Array.isArray(p.scheduleProgress)) continue;
       const [done, total] = p.scheduleProgress as [number, number];
       const was = planDays.get(p.id);
@@ -109,7 +109,7 @@
 
   const sweepProgress = $derived.by(() => {
     if (!s.inConceptStudy) return null;
-    const run = ((s.q("plans", "")?.running ?? []) as any[]).find((p) => p.id === s.conceptStudyId);
+    const run = ((s.q("plans", "")?.running ?? [])).find((p) => p.id === s.conceptStudyId);
     return (run?.sweepProgress as [number, number] | undefined) ?? null;
   });
 

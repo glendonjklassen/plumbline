@@ -24,20 +24,15 @@ function sinceOf(s: Session): string | null {
   return q == null ? null : String(q.since ?? "");
 }
 
-function list(s: Session, name: string, key: string, ...args: unknown[]): any[] | null {
-  const q = s.q(name, ...args);
-  return q == null ? null : (((q[key] ?? []) as any[]) ?? []);
-}
-
 const hasOwnTags: Signal = (s) => {
   const since = sinceOf(s);
-  const tags = list(s, "tags", "tags");
+  const tags = s.q("tags")?.tags ?? null;
   if (since == null || tags == null) return null;
-  return tags.some((t) => after(t.created, since) || (t.members ?? []).some((m: any) => after(m.added, since)));
+  return tags.some((t) => after(t.created, since) || (t.members ?? []).some((m) => after(m.added, since)));
 };
-const ownThreads = (s: Session): any[] | null => {
+const ownThreads = (s: Session) => {
   const since = sinceOf(s);
-  const threads = list(s, "threads", "threads");
+  const threads = s.q("threads")?.threads ?? null;
   if (since == null || threads == null) return null;
   return threads.filter((t) => after(t.created, since));
 };
@@ -45,26 +40,26 @@ const hasOwnThreads: Signal = (s) => ownThreads(s)?.some(() => true) ?? null;
 const hasOwnSermons: Signal = (s) => ownThreads(s)?.some((t) => (t.outline?.length ?? 0) > 0) ?? null;
 const hasOwnWeaves: Signal = (s) => {
   const since = sinceOf(s);
-  const weaves = list(s, "weaves", "weaves");
+  const weaves = s.q("weaves")?.weaves ?? null;
   if (since == null || weaves == null) return null;
   return weaves.some((w) => after(w.created, since));
 };
 const hasNotes: Signal = (s) => {
-  const notes = list(s, "userNotes", "notes");
+  const notes = s.q("userNotes")?.notes ?? null;
   return notes == null ? null : notes.length > 0;
 };
 const hasConceptStudy: Signal = (s) => {
-  const running = list(s, "plans", "running", "");
+  const running = s.q("plans", "")?.running ?? null;
   return running == null ? null : running.some((p) => p.kind === "conceptStudy");
 };
 const hasPlans: Signal = (s) => {
-  const running = list(s, "plans", "running", "");
+  const running = s.q("plans", "")?.running ?? null;
   const dev = s.devotionals();
   if (running == null || dev == null) return null;
-  return running.some((p) => p.kind !== "conceptStudy") || ((dev.running ?? []) as any[]).length > 0;
+  return running.some((p) => p.kind !== "conceptStudy") || ((dev.running ?? [])).length > 0;
 };
 const hasCards: Signal = (s) => {
-  const cards = list(s, "memoryCoverage", "cards", dayStamp());
+  const cards = s.q("memoryCoverage", dayStamp())?.cards ?? null;
   return cards == null ? null : cards.length > 0;
 };
 const overlayOnOrAbsent: Signal = (s) => !s.akjvAvailable || !!s.config.akjvOverlay;

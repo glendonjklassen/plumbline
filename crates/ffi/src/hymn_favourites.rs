@@ -7,7 +7,8 @@ use serde::Serialize;
 use crate::{guard, guard_err, opt_str, out_json, out_string, PlumblineEngine};
 
 #[derive(Serialize)]
-struct WireFavourites {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WireFavourites {
     ids: Vec<String>,
 }
 

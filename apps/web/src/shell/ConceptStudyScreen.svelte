@@ -9,7 +9,7 @@
     void s.studyEpoch;
     return s.q("plans", "");
   });
-  const studies = $derived(((plans?.running ?? []) as any[]).filter((p) => p.kind === "conceptStudy"));
+  const studies = $derived(((plans?.running ?? [])).filter((p) => p.kind === "conceptStudy"));
 
   let tag = $state("");
   async function launch(): Promise<void> {
@@ -37,7 +37,7 @@
         <div class="plan-card concept-study" class:active={s.conceptStudyId === p.id}>
           <div class="plan-head">
             <span class="plan-name">{t("plans.conceptStudyTag", { tag: p.tag })}</span>
-            <span class="plan-prog">{t("plans.sweepProgress", { done: p.sweepProgress[0], total: p.sweepProgress[1] })}</span>
+            <span class="plan-prog">{t("plans.sweepProgress", { done: p.sweepProgress?.[0] ?? 0, total: p.sweepProgress?.[1] ?? 0 })}</span>
           </div>
           <div class="plan-actions">
             {#if s.conceptStudyId !== p.id}
@@ -45,7 +45,7 @@
             {:else}
               <button onclick={() => s.exitConceptStudy()}>{t("conceptStudy.exit")}</button>
             {/if}
-            <button class="danger" onclick={() => s.stopPlan(p.id, p.tag)}>{t("plans.stop")}</button>
+            <button class="danger" onclick={() => s.stopPlan(p.id, p.tag ?? "")}>{t("plans.stop")}</button>
           </div>
         </div>
       {/each}

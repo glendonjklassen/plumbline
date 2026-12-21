@@ -8,8 +8,9 @@ use serde::Serialize;
 use crate::{guard, opt_str, out_json, wire, PlumblineEngine};
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireMemoryRun {
+pub(crate) struct WireMemoryRun {
     #[serde(rename = "ref")]
     reference: String,
     label: String,
@@ -50,7 +51,8 @@ pub unsafe extern "C" fn plumbline_engine_memory_run_json(
 }
 
 #[derive(Serialize)]
-struct WireMemoryNext {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WireMemoryNext {
     again: u32,
     hard: u32,
     good: u32,
@@ -92,8 +94,9 @@ pub(crate) fn passage_context(e: &PlumblineEngine, vref: &VRef) -> (Option<Strin
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireMemoryToday {
+pub(crate) struct WireMemoryToday {
     refs: Vec<String>,
     due_total: u32,
     reviewed_today: u32,
@@ -101,7 +104,8 @@ struct WireMemoryToday {
 }
 
 #[derive(Serialize)]
-struct WireMemoryPace {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WireMemoryPace {
     windows: Vec<memory::MemoryWindow>,
     recent: Vec<u8>,
     known: u32,

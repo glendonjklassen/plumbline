@@ -1,3 +1,4 @@
+import type * as W from "../engine/wire.generated";
 import { BOOT_STRINGS } from "./i18n.generated";
 import { shippedBase } from "./locale";
 import { DEFAULT_FONT, FONT_SCRIPT, SCRIPT_FACE } from "../engine/fonts.generated";
@@ -66,7 +67,7 @@ export interface LanguageChoice {
 let choices = $state<LanguageChoice[]>([]);
 
 export function setCatalog(
-  cat: { lang?: string; strings?: Record<string, string>; languages?: any[] } | null,
+  cat: { lang?: string; strings?: Record<string, string>; languages?: W.WireLanguage[] } | null,
 ): void {
   if (!cat?.strings) return;
   strings = cat.strings;

@@ -7,7 +7,8 @@ use serde::Serialize;
 use crate::{guard, opt_str, out_json, PlumblineEngine};
 
 #[derive(Serialize)]
-struct WireActivity {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WireActivity {
     windows: Vec<standing::Activity>,
 }
 

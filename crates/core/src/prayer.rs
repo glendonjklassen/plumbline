@@ -54,6 +54,7 @@ fn is_request(kind: &String) -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Prayer {
     pub format: String,
@@ -67,8 +68,10 @@ pub struct Prayer {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prayed: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub answered: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub answer: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ongoing: bool,
@@ -274,6 +277,7 @@ pub fn answered_years_ago(p: &Prayer, today: &str) -> Option<u32> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PrayerWindow {
     pub id: &'static str,

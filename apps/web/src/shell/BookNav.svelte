@@ -16,19 +16,19 @@
   const bookHeat = $derived.by(() => {
     if (!open || sweeping) return new Map<string, ReadingHeat>();
     const r = s.q("readingBooks", dayStamp());
-    return new Map<string, ReadingHeat>((r?.books ?? []).map((b: any) => [b.book, b as ReadingHeat]));
+    return new Map<string, ReadingHeat>((r?.books ?? []).map((b) => [b.book, b as ReadingHeat]));
   });
   const chapterHeat = $derived.by(() => {
     if (!book || sweeping) return new Map<number, ReadingHeat>();
     const r = s.q("readingChapters", book, dayStamp());
-    return new Map<number, ReadingHeat>((r?.chapters ?? []).map((c: any) => [c.chapter, c as ReadingHeat]));
+    return new Map<number, ReadingHeat>((r?.chapters ?? []).map((c) => [c.chapter, c as ReadingHeat]));
   });
 
   const sweeping = $derived(s.inConceptStudy);
   const sweptMap = $derived.by(() => {
     const m = new Map<string, ReadonlySet<number>>();
     if (!sweeping) return m;
-    const run = ((s.q("plans", "")?.running ?? []) as any[]).find((p) => p.id === s.conceptStudyId);
+    const run = ((s.q("plans", "")?.running ?? [])).find((p) => p.id === s.conceptStudyId);
     for (const [b, cs] of Object.entries((run?.swept ?? {}) as Record<string, number[]>)) m.set(b, new Set(cs));
     return m;
   });
@@ -76,7 +76,7 @@
     if (!open) return;
     book = null;
     untrack(() => {
-      newTestament = (toc?.books ?? []).findIndex((b: any) => b.id === currentBook) >= divide;
+      newTestament = (toc?.books ?? []).findIndex((b) => b.id === currentBook) >= divide;
     });
   });
 

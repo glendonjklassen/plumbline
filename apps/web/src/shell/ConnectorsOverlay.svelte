@@ -36,7 +36,7 @@
 
   const pairs = $derived.by(() => {
     void s.studyEpoch;
-    return (s.q("linkPairs")?.pairs ?? []).filter((p: any) => p.resolved);
+    return (s.q("linkPairs")?.pairs ?? []).filter((p) => p.resolved);
   });
 
   let rafId = 0;

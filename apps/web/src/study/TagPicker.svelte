@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type * as W from "../engine/wire.generated";
   import { getSession } from "../state/session.svelte";
   import { modal } from "../lib/modal";
   import { keyboardInset } from "../lib/keyboardInset";
@@ -14,7 +15,7 @@
   const tags = $derived.by(() => {
     void s.studyEpoch;
     if (!s.tagPickFor) return [];
-    const all: any[] = s.q("tags")?.tags ?? [];
+    const all = s.q("tags")?.tags ?? [];
     return [...all].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   });
 
@@ -26,9 +27,9 @@
   const RECENT_FROM = 9;
   const recent = $derived(!typed && tags.length >= RECENT_FROM ? recentTags(tags).slice(0, RECENT) : []);
 
-  const groups = $derived.by((): { label: string | null; tags: any[] }[] => {
+  const groups = $derived.by((): { label: string | null; tags: W.WireTag[] }[] => {
     if (!tags.some((x) => x.category)) return [{ label: null, tags: matching }];
-    const by = new Map<string, any[]>();
+    const by = new Map<string, W.WireTag[]>();
     for (const tg of matching) {
       const k = String(tg.category ?? "");
       if (!by.has(k)) by.set(k, []);
@@ -45,7 +46,7 @@
     const out = new Set<string>();
     if (!ref) return out;
     for (const tg of tags) {
-      if ((tg.members ?? []).some((m: any) => m.kind === "verse" && m.verse === ref)) out.add(tg.name);
+      if ((tg.members ?? []).some((m) => m.kind === "verse" && m.verse === ref)) out.add(tg.name);
     }
     return out;
   });

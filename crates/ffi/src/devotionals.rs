@@ -8,15 +8,17 @@ use serde::Serialize;
 use crate::{guard, guard_err, opt_str, out_json, out_string, PlumblineEngine};
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireDevotionals {
-    running: Vec<WireRunning>,
+pub(crate) struct WireDevotionals {
+    running: Vec<WireDevotionalRunning>,
     catalogue: Vec<WireBooklet>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireBooklet {
+pub(crate) struct WireBooklet {
     id: String,
     name: String,
     days: u32,
@@ -26,48 +28,55 @@ struct WireBooklet {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireSection {
+pub(crate) struct WireSection {
     from: u32,
     to: u32,
     title: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireRunning {
+pub(crate) struct WireDevotionalRunning {
     id: String,
     name: String,
     started: String,
     paused: bool,
     days_total: u32,
     days_done: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    today: Option<WireToday>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    today: Option<WireDevotionalToday>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireToday {
+pub(crate) struct WireDevotionalToday {
     day: u32,
     available: bool,
     title: String,
     scripture: Vec<WireRef>,
     reflection: Vec<String>,
     activity: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     section: Option<WireSection>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     closing: Vec<String>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireRef {
+pub(crate) struct WireRef {
     book: String,
     chapter: u16,
     verse: u16,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     end: Option<u16>,
 }
 
@@ -83,10 +92,10 @@ pub(crate) fn booklet_name(d: &Devotional, lang: &str) -> String {
     d.text(lang).map(|t| t.name.clone()).unwrap_or_else(|| d.id.clone())
 }
 
-fn running_state(run: &Run, catalogue: &[Devotional], lang: &str, today: &str) -> Option<WireRunning> {
+fn running_state(run: &Run, catalogue: &[Devotional], lang: &str, today: &str) -> Option<WireDevotionalRunning> {
     let d = catalogue.iter().find(|d| d.id == run.id)?;
     let open = devotional::next_day(run, d.days, today);
-    Some(WireRunning {
+    Some(WireDevotionalRunning {
         id: run.id.clone(),
         name: booklet_name(d, lang),
         started: run.started.clone(),
@@ -96,7 +105,7 @@ fn running_state(run: &Run, catalogue: &[Devotional], lang: &str, today: &str) -
         today: open.and_then(|t| {
             let entry = d.entry(t.day)?;
             let text = entry.text(lang)?;
-            Some(WireToday {
+            Some(WireDevotionalToday {
                 day: t.day,
                 available: t.available,
                 title: text.title.clone(),
@@ -158,7 +167,7 @@ pub unsafe extern "C" fn plumbline_engine_devotional_day_json(
         let Some(d) = e.devotionals().iter().find(|d| d.id == id) else { return ptr::null_mut() };
         let Some(entry) = d.entry(day) else { return ptr::null_mut() };
         let Some(text) = entry.text(lang) else { return ptr::null_mut() };
-        out_json(&WireToday {
+        out_json(&WireDevotionalToday {
             day,
             available: true,
             title: text.title.clone(),

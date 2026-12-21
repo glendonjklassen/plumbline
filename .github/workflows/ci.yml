@@ -86,6 +86,17 @@ jobs:
             git --no-pager diff -- crates/ffi/include
             exit 1
           fi
+      - name: Regenerate the shell's wire types
+        run: cargo run --locked -p plumbline-ffi --features ts --bin plumbline-tsgen
+      - name: Fail on wire type drift
+        run: |
+          if ! git diff --quiet -- apps/web/src/engine/wire.generated.ts; then
+            echo "::error::The shell's wire types are out of date. Run:"
+            echo "  cargo run -p plumbline-ffi --features ts --bin plumbline-tsgen"
+            echo "and commit apps/web/src/engine/wire.generated.ts."
+            git --no-pager diff -- apps/web/src/engine/wire.generated.ts
+            exit 1
+          fi
 
   advisories:
     runs-on: ubuntu-24.04

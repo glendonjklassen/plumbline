@@ -6,7 +6,7 @@
 
   const s = getSession();
 
-  const tagObjs = $derived((s.q("tags")?.tags ?? []) as any[]);
+  const tagObjs = $derived((s.q("tags")?.tags ?? []));
   const tags = $derived(tagObjs.map((x) => String(x.name)));
 
   type Row = { name: string; members: number; category: string; index: number };
@@ -42,13 +42,13 @@
     const kept = typed ? all.filter((r) => String(r.tag.name).toLocaleLowerCase().includes(typed)) : all;
     const order =
       sort === "recent"
-        ? recentTags(kept.map((r) => ({ ...r.tag, index: r.index }))).map((x: any) => ({ tag: x, index: x.index as number }))
+        ? recentTags(kept.map((r) => ({ ...r.tag, index: r.index }))).map((x) => ({ tag: x, index: x.index as number }))
         : sort === "size"
           ? [...kept].sort((a, b) => (b.tag.members?.length ?? 0) - (a.tag.members?.length ?? 0))
           : kept;
     return order.map((r) => ({
       name: String(r.tag.name),
-      members: ((r.tag.members ?? []) as any[]).length,
+      members: ((r.tag.members ?? [])).length,
       category: String(r.tag.category ?? "").trim(),
       index: r.index,
     }));

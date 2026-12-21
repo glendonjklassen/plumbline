@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type * as W from "../engine/wire.generated";
   import { dayDate } from "../lib/day";
   import { untrack } from "svelte";
   import { getSession } from "../state/session.svelte";
@@ -76,7 +77,7 @@
   }
   let level = $state(2);
   let typed = $state("");
-  let score = $state<any>(null);
+  let score = $state<W.RecallScore | null>(null);
 
   $effect(() => {
     const v = view;

@@ -13,7 +13,7 @@
   const seg = $derived(s.q("canonSegments"));
   const toc = $derived(s.q("toc"));
   const bookCount: number = $derived(toc?.books?.length ?? 0);
-  const orderOf = $derived(new Map<string, number>((toc?.books ?? []).map((b: any, i: number) => [b.id, i])));
+  const orderOf = $derived(new Map<string, number>((toc?.books ?? []).map((b, i) => [b.id, i])));
 
   const activeOrder = $derived(orderOf.get(s.panes[s.activePane]?.book) ?? 0);
   const activeBook = $derived(toc?.books?.[activeOrder]?.name ?? "");
@@ -43,7 +43,7 @@
     ctx.font = '11px "EB Garamond", Georgia, serif';
     if (!seg?.segments) return;
     painted = true;
-    seg.segments.forEach((sec: any, i: number) => {
+    seg.segments.forEach((sec, i) => {
       const x0 = xOf(sec.first);
       const x1 = xOf(sec.last + 1);
       if (i % 2 === 1) {

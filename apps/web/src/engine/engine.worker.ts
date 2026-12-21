@@ -425,7 +425,7 @@ async function loadFonts(base: string, token: string): Promise<number> {
   return loaded;
 }
 
-function statics(): Record<string, (...a: any[]) => any> {
+export function statics() {
   const w = booted!.wasm;
   return {
     routeLink: (uri: string) => routeLink(w, uri),
@@ -500,7 +500,7 @@ self.onmessage = async (ev: MessageEvent) => {
           });
           self.postMessage({ type: "readingWrote" });
         };
-        const cfg = configLoad(booted.wasm) ?? {};
+        const cfg = configLoad(booted.wasm);
         const x0 = performance.now();
         const THEME_TOKENS = [
           "light",
@@ -542,7 +542,7 @@ self.onmessage = async (ev: MessageEvent) => {
         const palettes: Record<string, unknown> = {};
         for (const tk of THEME_TOKENS) palettes[tk] = themePalette(booted.wasm, tk);
         const toc = booted.engine.toc();
-        const chosenLang = typeof cfg.language === "string" && cfg.language ? cfg.language : (m.sharedLang ?? "");
+        const chosenLang = cfg?.language || (m.sharedLang ?? "");
         const i18n = i18nCatalog(booted.wasm, chosenLang, m.locale ?? "");
         booted.trace.push(["boot reply extras (palettes + toc + i18n)", Math.round(performance.now() - x0)]);
         void backgroundLoad();
@@ -559,18 +559,18 @@ self.onmessage = async (ev: MessageEvent) => {
         break;
       }
       case "call": {
-        const e = booted!.engine as unknown as Record<string, (...a: any[]) => unknown>;
+        const e = booted!.engine as unknown as Record<string, (...a: unknown[]) => unknown>;
         reply(timedCall(m.method, () => e[m.method](...m.args)));
         if (m.method === "setAkjvOverlay") akjvOn = m.args[0] === true;
         break;
       }
       case "callIn": {
-        const e = engineFor(m.lang as string) as unknown as Record<string, (...a: any[]) => unknown>;
+        const e = engineFor(m.lang as string) as unknown as Record<string, (...a: unknown[]) => unknown>;
         reply(timedCall(`${m.method}@${m.lang}`, () => e[m.method](...m.args)));
         break;
       }
       case "static": {
-        reply(timedCall(m.fn, () => statics()[m.fn](...m.args)));
+        reply(timedCall(m.fn, () => (statics() as Record<string, (...a: unknown[]) => unknown>)[m.fn](...m.args)));
         if (m.fn === "configSave") void persistNow();
         break;
       }

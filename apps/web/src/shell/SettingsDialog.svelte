@@ -56,7 +56,7 @@
     rememberLangChosen(!!code);
     const target = await s.rpc
       .static("i18nCatalog", code, deviceLocale())
-      .then((c: any) => c?.strings ?? null)
+      .then((c) => c?.strings ?? null)
       .catch(() => null);
     const say = (id: string, args?: Record<string, string | number>) =>
       target?.[id] ? fill(target[id], args) : t(id, args);
@@ -180,7 +180,10 @@
   }
 
   function reportHeader(): string[] {
-    const nav = navigator as any;
+    const nav = navigator as Navigator & {
+      connection?: { effectiveType?: string; downlink?: number; rtt?: number; saveData?: boolean };
+      deviceMemory?: number;
+    };
     const c = nav.connection ?? {};
     const L: string[] = [];
     L.push(`Plumbline ${__APP_VERSION__} · build ${__BUILD_ID__} · engine ${s.engineVersion}`);
@@ -714,7 +717,7 @@
       <select
         class="dropdown"
         aria-label={t("settings.gospelThread")}
-        value={(s.q("threads")?.threads ?? []).some((th: any) => th.name === s.config.gospelThread)
+        value={(s.q("threads")?.threads ?? []).some((th) => th.name === s.config.gospelThread)
           ? s.config.gospelThread
           : ""}
         onchange={(e) => {

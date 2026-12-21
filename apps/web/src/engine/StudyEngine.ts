@@ -1,3 +1,4 @@
+import type * as W from "./wire.generated";
 import type { WasmEngine } from "./engine";
 
 export interface LayoutCfg {
@@ -52,7 +53,7 @@ export class DisplayList {
   get itemCount(): number {
     return (this.#w.exports.plumbline_layout_item_count as Function)(this.#ptr) as number;
   }
-  hitTest(x: number, y: number): any {
+  hitTest(x: number, y: number): W.WireHit | null {
     const s = this.#w.takeStr((this.#w.exports.plumbline_layout_hit_test_json as Function)(this.#ptr, x, y) as number);
     return s ? JSON.parse(s) : null;
   }
@@ -107,12 +108,12 @@ export class StudyEngine {
       for (const p of ptrs) if (p) this.#w.freeStr(p);
     }
   }
-  #json(name: string, ...args: (string | null)[]): any {
+  #json<T>(name: string, ...args: (string | null)[]): T | null {
     const s = this.#call(
       (...ptrs) => this.#w.takeStr((this.#w.exports[name] as Function)(this.#engine, ...ptrs) as number),
       args,
     );
-    return s === null ? null : JSON.parse(s);
+    return s === null ? null : (JSON.parse(s) as T);
   }
   #text(name: string, ...args: (string | null)[]): string | null {
     return this.#call(
@@ -131,7 +132,7 @@ export class StudyEngine {
     this.#engine = 0;
   }
 
-  toc(): any {
+  toc(): W.Toc | null {
     return this.#json("plumbline_engine_toc_json");
   }
   chapterCount(book: string): number {
@@ -148,10 +149,10 @@ export class StudyEngine {
       [book],
     );
   }
-  verse(refKey: string): any {
+  verse(refKey: string): W.WireVerse | null {
     return this.#json("plumbline_engine_verse_json", refKey);
   }
-  token(refKey: string, tokenIndex: number): any {
+  token(refKey: string, tokenIndex: number): W.WireToken | null {
     const s = this.#call(
       (r) => this.#w.takeStr((this.#w.exports.plumbline_engine_token_json as Function)(this.#engine, r, tokenIndex) as number),
       [refKey],
@@ -179,47 +180,47 @@ export class StudyEngine {
     return dl ? new DisplayList(this.#w, dl) : null;
   }
 
-  strongs(code: string): any {
+  strongs(code: string): W.WireStrongs | null {
     return this.#json("plumbline_engine_strongs_json", code);
   }
-  strongsOccurrences(code: string): any {
+  strongsOccurrences(code: string): W.Occurrences | null {
     return this.#json("plumbline_engine_strongs_occurrences_json", code);
   }
-  wordCodes(word: string): any {
+  wordCodes(word: string): W.WireWordCodes | null {
     return this.#json("plumbline_engine_word_codes_json", word);
   }
-  search(query: string): any {
+  search(query: string): W.WireSearch | null {
     return this.#json("plumbline_engine_search_json", query);
   }
-  threads(): any {
+  threads(): W.WireThreads | null {
     return this.#json("plumbline_engine_threads_json");
   }
-  tags(): any {
+  tags(): W.WireTags | null {
     return this.#json("plumbline_engine_tags_json");
   }
-  verseXrefs(refKey: string): any {
+  verseXrefs(refKey: string): W.WireXrefs | null {
     return this.#json("plumbline_engine_verse_xrefs_json", refKey);
   }
-  suggestedWeaves(): any {
+  suggestedWeaves(): W.WireSuggestedWeaves | null {
     return this.#json("plumbline_engine_suggested_weaves_json");
   }
-  verseNotes(refKey: string): any {
+  verseNotes(refKey: string): W.WireVerseNotes | null {
     return this.#json("plumbline_engine_verse_notes_json", refKey);
   }
-  weaves(): any {
+  weaves(): W.WireWeaves | null {
     return this.#json("plumbline_engine_weaves_json");
   }
-  linkPairs(): any {
+  linkPairs(): W.WireLinkPairs | null {
     return this.#json("plumbline_engine_link_pairs_json");
   }
-  canonSegments(): any {
+  canonSegments(): W.WireCanonSegments | null {
     return this.#json("plumbline_engine_canon_segments_json");
   }
 
-  hymnal(): any {
+  hymnal(): W.WireHymnal | null {
     return this.#json("plumbline_engine_hymnal_json");
   }
-  hymn(id: string, semis: number): any {
+  hymn(id: string, semis: number): W.WireHymn | null {
     const s = this.#call(
       (p) => this.#w.takeStr((this.#w.exports.plumbline_engine_hymn_json as Function)(this.#engine, p, semis) as number),
       [id],
@@ -227,7 +228,7 @@ export class StudyEngine {
     return s === null ? null : JSON.parse(s);
   }
 
-  hymnFavourites(): any {
+  hymnFavourites(): W.WireFavourites | null {
     return this.#json("plumbline_engine_hymn_favourites_json");
   }
   hymnFavouriteSet(id: string, on: boolean, now: string): string | null {
@@ -238,10 +239,10 @@ export class StudyEngine {
     );
   }
 
-  prayers(today: string): any {
+  prayers(today: string): W.WirePrayers | null {
     return this.#json("plumbline_engine_prayers_json", today);
   }
-  prayersToday(today: string, cap: number): any {
+  prayersToday(today: string, cap: number): W.WirePrayersToday | null {
     const s = this.#call(
       (n) =>
         this.#w.takeStr(
@@ -251,7 +252,7 @@ export class StudyEngine {
     );
     return s === null ? null : JSON.parse(s);
   }
-  prayerPace(today: string): any {
+  prayerPace(today: string): W.WirePrayerPace | null {
     return this.#json("plumbline_engine_prayer_pace_json", today);
   }
   prayerAdd(title: string, kind: string, stamp: string): string | null {
@@ -282,7 +283,7 @@ export class StudyEngine {
   akjvAvailable(): boolean {
     return !!(this.#w.exports.plumbline_engine_akjv_available as Function)(this.#engine);
   }
-  akjvToken(refKey: string, tokenIndex: number): any {
+  akjvToken(refKey: string, tokenIndex: number): W.AkjvTokenWire | null {
     const s = this.#call(
       (r) => this.#w.takeStr((this.#w.exports.plumbline_engine_akjv_token_json as Function)(this.#engine, r, tokenIndex) as number),
       [refKey],
@@ -307,10 +308,10 @@ export class StudyEngine {
     return this.#text("plumbline_engine_load_core_data");
   }
 
-  chordMap(): any {
+  chordMap(): W.WireChordMap | null {
     return this.#json("plumbline_engine_chord_map_json");
   }
-  constellation(page: number, pins: number[]): any {
+  constellation(page: number, pins: number[]): W.WireConstellation | null {
     const s = this.#call(
       (p) => this.#w.takeStr((this.#w.exports.plumbline_engine_constellation_json as Function)(this.#engine, page, p) as number),
       [JSON.stringify(pins)],
@@ -318,7 +319,7 @@ export class StudyEngine {
     return s === null ? null : JSON.parse(s);
   }
 
-  wordStudyBlocks(refKey: string, tokenIndex: number): any {
+  wordStudyBlocks(refKey: string, tokenIndex: number): W.WirePanel | null {
     const s = this.#call(
       (r) =>
         this.#w.takeStr(
@@ -338,7 +339,7 @@ export class StudyEngine {
     family = false,
     books = false,
     allCodes = false,
-  ): any {
+  ): W.WirePanel | null {
     const s = this.#call(
       (w, c, r, sc) =>
         this.#w.takeStr(
@@ -357,51 +358,51 @@ export class StudyEngine {
     );
     return s === null ? null : JSON.parse(s);
   }
-  codeStudyBlocks(code: string): any {
+  codeStudyBlocks(code: string): W.WirePanel | null {
     const s = this.#call(
       (c) => this.#w.takeStr((this.#w.exports.plumbline_engine_code_study_blocks_json as Function)(this.#engine, c) as number),
       [code],
     );
     return s === null ? null : JSON.parse(s);
   }
-  concordanceBlocks(code: string): any {
+  concordanceBlocks(code: string): W.WirePanel | null {
     return this.#json("plumbline_engine_concordance_blocks_json", code);
   }
-  threadsBlocks(): any {
+  threadsBlocks(): W.WirePanel | null {
     return this.#json("plumbline_engine_threads_blocks_json");
   }
-  threadBlocks(index: number, edit?: boolean): any {
+  threadBlocks(index: number, edit?: boolean): W.WirePanel | null {
     const s = this.#w.takeStr(
       (this.#w.exports.plumbline_engine_thread_blocks2_json as Function)(this.#engine, index, edit ? 1 : 0) as number,
     );
     return s === null ? null : JSON.parse(s);
   }
-  aboutBlocks(): any {
+  aboutBlocks(): W.WirePanel | null {
     return this.#json("plumbline_panel_about_blocks_json");
   }
-  tagsBlocks(): any {
+  tagsBlocks(): W.WirePanel | null {
     return this.#json("plumbline_engine_tags_blocks_json");
   }
-  tagBlocks(index: number): any {
+  tagBlocks(index: number): W.WirePanel | null {
     const s = this.#w.takeStr((this.#w.exports.plumbline_engine_tag_blocks_json as Function)(this.#engine, index) as number);
     return s === null ? null : JSON.parse(s);
   }
-  weavesBlocks(): any {
+  weavesBlocks(): W.WirePanel | null {
     return this.#json("plumbline_engine_weaves_blocks_json");
   }
-  suggestedBlocks(): any {
+  suggestedBlocks(): W.WirePanel | null {
     return this.#json("plumbline_engine_suggested_blocks_json");
   }
-  compareBlocks(index: number): any {
+  compareBlocks(index: number): W.WirePanel | null {
     const s = this.#w.takeStr(
       (this.#w.exports.plumbline_engine_compare_blocks_json as Function)(this.#engine, index) as number,
     );
     return s === null ? null : JSON.parse(s);
   }
-  searchBlocks(query: string): any {
+  searchBlocks(query: string): W.WirePanel | null {
     return this.#json("plumbline_engine_search_blocks_json", query);
   }
-  searchBlocksScoped(query: string, scope: string, matching: string): any {
+  searchBlocksScoped(query: string, scope: string, matching: string): W.WireSearchPanel | null {
     return this.#json("plumbline_engine_search_blocks_scoped_json", query, scope, matching);
   }
 
@@ -488,7 +489,7 @@ export class StudyEngine {
       [name, refKey, note, added],
     );
   }
-  passageQuery(text: string): any {
+  passageQuery(text: string): W.WirePassageQuery | null {
     return this.#json("plumbline_engine_passage_query_json", text);
   }
   threadEntryRemove(name: string, index: number): string | null {
@@ -523,10 +524,10 @@ export class StudyEngine {
   copyRangeText(startRef: string, throughRef: string, kind: string): string | null {
     return this.#text("plumbline_engine_copy_range_text", startRef, throughRef, kind);
   }
-  userNote(id: string): any {
+  userNote(id: string): W.WireUserNote | null {
     return this.#json("plumbline_engine_user_note_json", id);
   }
-  userNotes(): any {
+  userNotes(): W.WireUserNotes | null {
     return this.#json("plumbline_engine_user_notes_json");
   }
 
@@ -546,13 +547,13 @@ export class StudyEngine {
   memoryRemove(verseRef: string): string | null {
     return this.#author("plumbline_engine_memory_remove", (f, ...p) => f(this.#engine, ...p), [verseRef]);
   }
-  memoryCard(verseRef: string): any {
+  memoryCard(verseRef: string): W.WireMemoryCard | null {
     return this.#json("plumbline_engine_memory_card_json", verseRef);
   }
-  memoryDue(now: string): any {
+  memoryDue(now: string): W.WireMemoryDue | null {
     return this.#json("plumbline_engine_memory_due_json", now);
   }
-  memoryToday(now: string, cap: number): any {
+  memoryToday(now: string, cap: number): W.WireMemoryToday | null {
     const s = this.#call(
       (n) =>
         this.#w.takeStr(
@@ -562,39 +563,39 @@ export class StudyEngine {
     );
     return s === null ? null : JSON.parse(s);
   }
-  memoryPace(now: string): any {
+  memoryPace(now: string): W.WireMemoryPace | null {
     return this.#json("plumbline_engine_memory_pace_json", now);
   }
-  activity(today: string): any {
+  activity(today: string): W.WireActivity | null {
     return this.#json("plumbline_engine_activity_json", today);
   }
-  memoryCoverage(now: string): any {
+  memoryCoverage(now: string): W.WireMemoryCoverage | null {
     return this.#json("plumbline_engine_memory_coverage_json", now);
   }
-  memoryActivity(): any {
+  memoryActivity(): W.WireMemoryActivity | null {
     return this.#json("plumbline_engine_memory_activity_json");
   }
-  memoryDrill(verseRef: string, level: number): any {
+  memoryDrill(verseRef: string, level: number): W.WireMemoryDrill | null {
     const s = this.#call(
       (r) => this.#w.takeStr((this.#w.exports.plumbline_engine_memory_drill_json as Function)(this.#engine, r, level) as number),
       [verseRef],
     );
     return s === null ? null : JSON.parse(s);
   }
-  memoryRun(verseRef: string, now: string): any {
+  memoryRun(verseRef: string, now: string): W.WireMemoryRun | null {
     return this.#json("plumbline_engine_memory_run_json", verseRef, now);
   }
-  memoryNext(verseRef: string, now: string): any {
+  memoryNext(verseRef: string, now: string): W.WireMemoryNext | null {
     return this.#json("plumbline_engine_memory_next_json", verseRef, now);
   }
-  memoryScore(verseRef: string, typed: string): any {
+  memoryScore(verseRef: string, typed: string): W.RecallScore | null {
     return this.#json("plumbline_engine_memory_score_json", verseRef, typed);
   }
 
-  readingBooks(now: string): any {
+  readingBooks(now: string): W.WireReadingBooks | null {
     return this.#json("plumbline_engine_reading_books_json", now);
   }
-  readingChapters(book: string, now: string): any {
+  readingChapters(book: string, now: string): W.WireReadingChapters | null {
     return this.#json("plumbline_engine_reading_chapters_json", book, now);
   }
   readingTick(
@@ -605,7 +606,7 @@ export class StudyEngine {
     interacted: boolean,
     now: string,
     first = 0,
-  ): any {
+  ): W.WireReadingRecorded | null {
     const str = this.#call(
       (b, n) =>
         this.#w.takeStr(
@@ -618,7 +619,7 @@ export class StudyEngine {
     if (str !== null) this.onReadingWrite();
     return str === null ? null : JSON.parse(str);
   }
-  readingRecord(book: string, chapter: number, reached: number, seconds: number, now: string): any {
+  readingRecord(book: string, chapter: number, reached: number, seconds: number, now: string): W.WireReadingRecorded | null {
     const str = this.#call(
       (b, n) =>
         this.#w.takeStr(
@@ -642,7 +643,7 @@ export class StudyEngine {
     return this.#author("plumbline_engine_reading_forget", (f, b) => f(this.#engine, b, chapter), [book]);
   }
 
-  plans(now: string): any {
+  plans(now: string): W.WirePlans | null {
     return this.#json("plumbline_engine_plans_json", now || new Date().toISOString());
   }
   planStart(id: string, now: string): string | null {
@@ -691,14 +692,14 @@ export class StudyEngine {
     );
   }
 
-  shareOptions(lang: string, uiLang: string): any {
+  shareOptions(lang: string, uiLang: string): W.WireShareOptions | null {
     return this.#json("plumbline_engine_share_options_json", lang || "en", uiLang || lang || "en");
   }
 
-  devotionals(lang: string, today: string): any {
+  devotionals(lang: string, today: string): W.WireDevotionals | null {
     return this.#json("plumbline_engine_devotionals_json", lang || "en", today || localDay());
   }
-  devotionalDay(id: string, day: number, lang: string): any {
+  devotionalDay(id: string, day: number, lang: string): W.WireDevotionalToday | null {
     const raw = this.#call(
       (i, l) =>
         this.#w.takeStr(
@@ -726,14 +727,14 @@ export class StudyEngine {
   }
 }
 
-export function routeLink(w: WasmEngine, uri: string): any {
+export function routeLink(w: WasmEngine, uri: string): W.WirePanelLink | null {
   const p = w.inStr(uri);
   const s = w.takeStr((w.exports.plumbline_route_link_json as Function)(p) as number);
   w.freeStr(p);
   return s === null ? null : JSON.parse(s);
 }
 
-export function configLoad(w: WasmEngine): any {
+export function configLoad(w: WasmEngine): W.WireConfigState | null {
   const s = w.takeStr((w.exports.plumbline_config_load_json as Function)() as number);
   return s === null ? null : JSON.parse(s);
 }
@@ -756,19 +757,19 @@ export function shareLink(
     devotional?: string;
     path?: string;
   },
-): any {
+): W.WireShare | null {
   const p = w.inStr(JSON.stringify(request));
   const s = w.takeStr((w.exports.plumbline_share_url_json as Function)(p) as number);
   w.freeStr(p);
   return s === null ? null : JSON.parse(s);
 }
 
-export function readingSpec(w: WasmEngine): any {
+export function readingSpec(w: WasmEngine): W.Spec | null {
   const s = w.takeStr((w.exports.plumbline_reading_spec_json as Function)() as number);
   return s === null ? null : JSON.parse(s);
 }
 
-export function i18nCatalog(w: WasmEngine, chosen: string, device: string): any {
+export function i18nCatalog(w: WasmEngine, chosen: string, device: string): W.WireCatalog | null {
   const a = w.inStr(chosen);
   const b = w.inStr(device);
   const s = w.takeStr((w.exports.plumbline_i18n_catalog_json as Function)(a, b) as number);
@@ -786,7 +787,7 @@ export function i18nSetLanguage(w: WasmEngine, chosen: string, device: string): 
   return s ?? "en";
 }
 
-export function themePalette(w: WasmEngine, theme: string): any {
+export function themePalette(w: WasmEngine, theme: string): W.Palette | null {
   const p = w.inStr(theme);
   const s = w.takeStr((w.exports.plumbline_theme_palette_json as Function)(p) as number);
   w.freeStr(p);
@@ -807,7 +808,7 @@ export function sessionSlotAt(w: WasmEngine, date: string, minute: number, sunda
   return s ?? "other";
 }
 
-export function guideBlocks(w: WasmEngine): any {
+export function guideBlocks(w: WasmEngine): W.WirePanel | null {
   const s = w.takeStr((w.exports.plumbline_panel_guide_blocks_json as Function)() as number);
   return s === null ? null : JSON.parse(s);
 }
@@ -815,3 +816,10 @@ export function guideBlocks(w: WasmEngine): any {
 export function engineVersion(w: WasmEngine): string {
   return w.takeStr((w.exports.plumbline_version as Function)() as number) ?? "?";
 }
+
+type Methods = {
+  [K in keyof StudyEngine as StudyEngine[K] extends (...args: never[]) => unknown ? K : never]: StudyEngine[K];
+};
+export type EngineMethod = keyof Methods & string;
+export type EngineArgs<K extends EngineMethod> = Methods[K] extends (...args: infer A) => unknown ? A : never;
+export type EngineAnswer<K extends EngineMethod> = Methods[K] extends (...args: never[]) => infer R ? R : never;

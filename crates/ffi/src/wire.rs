@@ -19,11 +19,13 @@ use plumbline_core::weave::LoadedWeave;
 use plumbline_layout::{DisplayList, Hit, ItemKind};
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Toc {
     pub books: Vec<TocBook>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TocBook {
     pub id: &'static str,
     pub name: String,
@@ -31,6 +33,7 @@ pub struct TocBook {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireToken {
     pub pre: String,
@@ -53,6 +56,7 @@ pub fn token_to_wire(t: &Token) -> WireToken {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireVerse {
     pub reference: String,
@@ -74,6 +78,7 @@ pub fn verse_to_wire(v: &Verse) -> WireVerse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireDisplayList {
     pub width: f32,
@@ -83,6 +88,7 @@ pub struct WireDisplayList {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireItem {
     pub x: f32,
@@ -130,6 +136,7 @@ pub fn display_list_to_wire(dl: &DisplayList) -> WireDisplayList {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireHit {
     pub verse: String,
@@ -148,6 +155,7 @@ pub fn hit_to_wire(h: &Hit) -> WireHit {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireStrongs {
     pub code: String,
@@ -172,6 +180,7 @@ pub fn strongs_to_wire(code: &str, e: &StrongsEntry) -> WireStrongs {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Occurrences {
     pub code: String,
@@ -181,6 +190,7 @@ pub struct Occurrences {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireWordCode {
     pub code: String,
@@ -188,6 +198,7 @@ pub struct WireWordCode {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireWordCodes {
     pub word: String,
@@ -195,6 +206,7 @@ pub struct WireWordCodes {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum WireSearch {
     Goto { book: String, chapter: u16, verse: Option<u16>, display: String },
@@ -202,6 +214,7 @@ pub enum WireSearch {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireMatchCounts {
     pub exact: usize,
@@ -216,10 +229,12 @@ impl From<plumbline_core::search::MatchCounts> for WireMatchCounts {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireSearchPanel {
     pub blocks: Vec<WireBlock>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub counts: Option<WireMatchCounts>,
 }
 
@@ -228,6 +243,7 @@ pub fn search_blocks_to_wire(sb: plumbline_core::panel::SearchBlocks) -> WireSea
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireSearchHit {
     pub verse: String,
@@ -241,11 +257,13 @@ fn search_hit_to_wire(h: &SearchHit) -> WireSearchHit {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireThreads {
     pub threads: Vec<WireThread>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireThread {
     pub name: String,
@@ -260,6 +278,7 @@ pub struct WireThread {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireOutlineBlock {
     pub kind: &'static str,
@@ -291,6 +310,7 @@ pub fn outline_to_wire(t: &plumbline_core::thread::Thread) -> Vec<WireOutlineBlo
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireThreadEntry {
     pub verse: String,
@@ -337,11 +357,13 @@ pub fn threads_to_wire(loaded: &[LoadedThread]) -> WireThreads {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireTags {
     pub tags: Vec<WireTag>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireTag {
     pub name: String,
@@ -351,6 +373,7 @@ pub struct WireTag {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireTagMember {
     pub kind: &'static str,
@@ -396,6 +419,7 @@ pub fn tags_to_wire(loaded: &[LoadedTag]) -> WireTags {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireXrefs {
     pub verse: String,
@@ -403,6 +427,7 @@ pub struct WireXrefs {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireXrefPartner {
     pub verse: String,
@@ -437,12 +462,14 @@ pub fn verse_xrefs_to_wire(loaded: &[LoadedWeave], vref: &VRef) -> WireXrefs {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireSuggestedWeaves {
     pub suggested: Vec<WireSuggestedWeave>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireSuggestedWeave {
     pub index: usize,
@@ -453,6 +480,7 @@ pub struct WireSuggestedWeave {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireSuggestedLink {
     pub a: String,
@@ -490,6 +518,7 @@ pub fn suggested_weaves_to_wire(loaded: &[LoadedWeave]) -> WireSuggestedWeaves {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireVerseNotes {
     pub verse: String,
@@ -497,12 +526,14 @@ pub struct WireVerseNotes {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireWeaves {
     pub weaves: Vec<WireWeave>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireWeave {
     pub index: usize,
@@ -518,6 +549,7 @@ pub struct WireWeave {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireWeaveLink {
     pub a: String,
@@ -570,12 +602,14 @@ pub fn weaves_to_wire(loaded: &[LoadedWeave], corpus: &Corpus) -> WireWeaves {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireLinkPairs {
     pub pairs: Vec<WireLinkPair>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireLinkPair {
     pub a: String,
@@ -612,6 +646,7 @@ pub fn link_pairs_to_wire(loaded: &[LoadedWeave], corpus: &Corpus) -> WireLinkPa
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireCanonSegments {
     pub segments: Vec<WireCanonSegment>,
@@ -619,6 +654,7 @@ pub struct WireCanonSegments {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireCanonSegment {
     pub label: String,
@@ -641,6 +677,7 @@ pub fn canon_segments_to_wire() -> WireCanonSegments {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireChordMap {
     pub pairs: Vec<WireChordPair>,
@@ -650,6 +687,7 @@ pub struct WireChordMap {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireChordPair {
     pub a: usize,
@@ -668,6 +706,7 @@ pub fn chord_map_to_wire(loaded: &[LoadedWeave]) -> WireChordMap {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireConstellation {
     pub lanes: Vec<WireConstellationLane>,
@@ -680,6 +719,7 @@ pub struct WireConstellation {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireConstellationLane {
     pub weave_index: usize,
@@ -690,6 +730,7 @@ pub struct WireConstellationLane {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireConstellationNode {
     pub x: f32,
@@ -703,6 +744,7 @@ pub struct WireConstellationNode {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireConstellationEdge {
     pub a_x: f32,
@@ -762,12 +804,14 @@ pub fn constellation_to_wire(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WirePanel {
     pub blocks: Vec<WireBlock>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum WireBlock {
     Section {
@@ -779,13 +823,15 @@ pub enum WireBlock {
         runs: Vec<WireRun>,
         indent: bool,
         top_gap: bool,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
         drag: Option<String>,
     },
     Rule,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireRun {
     pub text: String,
@@ -793,9 +839,10 @@ pub struct WireRun {
     pub color: &'static str,
     pub bold: bool,
     pub italic: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub uri: Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub end: bool,
 }
 
@@ -823,6 +870,7 @@ fn run_to_wire(r: Run) -> WireRun {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "verb", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum WirePanelLink {
     Go { book: String, chapter: u32, verse: Option<u32> },
@@ -926,6 +974,7 @@ fn minus_one() -> i64 {
 }
 
 #[derive(Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireConfigState {
     #[serde(default)]
@@ -965,6 +1014,7 @@ pub struct WireConfigState {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub weave_dots_off: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub sunday_service: Option<u32>,
     #[serde(default = "default_true")]
     pub verse_numbers: bool,
@@ -973,8 +1023,10 @@ pub struct WireConfigState {
     #[serde(default)]
     pub theme: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub text_font: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub chrome_font: Option<String>,
     #[serde(default)]
     pub copy_style: String,
@@ -985,36 +1037,47 @@ pub struct WireConfigState {
     #[serde(default)]
     pub history: Vec<WirePaneRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub church: Option<WireChurch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub akjv_overlay: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub memorize_per_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub prayers_per_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub concept_study: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub gospel_thread: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub share_origin: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub share_presets: Vec<plumbline_core::config::SharePreset>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub spotlight: Option<plumbline_core::config::Spotlight>,
     #[serde(default)]
     pub first_run: bool,
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WirePaneRef {
     pub book: String,
     #[serde(default)]
     pub chapter: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub verse: Option<u16>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub lang: String,
@@ -1023,11 +1086,13 @@ pub struct WirePaneRef {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireChurch {
     #[serde(default)]
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub service: Option<u16>,
     #[serde(default)]
     pub url: String,
@@ -1061,6 +1126,7 @@ pub struct WireShareRequest {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireShare {
     pub url: String,
@@ -1272,6 +1338,7 @@ pub fn search_to_wire(a: &SearchAnswer) -> WireSearch {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireUserNote {
     pub id: String,
@@ -1283,18 +1350,21 @@ pub struct WireUserNote {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireUserNotes {
     pub notes: Vec<WireUserNote>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireMemoryCard {
     #[serde(rename = "ref")]
     pub reference: String,
     pub label: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub through: Option<String>,
     pub ease: f32,
     pub interval_days: u32,
@@ -1321,23 +1391,28 @@ pub fn memory_card_to_wire(c: &memory::Card) -> WireMemoryCard {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireMemoryDue {
     pub refs: Vec<String>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireReadingBooks {
     pub books: Vec<reading::BookHeat>,
     pub since: String,
     pub spec: reading::Spec,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub forecast: Option<reading::Forecast>,
     pub sections: Vec<reading::SectionReads>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub pace: Option<reading::Pace>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireReadingChapters {
     pub book: String,
     pub chapters: Vec<reading::ChapterHeat>,
@@ -1346,12 +1421,14 @@ pub struct WireReadingChapters {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireReadingRecorded {
     #[serde(flatten)]
     pub recorded: reading::Recorded,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireMemoryCoverage {
     pub verses: Vec<memory::VerseCoverage>,
     pub cards: Vec<WireMemoryRow>,
@@ -1360,6 +1437,7 @@ pub struct WireMemoryCoverage {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireMemoryRow {
     #[serde(flatten)]
     pub card: memory::CardSummary,
@@ -1385,20 +1463,24 @@ pub fn opening_words(text: &str) -> String {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireMemoryActivity {
     pub days: Vec<memory::DayActivity>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireMemoryDrill {
     #[serde(rename = "ref")]
     pub reference: String,
     pub label: String,
     pub verses: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub passage: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub lead_in: Option<WireMemoryLeadIn>,
     pub text: String,
     pub first_letters: String,
@@ -1408,6 +1490,7 @@ pub struct WireMemoryDrill {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireMemoryLeadIn {
     #[serde(rename = "ref")]
     pub reference: String,
@@ -1415,17 +1498,20 @@ pub struct WireMemoryLeadIn {
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AkjvTokenWire {
     pub akjv: String,
     pub kjv: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireHymnal {
     pub hymns: Vec<WireHymnalEntry>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireHymnalEntry {
     pub id: String,
@@ -1437,6 +1523,7 @@ pub struct WireHymnalEntry {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireHymn {
     pub id: String,
@@ -1450,6 +1537,7 @@ pub struct WireHymn {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireHymnText {
     pub title: String,
@@ -1461,16 +1549,19 @@ pub struct WireHymnText {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireHymnStanza {
     pub lines: Vec<WireHymnLine>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireHymnLine {
     pub parts: Vec<WireHymnPart>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WireHymnPart {
     pub chord: Option<String>,
     pub text: String,
@@ -1545,6 +1636,7 @@ pub fn hymn_to_wire(h: &hymnal::Hymn, semis: i32) -> WireHymn {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireCatalog {
     pub lang: String,
@@ -1553,6 +1645,7 @@ pub struct WireCatalog {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireLanguage {
     pub code: String,
@@ -1562,7 +1655,7 @@ pub struct WireLanguage {
     pub rtl: bool,
     pub script: String,
     pub corpus_role: String,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub preview: bool,
 }
 
@@ -1587,4 +1680,12 @@ pub(crate) fn language_to_wire(l: i18n::Lang) -> WireLanguage {
         corpus_role: l.corpus_role(),
         preview: l.is_preview(),
     }
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct WirePassageQuery {
+    pub verse: Option<String>,
+    pub display: String,
+    pub end: Option<u16>,
 }

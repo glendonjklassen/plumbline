@@ -32,8 +32,9 @@ pub unsafe extern "C" fn plumbline_share_url_json(request: *const c_char) -> *mu
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireShareLang {
+pub(crate) struct WireShareLang {
     code: String,
     endonym: String,
     exonym: String,
@@ -41,8 +42,9 @@ struct WireShareLang {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireShareOption {
+pub(crate) struct WireShareOption {
     id: String,
     label: String,
     target_label: String,
@@ -51,15 +53,17 @@ struct WireShareOption {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireShareCaptions {
+pub(crate) struct WireShareCaptions {
     scan_app: String,
     scan_target: String,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireShareOptions {
+pub(crate) struct WireShareOptions {
     lang: String,
     ui_lang: String,
     languages: Vec<WireShareLang>,

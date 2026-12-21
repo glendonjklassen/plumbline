@@ -11,7 +11,7 @@
   }: { themes: readonly string[]; label: (token: string) => string; value: string; name: string; onpick: (token: string) => void } = $props();
 
   const s = getSession();
-  const of = (token: string): any => s.paletteOf(token === "system" ? (s.systemDark ? "nord" : "nord-light") : token);
+  const of = (token: string) => s.paletteOf(token === "system" ? (s.systemDark ? "nord" : "nord-light") : token);
   function oklab(hex: string): [number, number, number] {
     const n = Number.parseInt(String(hex ?? "#000000").slice(1), 16);
     const lin = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -88,8 +88,8 @@
   const verses = $derived(loaded.map((v, i) => ({ n: i + 1, tokens: v.tokens.filter((x) => !(x.flags & FLAG_TITLE)) })));
   const passage = $derived(String(loaded[0]?.display ?? "").replace(/:\d+$/, ""));
   const studied = $derived(verses[0]?.tokens.find((x) => x.strongs.length > 0 && !(x.flags & FLAG_ADDED) && !(x.flags & FLAG_DIVINE)) ?? null);
-  const PLANS = ["planRose", "planAmber", "planMoss", "planTeal", "planSky", "planViolet"];
-  const MAP = ["readUnread", "readPartial", "readDone"];
+  const PLANS = ["planRose", "planAmber", "planMoss", "planTeal", "planSky", "planViolet"] as const;
+  const MAP = ["readUnread", "readPartial", "readDone"] as const;
 </script>
 
 <details class="fold">

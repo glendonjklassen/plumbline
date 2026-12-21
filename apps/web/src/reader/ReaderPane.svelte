@@ -17,7 +17,7 @@
       this.timerFires = 0;
     },
   };
-  (globalThis as any).__plumblineResize = resizeProbe;
+  (globalThis as { __plumblineResize?: unknown }).__plumblineResize = resizeProbe;
 </script>
 
 <script lang="ts">
@@ -65,7 +65,7 @@
   const marginX = $derived(Math.max(sideMargin, (cssW - columnWidth) / 2));
 
   const toc = $derived(s.q("toc"));
-  const bookName = $derived(toc?.books?.find((b: any) => b.id === pane.book)?.name ?? pane.book);
+  const bookName = $derived(toc?.books?.find((b) => b.id === pane.book)?.name ?? pane.book);
 
   const weaveDots = $derived.by(() => {
     void s.studyEpoch;
@@ -212,7 +212,7 @@
   const nextChapter = $derived.by(() => {
     const to = s.adjacentChapter(paneIdx, 1);
     if (!to) return null;
-    const name = toc?.books?.find((b: any) => b.id === to.book)?.name ?? to.book;
+    const name = toc?.books?.find((b) => b.id === to.book)?.name ?? to.book;
     return `${name} ${to.chapter}`;
   });
 
@@ -382,7 +382,7 @@
     return () => container.removeEventListener("wheel", onWheelModifiers);
   });
 
-  function hitAt(e: MouseEvent | PointerEvent): any {
+  function hitAt(e: MouseEvent | PointerEvent) {
     const rect = canvas.getBoundingClientRect();
     return hitTest(items, e.clientX - rect.left - marginX, e.clientY - rect.top - MARGIN + pane.scrollY);
   }

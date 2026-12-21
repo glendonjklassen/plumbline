@@ -11,7 +11,7 @@
     return s.tagWeaveFor === null ? null : (s.q("tags")?.tags?.[s.tagWeaveFor] ?? null);
   });
   const members = $derived(
-    (tag?.members ?? []).filter((m: any) => m.kind === "verse" && m.verse) as any[],
+    (tag?.members ?? []).flatMap((m) => (m.kind === "verse" && m.verse ? [{ ...m, verse: m.verse }] : [])),
   );
 
   let checked = $state<Set<string>>(new Set());

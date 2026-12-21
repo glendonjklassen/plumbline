@@ -36,6 +36,7 @@ fn pair_of(rows: &[Row], pace_id: &str) -> Option<Pair> {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Next {
     Read { words: u64, today: bool },
@@ -49,6 +50,7 @@ pub enum Next {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Standing {
     pub id: &'static str,
@@ -267,6 +269,7 @@ pub fn standing_of(
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Trend {
     pub id: &'static str,
@@ -293,6 +296,7 @@ fn trend_of(p: Option<Pair>, today: bool, by_day: bool) -> Trend {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Activity {
     pub id: &'static str,

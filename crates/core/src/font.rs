@@ -2,6 +2,7 @@ use crate::i18n::Script;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Font {
     #[default]
     EbGaramond,

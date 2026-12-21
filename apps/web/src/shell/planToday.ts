@@ -1,3 +1,4 @@
+import type * as W from "../engine/wire.generated";
 import { t } from "../lib/i18n.svelte";
 
 export interface TodayChapter {
@@ -17,25 +18,28 @@ export interface TodayPlan {
   doneToday: boolean;
 }
 
-export function planName(plans: any, p: any): string {
-  if (typeof p.name === "string" && p.name) return p.name;
-  const b = ((plans?.builtins ?? []) as any[]).find((x) => x.id === p.id);
+export function planName(plans: W.WirePlans | null, p: W.WireRunning): string {
+  if (p.name) return p.name;
+  const b = (plans?.builtins ?? []).find((x) => x.id === p.id);
   return b ? t(b.nameKey) : p.id;
 }
 
-export function todayPlans(plans: any): TodayPlan[] {
-  const nameOf = (p: any): string => planName(plans, p);
-  return ((plans?.running ?? []) as any[])
-    .filter((p) => p.kind === "schedule" && p.today && !p.paused)
-    .map((p) => ({
-      id: p.id,
-      name: nameOf(p),
-      day: p.today.day,
-      chapters: p.today.chapters,
-      icon: typeof p.icon === "string" ? p.icon : "flag",
-      color: typeof p.color === "string" ? p.color : null,
-      doneToday: p.doneToday === true,
-    }));
+export function todayPlans(plans: W.WirePlans | null): TodayPlan[] {
+  return (plans?.running ?? []).flatMap((p) =>
+    p.kind === "schedule" && p.today && !p.paused
+      ? [
+          {
+            id: p.id,
+            name: planName(plans, p),
+            day: p.today.day,
+            chapters: p.today.chapters,
+            icon: p.icon || "flag",
+            color: p.color ?? null,
+            doneToday: p.doneToday === true,
+          },
+        ]
+      : [],
+  );
 }
 
 export function chapterSpan(chapters: TodayChapter[]): string {

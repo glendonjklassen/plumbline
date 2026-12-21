@@ -8,28 +8,34 @@ use serde::Serialize;
 use crate::{guard, guard_err, opt_str, out_json, out_string, record_deleted, PlumblineEngine};
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WirePrayer {
+pub(crate) struct WirePrayer {
     id: String,
     title: String,
     kind: &'static str,
     created: String,
     prayed_days: usize,
     prayed_today: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     last_prayed: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     answered: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     answer: Option<String>,
     ongoing: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     years_ago: Option<u32>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct WireKind {
+pub(crate) struct WireKind {
     id: &'static str,
     answerable: bool,
     example: &'static str,
@@ -37,7 +43,8 @@ struct WireKind {
 }
 
 #[derive(Serialize)]
-struct WirePassage {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WirePassage {
     label: String,
     verses: Vec<String>,
 }
@@ -59,7 +66,8 @@ fn label(first: &str, to: Option<u8>) -> String {
 }
 
 #[derive(Serialize, Default)]
-struct WirePrayers {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WirePrayers {
     praying: Vec<WirePrayer>,
     answered: Vec<WirePrayer>,
     kinds: Vec<WireKind>,
@@ -67,7 +75,8 @@ struct WirePrayers {
 }
 
 #[derive(Serialize)]
-struct WirePrayerPace {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WirePrayerPace {
     windows: Vec<prayer::PrayerWindow>,
     recent: Vec<u8>,
 }
@@ -121,7 +130,8 @@ pub unsafe extern "C" fn plumbline_engine_prayers_json(
 }
 
 #[derive(Serialize)]
-struct WirePrayersToday {
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub(crate) struct WirePrayersToday {
     ids: Vec<String>,
     total: usize,
     cap: u32,
