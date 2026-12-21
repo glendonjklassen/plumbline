@@ -40,7 +40,7 @@ pub unsafe extern "C" fn plumbline_engine_reading_books_json(
                 .and_then(|h| reading::pace(&reading::ledger(h, e.reading_words()), now, Some(&since))),
             books: reading::books(&e.corpus, e.reading_words(), &store, now),
             since,
-            spec: reading::spec(),
+            spec: reading::spec(crate::dwell::reader_rate()),
             forecast: reading::forecast(e.reading_words(), &store, now),
             sections: reading::sections(e.reading_words(), &store),
         })
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn plumbline_engine_reading_chapters_json(
             book: book.to_string(),
             chapters: reading::book_chapters(&e.corpus, e.reading_words(), &store, book, now),
             since,
-            spec: reading::spec(),
+            spec: reading::spec(crate::dwell::reader_rate()),
         })
     })
 }
@@ -91,7 +91,17 @@ pub unsafe extern "C" fn plumbline_engine_reading_record_json(
         let _ = e.reading_since(now);
         let words = e.reading_words();
         let (chapter, reached) = (chapter as u16, reached.min(u16::MAX as u32) as u16);
-        match reading::record(&home, &e.corpus, words, book, chapter, reached, seconds, now) {
+        match reading::record(
+            &home,
+            &e.corpus,
+            words,
+            book,
+            chapter,
+            reached,
+            seconds,
+            now,
+            crate::dwell::reader_rate(),
+        ) {
             Ok(recorded) => {
                 if recorded.completed {
                     e.note_read(&recorded.book, recorded.chapter, &reading::day_of(now), recorded.first_pass);

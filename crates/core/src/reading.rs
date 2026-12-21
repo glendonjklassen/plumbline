@@ -11,7 +11,18 @@ use crate::Error;
 
 pub const FORMAT: &str = "plumbline-reading-v1";
 
-pub const READING_WORDS_PER_MINUTE: f32 = 700.0;
+pub const FILE_WORDS_PER_MINUTE: f32 = 700.0;
+
+pub const DEFAULT_WORDS_PER_MINUTE: u32 = 300;
+
+pub const SLOWEST_WORDS_PER_MINUTE: u32 = 100;
+
+pub const FASTEST_WORDS_PER_MINUTE: u32 = 1000;
+
+pub fn words_per_minute(setting: u32) -> f32 {
+    let chosen = if setting == 0 { DEFAULT_WORDS_PER_MINUTE } else { setting };
+    chosen.clamp(SLOWEST_WORDS_PER_MINUTE, FASTEST_WORDS_PER_MINUTE) as f32
+}
 
 pub const COMPLETE_AT: f32 = 0.85;
 
@@ -30,6 +41,12 @@ pub const IDLE_SECONDS: f32 = 120.0;
 pub struct Spec {
     #[serde(rename = "wordsPerMinute")]
     pub words_per_minute: f32,
+    #[serde(rename = "defaultWordsPerMinute")]
+    pub default_words_per_minute: u32,
+    #[serde(rename = "slowestWordsPerMinute")]
+    pub slowest_words_per_minute: u32,
+    #[serde(rename = "fastestWordsPerMinute")]
+    pub fastest_words_per_minute: u32,
     #[serde(rename = "completeAt")]
     pub complete_at: f32,
     #[serde(rename = "freshDays")]
@@ -44,9 +61,12 @@ pub struct Spec {
     pub idle_seconds: f32,
 }
 
-pub fn spec() -> Spec {
+pub fn spec(words_per_minute: f32) -> Spec {
     Spec {
-        words_per_minute: READING_WORDS_PER_MINUTE,
+        words_per_minute,
+        default_words_per_minute: DEFAULT_WORDS_PER_MINUTE,
+        slowest_words_per_minute: SLOWEST_WORDS_PER_MINUTE,
+        fastest_words_per_minute: FASTEST_WORDS_PER_MINUTE,
         complete_at: COMPLETE_AT,
         fresh_days: FRESH_DAYS,
         stale_days: STALE_DAYS,
@@ -303,7 +323,7 @@ fn reached_end(corpus: &Corpus, book: &str, chapter: u16, reached: u16) -> bool 
 }
 
 pub fn seconds_for_words(words: u32) -> f32 {
-    words as f32 * 60.0 / READING_WORDS_PER_MINUTE
+    words as f32 * 60.0 / FILE_WORDS_PER_MINUTE
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -356,7 +376,7 @@ fn pass_pct(corpus: &Corpus, book: &str, r: &ChapterReading, words: u32) -> f32 
     if words == 0 {
         return 0.0;
     }
-    let covered: f32 = pass_seconds(corpus, book, r).iter().sum::<f32>() * READING_WORDS_PER_MINUTE / 60.0;
+    let covered: f32 = pass_seconds(corpus, book, r).iter().sum::<f32>() * FILE_WORDS_PER_MINUTE / 60.0;
     (covered / words as f32).clamp(0.0, 1.0)
 }
 
@@ -826,6 +846,7 @@ pub struct Span {
 #[derive(Clone, Debug, Default)]
 pub struct DwellTracker {
     owner: Option<(String, u16)>,
+    finished: Option<(String, u16)>,
     reached: u16,
     on_screen: f32,
     since_input: f32,
@@ -853,6 +874,13 @@ impl DwellTracker {
         interacted: bool,
         step: f32,
     ) -> Option<DwellReport> {
+        if let Some((book, chapter)) = self.finished.as_ref() {
+            match target {
+                Some((b, c)) if b == book && c == *chapter => return None,
+                Some(_) => self.finished = None,
+                None => {}
+            }
+        }
         let reached = last;
         let step = if step.is_finite() { step.clamp(0.0, MAX_STEP_SECONDS) } else { 0.0 };
         let same = match (self.owner.as_ref(), target) {
@@ -897,6 +925,13 @@ impl DwellTracker {
         (self.pending >= TICK_SECONDS).then(|| self.bank()).flatten()
     }
 
+    pub fn finish(&mut self, book: &str, chapter: u16) {
+        self.finished = Some((book.to_string(), chapter));
+        self.owner = None;
+        self.pending = 0.0;
+        self.spans.clear();
+    }
+
     pub fn stop(&mut self) -> Option<DwellReport> {
         self.tick(None, 0, false, 0.0)
     }
@@ -933,10 +968,21 @@ pub fn record(
     reached: u16,
     seconds: f32,
     now: &str,
+    words_per_minute: f32,
 ) -> Result<Recorded, Error> {
-    record_spans(home, corpus, words, book, chapter, &[Span { first: 0, last: reached, seconds }], now)
+    record_spans(
+        home,
+        corpus,
+        words,
+        book,
+        chapter,
+        &[Span { first: 0, last: reached, seconds }],
+        now,
+        words_per_minute,
+    )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn record_spans(
     home: impl AsRef<Path>,
     corpus: &Corpus,
@@ -945,7 +991,9 @@ pub fn record_spans(
     chapter: u16,
     spans: &[Span],
     now: &str,
+    words_per_minute: f32,
 ) -> Result<Recorded, Error> {
+    let on_file = words_per_minute / FILE_WORDS_PER_MINUTE;
     let reached = spans.iter().map(|s| s.last).max().unwrap_or(0);
     let seconds: f32 = spans.iter().map(|s| s.seconds.max(0.0)).sum();
     let mut list = load_book(&home, book)?;
@@ -966,7 +1014,7 @@ pub fn record_spans(
     for s in spans {
         let from = if s.first == 0 { 0 } else { verses_through(&numbers, s.first.saturating_sub(1)) };
         let through = if s.first == 0 { rec.reached } else { s.last };
-        spend(&mut secs, &needs, from, verses_through(&numbers, through), s.seconds.max(0.0));
+        spend(&mut secs, &needs, from, verses_through(&numbers, through), s.seconds.max(0.0) * on_file);
     }
     rec.per_verse = secs
         .iter()
@@ -1134,7 +1182,7 @@ mod tests {
         let c = toy();
         let w = ChapterWords::build(&c);
         let home = scratch("scroll-only");
-        let r = record(&home, &c, &w, "Gen", 1, 5, 0.0, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 5, 0.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert_eq!(r.pct, 0.0, "flipping through must credit nothing");
         assert!(!r.completed);
         let _ = std::fs::remove_dir_all(&home);
@@ -1145,7 +1193,7 @@ mod tests {
         let c = toy();
         let w = ChapterWords::build(&c);
         let home = scratch("dwell-only");
-        let r = record(&home, &c, &w, "Gen", 1, 1, 3600.0, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 1, 3600.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!((r.pct - 0.2).abs() < 1e-6, "capped by how far you got, got {}", r.pct);
         assert!(!r.completed);
         let _ = std::fs::remove_dir_all(&home);
@@ -1156,10 +1204,10 @@ mod tests {
         let c = toy();
         let w = ChapterWords::build(&c);
         let home = scratch("complete");
-        let r = record(&home, &c, &w, "Gen", 1, 4, 60.0, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 4, 60.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!((r.pct - 0.8).abs() < 1e-6);
         assert!(!r.completed, "80% is short of the bar");
-        let r = record(&home, &c, &w, "Gen", 1, 5, 1.0, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 5, 1.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(r.completed);
         assert_eq!(r.pct, 1.0);
         assert_eq!(r.last_read.as_deref(), Some("2026-07-28"));
@@ -1176,7 +1224,7 @@ mod tests {
         let c = toy();
         let w = ChapterWords::build(&c);
         let home = scratch("generous");
-        let r = record(&home, &c, &w, "Gen", 1, 5, seconds_for_words(9), NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 5, seconds_for_words(9), NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(r.completed, "clearing COMPLETE_AT at the bottom is a full read");
         assert_eq!(r.pct, 1.0);
         let _ = std::fs::remove_dir_all(&home);
@@ -1194,11 +1242,11 @@ mod tests {
         let w = ChapterWords::build(&c);
         let home = scratch("no-bottom");
 
-        let r = record(&home, &c, &w, "Gen", 1, 2, 3600.0, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 2, 3600.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(!r.completed, "the last verse was never reached");
         assert!((r.pct - 0.95).abs() < 1e-6, "still an honest partial, got {}", r.pct);
 
-        let r = record(&home, &c, &w, "Gen", 1, 3, 0.0, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 3, 0.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(r.completed, "reaching the bottom completes the banked pass");
         assert_eq!(r.pct, 1.0);
         let _ = std::fs::remove_dir_all(&home);
@@ -1218,7 +1266,7 @@ mod tests {
         let w = ChapterWords::build(&c);
         let home = scratch("fast-read");
         let wall = 295.0 * 60.0 / 600.0;
-        let r = record(&home, &c, &w, "Gen", 1, 5, wall, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 1, 5, wall, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(r.completed, "a 600 wpm read that reached the end is a read, got pct {}", r.pct);
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1230,14 +1278,14 @@ mod tests {
         let home = scratch("accumulate");
         let third = seconds_for_words(20) / 3.0;
         for (reached, secs) in [(1u16, third), (2, third)] {
-            let r = record(&home, &c, &w, "Gen", 2, reached, secs, NOW).unwrap();
+            let r = record(&home, &c, &w, "Gen", 2, reached, secs, NOW, FILE_WORDS_PER_MINUTE).unwrap();
             assert!(!r.completed, "two thirds of the words is short of the bar");
         }
         let (store, _) = load(&home);
         let rec = &store["Gen"][0];
         assert!((rec.dwell - third * 2.0).abs() < 1e-3, "seconds carry over between calls");
         assert_eq!(rec.reached, 2);
-        let r = record(&home, &c, &w, "Gen", 2, 2, third, NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 2, 2, third, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(r.completed);
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1248,8 +1296,8 @@ mod tests {
         let w = ChapterWords::build(&c);
         let home = scratch("high-water");
         let sip = seconds_for_words(2);
-        let a = record(&home, &c, &w, "Gen", 1, 5, sip, NOW).unwrap();
-        let b = record(&home, &c, &w, "Gen", 1, 1, sip, NOW).unwrap();
+        let a = record(&home, &c, &w, "Gen", 1, 5, sip, NOW, FILE_WORDS_PER_MINUTE).unwrap();
+        let b = record(&home, &c, &w, "Gen", 1, 1, sip, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(!a.completed && !b.completed, "the pass must stay open for this to mean anything");
         let (store, _) = load(&home);
         assert_eq!(store["Gen"][0].reached, 5, "scrolling back up keeps the ground gained");
@@ -1262,7 +1310,7 @@ mod tests {
         let w = ChapterWords::build(&c);
         let home = scratch("just-read");
 
-        let r = record(&home, &c, &w, "Gen", 2, 1, seconds_for_words(10), NOW).unwrap();
+        let r = record(&home, &c, &w, "Gen", 2, 1, seconds_for_words(10), NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(!r.completed, "half of Gen 2 is short of the bar");
         let (store, _) = load(&home);
         let ch = &book_chapters(&c, &w, &store, "Gen", NOW)[1];
@@ -1430,9 +1478,9 @@ mod tests {
         let w = ChapterWords::build(&c);
         let home = scratch("count");
         for _ in 0..2 {
-            assert!(record(&home, &c, &w, "Gen", 3, 1, 60.0, NOW).unwrap().completed);
+            assert!(record(&home, &c, &w, "Gen", 3, 1, 60.0, NOW, FILE_WORDS_PER_MINUTE).unwrap().completed);
         }
-        record(&home, &c, &w, "Gen", 3, 1, 0.1, NOW).unwrap();
+        record(&home, &c, &w, "Gen", 3, 1, 0.1, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         mark_read(&home, "Gen", 3, "2026-05-04").unwrap();
         mark_read(&home, "Gen", 3, "2026-05-04").unwrap();
         let (store, _) = load(&home);
@@ -1522,7 +1570,7 @@ mod tests {
         assert_eq!(ch.heat.pct, 1.0);
         assert_eq!(ch.heat.last_read.as_deref(), Some("2026-05-04"), "day only, no clock");
 
-        record(&home, &c, &w, "Gen", 1, 2, 1.0, NOW).unwrap();
+        record(&home, &c, &w, "Gen", 1, 2, 1.0, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         mark_read(&home, "Gen", 1, "2026-06-01").unwrap();
         let (store, _) = load(&home);
         let rec = store["Gen"].iter().find(|r| r.chapter == 1).unwrap();
@@ -1592,7 +1640,7 @@ mod tests {
             assert!(load_book(&home, "Gen").is_err(), "must not read as no history: {content}");
 
             let refusals = [
-                record(&home, &c, &w, "Gen", 1, 5, 60.0, NOW).err(),
+                record(&home, &c, &w, "Gen", 1, 5, 60.0, NOW, FILE_WORDS_PER_MINUTE).err(),
                 mark_read(&home, "Gen", 1, "2026-05-04").err(),
                 forget(&home, "Gen", 1).err(),
             ];
@@ -1872,7 +1920,7 @@ mod tests {
         assert_eq!(l["2026-01-12"], DayCount { words: 10, chapters: 1 });
         assert_eq!(l["2026-01-10"], DayCount { words: 30, chapters: 2 }, "the earlier read of Gen 1 stays");
 
-        record(&home, &c, &w, "Gen", 3, 1, 60.0, "2026-01-13T09:00:00Z").unwrap();
+        record(&home, &c, &w, "Gen", 3, 1, 60.0, "2026-01-13T09:00:00Z", FILE_WORDS_PER_MINUTE).unwrap();
         assert_eq!(ledger(&home, &w)["2026-01-13"], DayCount { words: 5, chapters: 1 });
 
         forget_counted(&home, &w, "Gen", 1).unwrap();
@@ -1965,14 +2013,14 @@ mod tests {
         let w = ChapterWords::build(&c);
         let home = scratch("last-screen");
         let hour = [Span { first: 4, last: 5, seconds: 3600.0 }];
-        let r = record_spans(&home, &c, &w, "Gen", 1, &hour, NOW).unwrap();
+        let r = record_spans(&home, &c, &w, "Gen", 1, &hour, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!((r.pct - 0.4).abs() < 1e-6, "verses 4 and 5 of five, got {}", r.pct);
         assert!(!r.completed, "the bottom was reached but the chapter was not read");
         let (store, _) = load(&home);
         assert_eq!(store["Gen"][0].per_verse, vec![0, 0, 0, 1000, 1000]);
 
         let rest = [Span { first: 1, last: 3, seconds: seconds_for_words(6) }];
-        let r = record_spans(&home, &c, &w, "Gen", 1, &rest, NOW).unwrap();
+        let r = record_spans(&home, &c, &w, "Gen", 1, &rest, NOW, FILE_WORDS_PER_MINUTE).unwrap();
         assert!(r.completed);
         let (store, _) = load(&home);
         assert!(store["Gen"][0].per_verse.is_empty(), "a finished pass keeps no verses");
@@ -1984,9 +2032,17 @@ mod tests {
         let c = toy();
         let w = ChapterWords::build(&c);
         let home = scratch("part-verse");
-        let r =
-            record_spans(&home, &c, &w, "Gen", 1, &[Span { first: 2, last: 4, seconds: seconds_for_words(3) }], NOW)
-                .unwrap();
+        let r = record_spans(
+            &home,
+            &c,
+            &w,
+            "Gen",
+            1,
+            &[Span { first: 2, last: 4, seconds: seconds_for_words(3) }],
+            NOW,
+            FILE_WORDS_PER_MINUTE,
+        )
+        .unwrap();
         assert!((r.pct - 0.3).abs() < 1e-6, "got {}", r.pct);
         let (store, _) = load(&home);
         assert_eq!(store["Gen"][0].per_verse, vec![0, 1000, 500]);
@@ -2003,16 +2059,24 @@ mod tests {
         write_book(&home, "Gen", std::slice::from_ref(&old)).unwrap();
         assert!((pass_pct(&c, "Gen", &old, 10) - 0.4).abs() < 1e-6, "verses 1 and 2, as that build had it");
 
-        let r =
-            record_spans(&home, &c, &w, "Gen", 1, &[Span { first: 4, last: 5, seconds: seconds_for_words(2) }], NOW)
-                .unwrap();
+        let r = record_spans(
+            &home,
+            &c,
+            &w,
+            "Gen",
+            1,
+            &[Span { first: 4, last: 5, seconds: seconds_for_words(2) }],
+            NOW,
+            FILE_WORDS_PER_MINUTE,
+        )
+        .unwrap();
         assert!((r.pct - 0.6).abs() < 1e-6, "got {}", r.pct);
         let (store, _) = load(&home);
         let rec = &store["Gen"][0];
         assert_eq!(rec.per_verse, vec![1000, 1000, 0, 1000]);
 
         let by_the_old_rule =
-            (words_through(&c, "Gen", 1, rec.reached) as f32).min(rec.dwell * READING_WORDS_PER_MINUTE / 60.0) / 10.0;
+            (words_through(&c, "Gen", 1, rec.reached) as f32).min(rec.dwell * FILE_WORDS_PER_MINUTE / 60.0) / 10.0;
         assert!((by_the_old_rule - 0.6).abs() < 1e-4, "got {by_the_old_rule}");
 
         let mut theirs = rec.clone();
@@ -2039,5 +2103,143 @@ mod tests {
             vec![Span { first: 1, last: 3, seconds: 10.0 }, Span { first: 3, last: 5, seconds: 5.0 }]
         );
         assert_eq!((out[0].reached, out[0].seconds), (5, 15.0));
+    }
+
+    const PSALM_ONE: [usize; 6] = [35, 18, 33, 12, 15, 17];
+
+    fn psalm_one() -> Corpus {
+        let mut lines = vec![serde_json::to_string(&corpus::corpus_header(canon::TOKENIZATION_VERSION, 6)).unwrap()];
+        for (i, words) in PSALM_ONE.iter().enumerate() {
+            lines.push(verse("Ps", 1, i as u16 + 1, *words));
+        }
+        corpus::from_str(&lines.join("\n")).unwrap()
+    }
+
+    struct Sitting {
+        home: PathBuf,
+        corpus: Corpus,
+        words: ChapterWords,
+        tracker: DwellTracker,
+        rate: f32,
+        last: Option<Recorded>,
+    }
+
+    impl Sitting {
+        fn at(tag: &str, rate: f32) -> Self {
+            let corpus = psalm_one();
+            let words = ChapterWords::build(&corpus);
+            Self { home: scratch(tag), corpus, words, tracker: DwellTracker::default(), rate, last: None }
+        }
+
+        fn take(&mut self, report: Option<DwellReport>) {
+            let Some(r) = report else { return };
+            let out = record_spans(&self.home, &self.corpus, &self.words, &r.book, r.chapter, &r.spans, NOW, self.rate)
+                .unwrap();
+            if out.completed {
+                self.tracker.finish(&out.book, out.chapter);
+            }
+            self.last = Some(out);
+        }
+
+        fn read(&mut self, seconds: u32) {
+            for _ in 0..seconds {
+                let report = self.tracker.tick_span(Some(("Ps", 1)), 1, 6, true, 1.0);
+                self.take(report);
+            }
+        }
+
+        fn panel_open(&mut self, seconds: u32) {
+            for _ in 0..seconds {
+                let report = self.tracker.tick_span(None, 0, 0, true, 1.0);
+                self.take(report);
+            }
+        }
+
+        fn leave(&mut self) {
+            let report = self.tracker.stop();
+            self.take(report);
+        }
+
+        fn reads(&self) -> u32 {
+            load(&self.home).0.get("Ps").and_then(|l| l.iter().find(|r| r.chapter == 1)).map_or(0, |r| r.times_read())
+        }
+
+        fn day(&self) -> DayCount {
+            ledger(&self.home, &self.words).get("2026-07-28").copied().unwrap_or_default()
+        }
+    }
+
+    impl Drop for Sitting {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.home);
+        }
+    }
+
+    #[test]
+    fn fifty_one_seconds_on_a_short_psalm_is_one_read_of_its_words() {
+        let mut s = Sitting::at("psalm-51", words_per_minute(0));
+        s.read(51);
+        s.leave();
+        assert_eq!(s.reads(), 1);
+        assert_eq!(s.day(), DayCount { words: 130, chapters: 1 });
+    }
+
+    #[test]
+    fn a_faster_reader_completes_the_same_chapter_in_proportionally_less_time() {
+        let seconds_to_complete = |tag: &str, rate: f32| {
+            (1..200u32)
+                .find(|t| {
+                    let mut s = Sitting::at(&format!("{tag}-{t}"), rate);
+                    let span = [Span { first: 1, last: 6, seconds: *t as f32 }];
+                    record_spans(&s.home, &s.corpus, &s.words, "Ps", 1, &span, NOW, rate).unwrap().completed && {
+                        s.last = None;
+                        true
+                    }
+                })
+                .unwrap()
+        };
+        let slow = seconds_to_complete("rate-default", words_per_minute(0));
+        let fast = seconds_to_complete("rate-700", words_per_minute(700));
+        assert_eq!(slow, 23, "111 of 130 words at 300 words a minute");
+        assert_eq!(fast, 10, "111 of 130 words at 700 words a minute");
+    }
+
+    #[test]
+    fn ten_minutes_left_open_is_one_read() {
+        let mut s = Sitting::at("left-open", words_per_minute(0));
+        s.read(600);
+        s.leave();
+        assert_eq!(s.reads(), 1);
+        assert_eq!(s.day(), DayCount { words: 130, chapters: 1 });
+
+        s.read(60);
+        s.leave();
+        assert_eq!(s.reads(), 1, "the clock stopping is not leaving the chapter");
+
+        let elsewhere = s.tracker.tick_span(Some(("Ps", 2)), 1, 1, true, 1.0);
+        s.take(elsewhere);
+        s.read(60);
+        s.leave();
+        assert_eq!(s.reads(), 2, "left for another chapter and reopened, it is read again");
+    }
+
+    #[test]
+    fn seconds_with_the_study_panel_open_credit_nothing() {
+        let mut s = Sitting::at("panel", words_per_minute(0));
+        s.read(10);
+        s.panel_open(600);
+        s.read(10);
+        s.leave();
+        assert_eq!(s.reads(), 0, "ten minutes with the chapter behind the panel would have read it");
+        let pct = s.last.as_ref().map_or(0.0, |r| r.pct);
+        assert!((pct - 90.0 / 130.0).abs() < 0.02, "two stretches of nine counted seconds, got {pct}");
+    }
+
+    #[test]
+    fn the_reading_speed_setting_is_held_to_its_bounds() {
+        assert_eq!(words_per_minute(0), 300.0);
+        assert_eq!(words_per_minute(450), 450.0);
+        assert_eq!(words_per_minute(5), 100.0);
+        assert_eq!(words_per_minute(90_000), 1000.0);
     }
 }

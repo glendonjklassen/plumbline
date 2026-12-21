@@ -102,11 +102,21 @@ guidance lives.
   those verses in order, each up to the time its words take at the reading
   rate; time beside verses already read is credited to nothing. A pass
   completes at 85% of the chapter's words with its last verse reached.
+- The reading rate is 300 words a minute (`reading::DEFAULT_WORDS_PER_MINUTE`)
+  unless `config.readingWordsPerMinute` sets another; absent or 0 is the
+  default, and `reading::words_per_minute` holds it to its bounds. The core
+  reads the setting and the shell only shows the field. On file, `dwell` stays
+  in seconds at 700 words a minute (`reading::FILE_WORDS_PER_MINUTE`) and
+  `perVerse` in thousandths, so a change of rate rewrites no record and an
+  older build reads the same coverage.
+- One completed pass per visit: after a pass completes, the tracker credits
+  that chapter nothing more until another chapter has been shown
+  (`DwellTracker::finish`). The clock stopping is not leaving.
 - The tracker's refusals: a grace window before anything accrues (refunded
   once survived), an idle cutoff, and nothing on screen stops the clock and
   banks the tail. A late sample credits at most a few seconds. Only the first
-  pane is tracked, and nothing while a dialog, Present, a map or the concept
-  study is up.
+  pane is tracked, and nothing while a dialog, Present, a map, the concept
+  study or the study panel is up.
 - On file a chapter's pass is `perVerse` (thousandths of each verse read),
   with `reached` and `dwell` kept in step so a build without `perVerse` reads
   the same coverage. Seconds such a build adds to `dwell` alone, and a pass
