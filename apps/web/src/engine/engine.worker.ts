@@ -108,13 +108,14 @@ interface LayoutReq {
   lineSpacing: number;
   versePerLine: boolean;
   verseNumbers: boolean;
+  chapterLabel?: boolean;
   lang?: string | null;
 }
 
 function layoutChapter(m: LayoutReq): LaidOut | null {
   const key =
     `${m.book} ${m.chapter}|${m.lang ?? ""}|${readerFontToken()}|${m.font}|${m.width}|` +
-    `${m.lineSpacing}|${m.versePerLine}|${m.verseNumbers}|${akjvOn}`;
+    `${m.lineSpacing}|${m.versePerLine}|${m.verseNumbers}|${m.chapterLabel === true}|${akjvOn}`;
   const hit = turnCache.get(key);
   if (hit) {
     turnCache.delete(key);
@@ -138,6 +139,7 @@ function layoutChapter(m: LayoutReq): LaidOut | null {
     paraSpacing: lineHeight * 0.45,
     versePerLine: m.versePerLine,
     verseNumbers: m.verseNumbers,
+    chapterLabel: m.chapterLabel === true,
   };
   const t1 = performance.now();
   const crossings0 = PERF ? booted!.wasm.measureCalls() : 0;

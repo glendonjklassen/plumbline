@@ -55,9 +55,20 @@
         return p ? { book: p.book, chapter: p.chapter } : null;
       },
       onScreen: () => s.panes[0]?.onScreen ?? { first: 0, last: 0 },
-      tick: (book, chapter, first, last, step, interacted) =>
+      tick: (book, chapter, first, last, step, interacted, throughChapter, throughVerse) =>
         s.rpc
-          .call("readingTick", book, chapter, last, step, interacted, new Date().toISOString(), first)
+          .call(
+            "readingTick",
+            book,
+            chapter,
+            last,
+            step,
+            interacted,
+            new Date().toISOString(),
+            first,
+            throughChapter,
+            throughVerse,
+          )
           .catch(() => null),
       onCompleted: (book, chapter) => (s.readJust = { book, chapter, at: performance.now() }),
     }),

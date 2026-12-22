@@ -45,10 +45,31 @@
   let cssW = $state(0);
   let cssH = $state(0);
 
-  let items = $state.raw<readonly LayoutItem[]>([]);
+  interface Laid {
+    items: LayoutItem[];
+    height: number;
+    rtl?: boolean;
+  }
+  interface Segment {
+    readonly chapter: number;
+    readonly items: readonly LayoutItem[];
+    readonly height: number;
+    readonly top: number;
+    readonly lastLineTop: number;
+  }
+  function segment(chapter: number, raw: Laid, top: number): Segment {
+    let lastLineTop = 0;
+    for (const it of raw.items) if (it.kind === "word" && it.y > lastLineTop) lastLineTop = it.y;
+    return { chapter, items: raw.items, height: raw.height, top, lastLineTop: lastLineTop || raw.height };
+  }
+
+  let segs = $state.raw<readonly Segment[]>([]);
   let itemsRtl = $state(false);
-  let contentH = $state(0);
-  let shownKey = "";
+  let targetChapter = $state(0);
+  const contentH = $derived(segs.length ? segs[segs.length - 1].top + segs[segs.length - 1].height : 0);
+  const current = $derived(segs.find((g) => g.chapter === pane.chapter) ?? null);
+  const items = $derived(current?.items ?? []);
+  const continuous = $derived(s.config.continuousScroll === true);
 
   const fontPx = $derived(Number(s.config.bodySize ?? 20));
   const sideMargin = $derived.by(() => {
@@ -62,110 +83,217 @@
   );
   const addedItalics = $derived(s.config.addedItalics !== false);
   const columnWidth = $derived(Math.max(120, Math.min(cssW - 2 * sideMargin, MAX_COLUMN)));
+  const PARAGRAPH_SPACING = 0.45;
+  const chapterGap = $derived(Math.round((segs[0]?.items[0]?.h ?? fontPx * lineSpacing) * PARAGRAPH_SPACING));
   const marginX = $derived(Math.max(sideMargin, (cssW - columnWidth) / 2));
 
   const toc = $derived(s.q("toc"));
   const bookName = $derived(toc?.books?.find((b) => b.id === pane.book)?.name ?? pane.book);
 
+  type ChapterVerses = Map<number, Set<number>>;
+  function mark(into: ChapterVerses, chapter: number, verse: number): void {
+    const set = into.get(chapter);
+    if (set) set.add(verse);
+    else into.set(chapter, new Set([verse]));
+  }
+  function markRef(into: ChapterVerses, book: string, ref: unknown): void {
+    if (typeof ref !== "string" || !ref.startsWith(`${book} `)) return;
+    const colon = ref.lastIndexOf(":");
+    const chapter = Number(ref.slice(book.length + 1, colon));
+    const verse = Number(ref.slice(colon + 1));
+    if (colon > 0 && chapter > 0 && verse > 0) mark(into, chapter, verse);
+  }
+
   const weaveDots = $derived.by(() => {
     void s.studyEpoch;
-    const set = new Set<number>();
+    const out: ChapterVerses = new Map();
     for (const p of s.q("linkPairs")?.pairs ?? []) {
-      if (p.aBook === pane.book && p.aChapter === pane.chapter) set.add(p.aVerse);
-      if (p.bBook === pane.book && p.bChapter === pane.chapter) set.add(p.bVerse);
+      if (p.aBook === pane.book) mark(out, p.aChapter, p.aVerse);
+      if (p.bBook === pane.book) mark(out, p.bChapter, p.bVerse);
     }
-    return set;
+    return out;
   });
-
-  const verseNumOf = (refKey: string) => Number(refKey.slice(refKey.lastIndexOf(":") + 1)) || 0;
 
   const noteVerses = $derived.by(() => {
     void s.studyEpoch;
-    const prefix = `${pane.book} ${pane.chapter}:`;
-    const set = new Set<number>();
-    for (const n of s.q("userNotes")?.notes ?? [])
-      if (n.verse.startsWith(prefix)) set.add(verseNumOf(n.verse));
-    return set;
+    const out: ChapterVerses = new Map();
+    for (const n of s.q("userNotes")?.notes ?? []) markRef(out, pane.book, n.verse);
+    return out;
   });
 
   const taggedVerses = $derived.by(() => {
     void s.studyEpoch;
-    const set = new Set<number>();
-    if (s.config.glowTagged !== true) return set;
-    const prefix = `${pane.book} ${pane.chapter}:`;
+    const out: ChapterVerses = new Map();
+    if (s.config.glowTagged !== true) return out;
     for (const tag of s.q("tags")?.tags ?? [])
-      for (const m of tag.members ?? [])
-        if (m.kind === "verse" && typeof m.verse === "string" && m.verse.startsWith(prefix)) set.add(verseNumOf(m.verse));
-    return set;
+      for (const m of tag.members ?? []) if (m.kind === "verse") markRef(out, pane.book, m.verse);
+    return out;
   });
 
   const memorizedVerses = $derived.by(() => {
     void s.studyEpoch;
-    const set = new Set<number>();
-    if (s.config.glowMemorizedOff === true) return set;
-    const prefix = `${pane.book} ${pane.chapter}:`;
-    for (const v of s.q("memoryCoverage", dayStamp())?.verses ?? [])
-      if (typeof v.ref === "string" && v.ref.startsWith(prefix)) set.add(verseNumOf(v.ref));
-    return set;
+    const out: ChapterVerses = new Map();
+    if (s.config.glowMemorizedOff === true) return out;
+    for (const v of s.q("memoryCoverage", dayStamp())?.verses ?? []) markRef(out, pane.book, v.ref);
+    return out;
   });
 
   const glowVerses = $derived.by(() => {
-    const map = new Map<number, string | null>();
-    if (s.config.glowNotesOff !== true) {
-      const c = s.glowColorOf(s.resolvedTheme, "notes") ?? null;
-      for (const v of noteVerses) map.set(v, c);
-    }
-    const c = s.glowColorOf(s.resolvedTheme, "tagged") ?? null;
-    for (const v of taggedVerses) map.set(v, c);
-    const m = s.glowColorOf(s.resolvedTheme, "memorized") ?? null;
-    for (const v of memorizedVerses) map.set(v, m);
-    return map;
+    const out = new Map<number, Map<number, string | null>>();
+    const light = (from: ChapterVerses, color: string | null): void => {
+      for (const [chapter, verses] of from) {
+        const lit = out.get(chapter) ?? new Map<number, string | null>();
+        for (const v of verses) lit.set(v, color);
+        out.set(chapter, lit);
+      }
+    };
+    if (s.config.glowNotesOff !== true) light(noteVerses, s.glowColorOf(s.resolvedTheme, "notes") ?? null);
+    light(taggedVerses, s.glowColorOf(s.resolvedTheme, "tagged") ?? null);
+    light(memorizedVerses, s.glowColorOf(s.resolvedTheme, "memorized") ?? null);
+    return out;
   });
   const glowStrong = $derived(s.config.glowStrength === "high");
 
   const shownWeaveDots = $derived(s.config.weaveDotsOff === true ? undefined : weaveDots);
 
-  let layoutSeq = 0;
+  const layoutCfg = $derived({
+    font: fontPx,
+    width: columnWidth,
+    lineSpacing,
+    versePerLine,
+    verseNumbers,
+    chapterLabel: continuous,
+    lang: pane.lang,
+  });
+
+  const SCROLL_IDLE_MS = 140;
+  let gen = 0;
+  let shownPlace = "";
+  let shownChapter = 0;
+  let shownCfg = "";
+  let shownNav = 0;
+  let shownContinuous = false;
+  let anchorPending = false;
+  let loadingNext = false;
+  let loadingPrev = false;
+  let heldPrev: { gen: number; chapter: number; raw: Laid } | null = null;
+  let prevTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastScrollAt = 0;
+
   $effect(() => {
     if (!pane || cssW <= 0) return;
     if (pane.lang && (pane.langLoading || pane.langError)) return;
-    void s.layoutEpoch;
-    const seq = ++layoutSeq;
-    const key = `${pane.book} ${pane.chapter} ${pane.lang ?? ""}`;
-    if (key !== shownKey) {
-      untrack(() => {
-        shownKey = key;
-        items = [];
+    const cfg = layoutCfg;
+    const cfgKey = `${s.layoutEpoch}|${Object.values(cfg).join("|")}`;
+    const place = `${pane.book} ${pane.lang ?? ""}`;
+    const nav = continuous ? (pane.nav ?? 0) : 0;
+    const { book, chapter } = pane;
+    untrack(() => {
+      const navigated =
+        place !== shownPlace || chapter !== shownChapter || (continuous === shownContinuous && nav !== shownNav);
+      if (!navigated && cfgKey === shownCfg) return;
+      shownPlace = place;
+      shownChapter = chapter;
+      shownCfg = cfgKey;
+      shownNav = nav;
+      shownContinuous = continuous;
+      if (navigated) {
+        segs = [];
         itemsRtl = false;
-        contentH = 0;
-        s.paneVerseGeom[paneIdx] = new Map();
-      });
-    }
-    resizeProbe.requests++;
-    if (resizeProbe.firstRequestTimerFires === null)
-      resizeProbe.firstRequestTimerFires = resizeProbe.timerFires;
-    s.rpc
-      .layout(pane.book, pane.chapter, {
-        font: fontPx,
-        width: columnWidth,
-        lineSpacing,
-        versePerLine,
-        verseNumbers,
-        lang: pane.lang,
-      })
-      .then((raw: { items: LayoutItem[]; height: number; rtl?: boolean } | null) => {
-        if (seq !== layoutSeq || !raw) return;
-        items = raw.items;
+        targetChapter = chapter;
+      }
+      const seq = ++gen;
+      anchorPending = true;
+      loadingNext = false;
+      loadingPrev = false;
+      heldPrev = null;
+      resizeProbe.requests++;
+      if (resizeProbe.firstRequestTimerFires === null)
+        resizeProbe.firstRequestTimerFires = resizeProbe.timerFires;
+      void s.rpc.layout(book, chapter, cfg).then((raw: Laid | null) => {
+        if (seq !== gen) return;
+        anchorPending = false;
+        if (!raw) return;
+        const shifted = segs.find((g) => g.chapter === chapter)?.top ?? 0;
+        segs = [segment(chapter, raw, 0)];
         itemsRtl = raw.rtl === true;
-        contentH = raw.height;
-        const geom = new Map<number, { y: number; h: number }>();
-        for (const it of raw.items)
-          if (it.kind === "verseNumber" && it.verseNumber !== null && !geom.has(it.verseNumber))
-            geom.set(it.verseNumber, { y: it.y, h: it.h });
-        s.paneVerseGeom[paneIdx] = geom;
-        untrack(clampScroll);
-        untrack(prefetchNeighbours);
+        if (shifted > 0) pane.scrollY = Math.max(0, pane.scrollY - shifted);
+        clampScroll();
+        if (!continuous) prefetchNeighbours();
       });
+    });
+  });
+
+  $effect(() => {
+    const here = current;
+    const geom = new Map<number, { y: number; h: number }>();
+    for (const it of here?.items ?? [])
+      if (it.kind === "verseNumber" && it.verseNumber !== null && !geom.has(it.verseNumber))
+        geom.set(it.verseNumber, { y: here!.top + it.y, h: it.h });
+    s.paneVerseGeom[paneIdx] = geom;
+  });
+
+  function extend(): void {
+    if (!continuous || anchorPending || !segs.length || cssH <= 0) return;
+    const count = s.chapterCount(pane.book);
+    const first = segs[0];
+    const last = segs[segs.length - 1];
+    if (!loadingNext && last.chapter < count && contentH - (pane.scrollY + cssH) < 2 * cssH) {
+      loadingNext = true;
+      fetchNeighbour(last.chapter + 1, 1);
+    }
+    if (!loadingPrev && first.chapter > 1 && pane.scrollY < 2 * cssH) {
+      loadingPrev = true;
+      fetchNeighbour(first.chapter - 1, -1);
+    }
+  }
+
+  function fetchNeighbour(chapter: number, dir: -1 | 1): void {
+    const seq = gen;
+    void s.rpc.layout(pane.book, chapter, layoutCfg).then((raw: Laid | null) => {
+      if (seq !== gen) return;
+      if (dir > 0) {
+        loadingNext = false;
+        const last = segs[segs.length - 1];
+        if (!raw || last?.chapter !== chapter - 1) return;
+        segs = [...segs, segment(chapter, raw, last.top + last.height + chapterGap)];
+        return;
+      }
+      if (!raw) {
+        loadingPrev = false;
+        return;
+      }
+      heldPrev = { gen: seq, chapter, raw };
+      placePrev();
+    });
+  }
+
+  function placePrev(): void {
+    if (prevTimer) clearTimeout(prevTimer);
+    prevTimer = null;
+    const held = heldPrev;
+    if (!held || held.gen !== gen) return;
+    const since = performance.now() - lastScrollAt;
+    if (since < SCROLL_IDLE_MS && container.scrollTop > 0) {
+      prevTimer = setTimeout(placePrev, SCROLL_IDLE_MS - since + 10);
+      return;
+    }
+    heldPrev = null;
+    loadingPrev = false;
+    if (segs[0]?.chapter !== held.chapter + 1) return;
+    const shift = held.raw.height + chapterGap;
+    segs = [segment(held.chapter, held.raw, 0), ...segs.map((g) => ({ ...g, top: g.top + shift }))];
+    pane.scrollY += shift;
+  }
+
+  $effect(() => {
+    void segs;
+    void cssH;
+    void pane.scrollY;
+    untrack(extend);
+  });
+  $effect(() => () => {
+    if (prevTimer) clearTimeout(prevTimer);
   });
 
   const mirror = $derived.by(() => {
@@ -186,7 +314,7 @@
   let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
   function prefetchNeighbours(): void {
     if (prefetchTimer) clearTimeout(prefetchTimer);
-    const cfg = { font: fontPx, width: columnWidth, lineSpacing, versePerLine, verseNumbers, lang: pane.lang };
+    const cfg = layoutCfg;
     const { book, chapter } = pane;
     const count = s.chapterCount(book);
     prefetchTimer = setTimeout(() => {
@@ -197,27 +325,43 @@
 
   $effect(() => {
     if (!pane.pendingScroll) return;
-    void items;
+    void segs;
     untrack(() => {
-      const e = pane.targetVerse != null ? verseExtents(items).get(pane.targetVerse) : undefined;
-      if (e) pane.scrollY = Math.max(0, e.top - 8);
+      const g = segs.find((x) => x.chapter === targetChapter);
+      const e = g && pane.targetVerse != null ? verseExtents(g.items).get(pane.targetVerse) : undefined;
+      if (g && e) pane.scrollY = Math.max(0, g.top + e.top - 8);
       clampScroll();
     });
   });
 
   const END_ROOM = 40;
-  const readHere = $derived(
-    paneIdx === 0 && s.readJust?.book === pane.book && s.readJust?.chapter === pane.chapter,
+  const END_BAR = 44;
+  const clearOfBar = $derived(pane.scrollY + cssH - MARGIN - END_BAR);
+  const endsShown = $derived(
+    segs.filter((g) => g.top + g.height <= clearOfBar && g.top + g.height >= pane.scrollY - MARGIN),
   );
-  const nextChapter = $derived.by(() => {
-    const to = s.adjacentChapter(paneIdx, 1);
-    if (!to) return null;
-    const name = toc?.books?.find((b) => b.id === to.book)?.name ?? to.book;
-    return `${name} ${to.chapter}`;
+  const lastChapter = $derived(s.chapterCount(pane.book));
+  const readShown = $derived(
+    paneIdx === 0 &&
+      s.readJust?.book === pane.book &&
+      (continuous
+        ? endsShown.some((g) => g.chapter === s.readJust?.chapter)
+        : s.readJust?.chapter === pane.chapter && contentH <= clearOfBar),
+  );
+  const nextStep = $derived.by(() => {
+    if (!segs.length || contentH > clearOfBar) return null;
+    if (!continuous) {
+      const to = s.adjacentChapter(paneIdx, 1);
+      return to ? { ...to, label: `${s.bookName(to.book)} ${to.chapter}` } : null;
+    }
+    if (segs[segs.length - 1].chapter < lastChapter) return null;
+    const books = toc?.books ?? [];
+    const next = books[books.findIndex((b) => b.id === pane.book) + 1];
+    return next ? { book: next.id, chapter: 1, label: next.name ?? next.id } : null;
   });
 
   const lastLineTop = $derived(
-    items.reduce((m, it) => (it.kind === "word" && it.y > m ? it.y : m), 0) || contentH,
+    segs.length ? segs[segs.length - 1].top + segs[segs.length - 1].lastLineTop : contentH,
   );
   function maxScroll(): number {
     if (s.narrow) return lastLineTop + MARGIN;
@@ -236,6 +380,7 @@
   let programmaticScroll = false;
   function onScroll(): void {
     const top = container.scrollTop;
+    lastScrollAt = performance.now();
     if (programmaticScroll) {
       programmaticScroll = false;
     } else if (Math.abs(top - pane.scrollY) > 0.5) {
@@ -249,26 +394,57 @@
   }
 
   function trackReached(): void {
-    if (!items.length || cssH <= 0) return;
+    if (!segs.length || cssH <= 0) return;
     const top = pane.scrollY - MARGIN;
     const bottom = pane.scrollY + cssH - MARGIN;
-    let deepest = 0;
-    let first = 0;
-    let last = 0;
-    for (const it of items) {
-      if (it.kind !== "word" || it.y + it.h > bottom) continue;
-      const v = it.verse ? Number(it.verse.slice(it.verse.lastIndexOf(":") + 1)) : 0;
-      if (v > deepest) deepest = v;
-      if (!v || it.y < top) continue;
-      if (!first || v < first) first = v;
-      if (v > last) last = v;
+    let upper: { chapter: number; first: number; last: number; deepest: number } | null = null;
+    let lower: { chapter: number; last: number } | null = null;
+    for (const g of segs) {
+      if (g.top > bottom || g.top + g.height < top) continue;
+      if (!continuous && g !== current) continue;
+      let deepest = 0;
+      let first = 0;
+      let last = 0;
+      for (const it of g.items) {
+        if (it.kind !== "word" || g.top + it.y + it.h > bottom) continue;
+        const v = it.verse ? Number(it.verse.slice(it.verse.lastIndexOf(":") + 1)) : 0;
+        if (v > deepest) deepest = v;
+        if (!v || g.top + it.y < top) continue;
+        if (!first || v < first) first = v;
+        if (v > last) last = v;
+      }
+      if (!upper) {
+        if (continuous && !last) continue;
+        upper = { chapter: g.chapter, first, last, deepest };
+      } else if (last) lower = { chapter: g.chapter, last };
     }
-    if (deepest > (pane.reached ?? 0)) pane.reached = deepest;
-    if (first !== pane.onScreen?.first || last !== pane.onScreen?.last) pane.onScreen = { first, last };
+    if (!upper) {
+      if (pane.onScreen?.first || pane.onScreen?.last) pane.onScreen = { first: 0, last: 0 };
+      return;
+    }
+    if (continuous && upper.chapter !== pane.chapter && !anchorPending) {
+      shownChapter = upper.chapter;
+      s.followChapter(paneIdx, upper.chapter);
+    }
+    if (upper.deepest > (pane.reached ?? 0)) pane.reached = upper.deepest;
+    const seen = {
+      first: upper.first,
+      last: upper.last,
+      throughChapter: lower?.chapter ?? 0,
+      throughVerse: lower?.last ?? 0,
+    };
+    const was = pane.onScreen;
+    if (
+      seen.first !== was?.first ||
+      seen.last !== was?.last ||
+      seen.throughChapter !== (was?.throughChapter ?? 0) ||
+      seen.throughVerse !== (was?.throughVerse ?? 0)
+    )
+      pane.onScreen = seen;
   }
 
   $effect(() => {
-    void items;
+    void segs;
     void cssH;
     trackReached();
   });
@@ -284,7 +460,7 @@
 
   let rafId = 0;
   $effect(() => {
-    void items;
+    void segs;
     void pane.scrollY;
     void s.palette;
     void overlays;
@@ -295,6 +471,7 @@
     void cssW;
     void cssH;
     void pane.targetVerse;
+    void targetChapter;
     void addedItalics;
     untrack(clampScroll);
     cancelAnimationFrame(rafId);
@@ -310,28 +487,34 @@
     }
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintChapter(
-      ctx,
-      items,
-      {
-        palette: s.palette,
-        fontPx,
-        marginX,
-        columnWidth,
-        scrollY: pane.scrollY,
-        viewportW: cssW,
-        viewportH: cssH,
-        addedItalics,
-        glowStrong,
-        rtl: itemsRtl,
-      },
-      {
-        bandVerse: pane.targetVerse,
-        weaveDotVerses: shownWeaveDots,
-        noteVerses,
-        glowVerses,
-        ...overlays,
-      },
+    const opts = {
+      palette: s.palette,
+      fontPx,
+      marginX,
+      columnWidth,
+      viewportW: cssW,
+      viewportH: cssH,
+      addedItalics,
+      glowStrong,
+      rtl: itemsRtl,
+    };
+    const onScreen = segs.filter(
+      (g) => g.top + g.height + MARGIN >= pane.scrollY - cssH && g.top + MARGIN <= pane.scrollY + 2 * cssH,
+    );
+    if (!onScreen.length) paintChapter(ctx, [], { ...opts, scrollY: pane.scrollY }, {});
+    onScreen.forEach((g, i) =>
+      paintChapter(
+        ctx,
+        g.items,
+        { ...opts, scrollY: pane.scrollY - g.top, keepPaper: i > 0 },
+        {
+          bandVerse: g.chapter === targetChapter ? pane.targetVerse : null,
+          weaveDotVerses: shownWeaveDots?.get(g.chapter),
+          noteVerses: noteVerses.get(g.chapter),
+          glowVerses: glowVerses.get(g.chapter),
+          ...overlays,
+        },
+      ),
     );
   }
 
@@ -382,20 +565,28 @@
     return () => container.removeEventListener("wheel", onWheelModifiers);
   });
 
-  function hitAt(e: MouseEvent | PointerEvent) {
+  function pointIn(e: MouseEvent | PointerEvent): { x: number; y: number; seg: Segment | null } {
     const rect = canvas.getBoundingClientRect();
-    return hitTest(items, e.clientX - rect.left - marginX, e.clientY - rect.top - MARGIN + pane.scrollY);
+    const x = e.clientX - rect.left - marginX;
+    const y = e.clientY - rect.top - MARGIN + pane.scrollY;
+    let seg: Segment | null = null;
+    for (const g of segs) if (!seg || g.top <= y) seg = g;
+    return { x, y: y - (seg?.top ?? 0), seg };
+  }
+
+  function hitAt(e: MouseEvent | PointerEvent) {
+    const { x, y, seg } = pointIn(e);
+    return seg ? hitTest(seg.items, x, y) : null;
   }
 
   function verseAt(e: MouseEvent | PointerEvent): string | null {
-    const hit = hitAt(e);
+    const { x: lx, y: ly, seg } = pointIn(e);
+    if (!seg) return null;
+    const hit = hitTest(seg.items, lx, ly);
     if (hit?.verse) return hit.verse;
-    const rect = canvas.getBoundingClientRect();
-    const lx = e.clientX - rect.left - marginX;
-    const ly = e.clientY - rect.top - MARGIN + pane.scrollY;
     let best: LayoutItem | null = null;
     let bestKey = Infinity;
-    for (const it of items) {
+    for (const it of seg.items) {
       const dy = ly < it.y ? it.y - ly : ly > it.y + it.h ? ly - (it.y + it.h) : 0;
       if (dy > it.h) continue;
       const dx = lx < it.x ? it.x - lx : lx > it.x + it.w ? lx - (it.x + it.w) : 0;
@@ -406,7 +597,7 @@
       }
     }
     if (best?.verse) return best.verse;
-    return best?.verseNumber != null ? `${pane.book} ${pane.chapter}:${best.verseNumber}` : null;
+    return best?.verseNumber != null ? `${pane.book} ${seg.chapter}:${best.verseNumber}` : null;
   }
 
   function openContextMenu(clientX: number, clientY: number, e: MouseEvent | PointerEvent): void {
@@ -633,7 +824,7 @@
     role="region"
     aria-label={`${bookName} ${pane.chapter}`}
   >
-    {#if items.length === 0}
+    {#if segs.length === 0}
       <p class="settling" aria-hidden="true">{t("pane.settling")}</p>
     {/if}
     <div class="spacer" style:height={`${spacerH}px`}>
@@ -649,24 +840,6 @@
         onpointercancel={onPointerCancel}
         onmousemove={onMouseMove}
       ></canvas>
-      {#if items.length > 0 && contentH > 0}
-        <div
-          class="chapter-end"
-          data-surface="chapter-end"
-          style:top={`${contentH + MARGIN + 4}px`}
-          style:padding-inline={`${marginX}px`}
-        >
-          {#if readHere}
-            <span class="read-mark" data-read>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
-              {t("pane.chapterRead")}
-            </span>
-          {/if}
-          {#if nextChapter}
-            <button class="next" onclick={() => s.stepChapter(paneIdx, 1)}>{nextChapter} ›</button>
-          {/if}
-        </div>
-      {/if}
     </div>
     <div class="mirror">
       {#each mirror as v (v.n)}
@@ -674,6 +847,19 @@
       {/each}
     </div>
   </div>
+  {#if readShown || nextStep}
+    <div class="chapter-end" data-surface="chapter-end" style:padding-inline={`${marginX}px`}>
+      {#if readShown}
+        <span class="read-mark" data-read>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
+          {t("pane.chapterRead")}
+        </span>
+      {/if}
+      {#if nextStep}
+        <button class="next" onclick={() => s.navigate(paneIdx, nextStep.book, nextStep.chapter)}>{nextStep.label} ›</button>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -819,15 +1005,18 @@
   .chapter-end {
     position: absolute;
     inset-inline: 0;
+    bottom: 0;
     z-index: 1;
-    height: 36px;
+    box-sizing: border-box;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     font-size: calc(13.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
-    pointer-events: none;
+    background: var(--paper, #fcf9f4);
+    border-top: 1px solid var(--rule, #d8cba8);
   }
   .read-mark {
     display: inline-flex;
@@ -841,7 +1030,6 @@
   }
   .chapter-end .next {
     margin-inline-start: auto;
-    pointer-events: auto;
     background: none;
     border: 0;
     padding: 8px 0;

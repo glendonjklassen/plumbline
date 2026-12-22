@@ -24,6 +24,8 @@ pub unsafe extern "C" fn plumbline_engine_reading_tick_json(
     interacted: bool,
     now: *const c_char,
     first: u32,
+    through_chapter: u32,
+    through_verse: u32,
 ) -> *mut c_char {
     guard(ptr::null_mut(), || {
         let (Some(e), Some(now)) = (engine.as_mut(), opt_str(now)) else {
@@ -33,8 +35,21 @@ pub unsafe extern "C" fn plumbline_engine_reading_tick_json(
             opt_str(book).filter(|b| canon::book_by_id(b).is_some()).map(|b| (b, chapter.min(u16::MAX as u32) as u16));
         let reached = reached.min(u16::MAX as u32) as u16;
         let first = if first > reached as u32 { 0 } else { first as u16 };
+        let narrow = |n: u32| n.min(u16::MAX as u32) as u16;
+        let screen = target.map_or_else(Vec::new, |(book, chapter)| {
+            reading::screen(
+                &e.corpus,
+                book,
+                chapter,
+                first,
+                reached,
+                narrow(through_chapter),
+                narrow(through_verse),
+                reader_rate(),
+            )
+        });
         let Ok(mut tracker) = e.dwell.lock() else { return ptr::null_mut() };
-        let Some(report) = tracker.tick_span(target, first, reached, interacted, step_seconds) else {
+        let Some(report) = tracker.tick_screen(target.map(|(book, _)| book), &screen, interacted, step_seconds) else {
             return ptr::null_mut();
         };
         drop(tracker);

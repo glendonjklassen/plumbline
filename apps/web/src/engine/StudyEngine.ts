@@ -9,6 +9,7 @@ export interface LayoutCfg {
   paraIndent: number;
   paraSpacing: number;
   versePerLine: boolean;
+  chapterLabel?: boolean;
   verseNumbers?: boolean;
 }
 
@@ -161,7 +162,7 @@ export class StudyEngine {
   }
 
   layoutChapter(book: string, chapter: number, cfg: LayoutCfg): DisplayList | null {
-    const CFG_BYTES = 32;
+    const CFG_BYTES = 36;
     const cfgPtr = (this.#w.exports.plumbline_web_alloc as Function)(CFG_BYTES) as number;
     const dv = new DataView(this.#w.exports.memory.buffer);
     [cfg.width, cfg.lineHeight, cfg.spaceWidth, cfg.verseNumGap, cfg.paraIndent, cfg.paraSpacing].forEach(
@@ -169,6 +170,7 @@ export class StudyEngine {
     );
     dv.setUint32(cfgPtr + 24, cfg.versePerLine ? 1 : 0, true);
     dv.setUint32(cfgPtr + 28, cfg.verseNumbers === false ? 0 : 1, true);
+    dv.setUint32(cfgPtr + 32, cfg.chapterLabel ? 1 : 0, true);
     const dl = this.#call(
       (b) =>
         (this.#w.exports.plumbline_engine_layout_chapter as Function)(
@@ -606,12 +608,14 @@ export class StudyEngine {
     interacted: boolean,
     now: string,
     first = 0,
+    throughChapter = 0,
+    throughVerse = 0,
   ): W.WireReadingRecorded | null {
     const str = this.#call(
       (b, n) =>
         this.#w.takeStr(
           (this.#w.exports.plumbline_engine_reading_tick_json as Function)(
-            this.#engine, b, chapter, reached, stepSeconds, interacted ? 1 : 0, n, first,
+            this.#engine, b, chapter, reached, stepSeconds, interacted ? 1 : 0, n, first, throughChapter, throughVerse,
           ) as number,
         ),
       [book, now],

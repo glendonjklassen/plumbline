@@ -41,6 +41,7 @@ typedef struct PlumblineLayoutConfig {
   float para_spacing;
   uint32_t verse_break;
   uint32_t verse_numbers;
+  uint32_t chapter_label;
 } PlumblineLayoutConfig;
 
 typedef float (*PlumblineMeasureFn)(void *ctx, const char *text);
@@ -377,7 +378,9 @@ char *plumbline_engine_reading_tick_json(struct PlumblineEngine *engine,
                                          float step_seconds,
                                          bool interacted,
                                          const char *now,
-                                         uint32_t first);
+                                         uint32_t first,
+                                         uint32_t through_chapter,
+                                         uint32_t through_verse);
 
 char *plumbline_engine_hymn_favourites_json(const struct PlumblineEngine *engine);
 

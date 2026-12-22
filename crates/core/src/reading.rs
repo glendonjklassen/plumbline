@@ -853,6 +853,63 @@ pub struct DwellTracker {
     pending: f32,
     spans: Vec<Span>,
     graced: bool,
+    read_out: Vec<(String, ScreenKey)>,
+    held: Option<(String, ScreenKey, f32)>,
+}
+
+type ScreenKey = (u16, u16, u16);
+
+pub const MAX_SCREEN_CHAPTERS: usize = 8;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OnScreen {
+    pub chapter: u16,
+    pub first: u16,
+    pub last: u16,
+    pub need: f32,
+}
+
+impl OnScreen {
+    fn key(&self) -> ScreenKey {
+        (self.chapter, self.first, self.last)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn screen(
+    corpus: &Corpus,
+    book: &str,
+    chapter: u16,
+    first: u16,
+    last: u16,
+    through_chapter: u16,
+    through_verse: u16,
+    words_per_minute: f32,
+) -> Vec<OnScreen> {
+    if through_chapter <= chapter {
+        return vec![OnScreen { chapter, first, last, need: f32::INFINITY }];
+    }
+    let need = |chapter: u16, first: u16, last: u16| {
+        let words: u32 = corpus
+            .chapter_verses(book, chapter)
+            .iter()
+            .filter(|v| v.verse >= first && v.verse <= last)
+            .map(verse_words)
+            .sum();
+        words as f32 * 60.0 / words_per_minute
+    };
+    (chapter..=through_chapter)
+        .take(MAX_SCREEN_CHAPTERS)
+        .filter_map(|c| {
+            let first = if c == chapter { first.max(1) } else { 1 };
+            let last = match c {
+                c if c == chapter => last,
+                c if c == through_chapter => through_verse,
+                c => last_verse(corpus, book, c),
+            };
+            (last >= first).then(|| OnScreen { chapter: c, first, last, need: need(c, first, last) })
+        })
+        .collect()
 }
 
 impl DwellTracker {
@@ -874,13 +931,63 @@ impl DwellTracker {
         interacted: bool,
         step: f32,
     ) -> Option<DwellReport> {
-        if let Some((book, chapter)) = self.finished.as_ref() {
-            match target {
-                Some((b, c)) if b == book && c == *chapter => return None,
-                Some(_) => self.finished = None,
-                None => {}
-            }
+        match target {
+            Some((book, chapter)) => self.tick_screen(
+                Some(book),
+                &[OnScreen { chapter, first, last, need: f32::INFINITY }],
+                interacted,
+                step,
+            ),
+            None => self.tick_screen(None, &[], interacted, step),
         }
+    }
+
+    pub fn tick_screen(
+        &mut self,
+        book: Option<&str>,
+        screen: &[OnScreen],
+        interacted: bool,
+        step: f32,
+    ) -> Option<DwellReport> {
+        let (Some(book), Some(lowest)) = (book, screen.last()) else {
+            self.read_out.clear();
+            self.held = None;
+            return self.advance(None, 0, 0, interacted, step);
+        };
+        let shown = |b: &str, c: u16| b == book && screen.iter().any(|s| s.chapter == c);
+        if self.finished.as_ref().is_some_and(|(b, c)| !shown(b, *c)) {
+            self.finished = None;
+        }
+        let finished = self.finished.as_ref().map(|(_, c)| *c);
+        self.read_out.retain(|(b, key)| b == book && screen.iter().any(|s| s.key() == *key));
+        let at = screen
+            .iter()
+            .find(|s| Some(s.chapter) != finished && !self.read_out.iter().any(|(_, key)| *key == s.key()))
+            .unwrap_or(lowest);
+        if Some(at.chapter) == finished {
+            self.held = None;
+            return self.advance(None, 0, 0, interacted, step);
+        }
+        let step = if step.is_finite() { step.clamp(0.0, MAX_STEP_SECONDS) } else { 0.0 };
+        let held = match self.held.take() {
+            Some((b, key, seconds)) if b == book && key == at.key() => seconds + step,
+            _ => 0.0,
+        };
+        if held >= at.need {
+            self.read_out.push((book.to_string(), at.key()));
+        }
+        self.held = Some((book.to_string(), at.key(), held));
+        self.advance(Some((book, at.chapter)), at.first, at.last, interacted, step)
+    }
+
+    fn advance(
+        &mut self,
+        target: Option<(&str, u16)>,
+        first: u16,
+        last: u16,
+        interacted: bool,
+        step: f32,
+    ) -> Option<DwellReport> {
         let reached = last;
         let step = if step.is_finite() { step.clamp(0.0, MAX_STEP_SECONDS) } else { 0.0 };
         let same = match (self.owner.as_ref(), target) {
@@ -2083,6 +2190,75 @@ mod tests {
         theirs.dwell += seconds_for_words(2);
         assert!((pass_pct(&c, "Gen", &theirs, 10) - 0.8).abs() < 1e-4, "verse 3, the first one short");
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_screen_holding_two_chapters_is_read_from_the_upper_one_down() {
+        let mut t = DwellTracker::default();
+        let screen = [
+            OnScreen { chapter: 1, first: 4, last: 5, need: 6.0 },
+            OnScreen { chapter: 2, first: 1, last: 2, need: 20.0 },
+        ];
+        let mut out = Vec::new();
+        for _ in 0..20 {
+            out.extend(t.tick_screen(Some("Gen"), &screen, true, 1.0));
+        }
+        out.extend(t.stop());
+        let got: Vec<(u16, f32, Vec<Span>)> = out.into_iter().map(|r| (r.chapter, r.seconds, r.spans)).collect();
+        assert_eq!(
+            got,
+            vec![
+                (1, 6.0, vec![Span { first: 4, last: 5, seconds: 6.0 }]),
+                (2, 12.0, vec![Span { first: 1, last: 2, seconds: 12.0 }]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_finished_chapter_takes_nothing_more_until_it_has_left_the_screen() {
+        let mut t = DwellTracker::default();
+        t.finish("Gen", 1);
+        let both = [
+            OnScreen { chapter: 1, first: 4, last: 5, need: 6.0 },
+            OnScreen { chapter: 2, first: 1, last: 2, need: 20.0 },
+        ];
+        let mut out = Vec::new();
+        for _ in 0..10 {
+            out.extend(t.tick_screen(Some("Gen"), &both, true, 1.0));
+        }
+        out.extend(t.tick_screen(Some("Gen"), &both[..1], true, 1.0));
+        assert_eq!(out.iter().map(|r| (r.chapter, r.seconds)).collect::<Vec<_>>(), vec![(2, 9.0)]);
+        assert!(t.tick_screen(Some("Gen"), &both[..1], true, 1.0).is_none(), "its own tail is still what is shown");
+
+        t.tick_screen(Some("Gen"), &both[1..], true, 1.0);
+        let mut again = Vec::new();
+        for _ in 0..6 {
+            again.extend(t.tick_screen(Some("Gen"), &both[..1], true, 1.0));
+        }
+        again.extend(t.stop());
+        assert_eq!(again.iter().map(|r| (r.chapter, r.seconds)).collect::<Vec<_>>(), vec![(1, 5.0)]);
+    }
+
+    #[test]
+    fn the_screen_is_each_chapter_shown_with_the_time_its_verses_take() {
+        let c = toy();
+        assert_eq!(
+            screen(&c, "Gen", 1, 4, 5, 0, 0, 300.0),
+            vec![OnScreen { chapter: 1, first: 4, last: 5, need: f32::INFINITY }]
+        );
+        assert_eq!(
+            screen(&c, "Gen", 1, 4, 5, 3, 1, 300.0),
+            vec![
+                OnScreen { chapter: 1, first: 4, last: 5, need: 0.8 },
+                OnScreen { chapter: 2, first: 1, last: 2, need: 4.0 },
+                OnScreen { chapter: 3, first: 1, last: 1, need: 1.0 },
+            ]
+        );
+        assert_eq!(
+            screen(&c, "Gen", 1, 5, 5, 2, 0, 600.0),
+            vec![OnScreen { chapter: 1, first: 5, last: 5, need: 0.2 }],
+            "a chapter with no whole verse shown is not on the screen"
+        );
     }
 
     #[test]

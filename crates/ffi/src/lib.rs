@@ -384,6 +384,7 @@ pub struct PlumblineLayoutConfig {
     pub para_spacing: f32,
     pub verse_break: u32,
     pub verse_numbers: u32,
+    pub chapter_label: u32,
 }
 
 impl From<PlumblineLayoutConfig> for LayoutConfig {
@@ -397,6 +398,7 @@ impl From<PlumblineLayoutConfig> for LayoutConfig {
             para_spacing: c.para_spacing,
             verse_break: c.verse_break != 0,
             verse_numbers: c.verse_numbers != 0,
+            chapter_label: c.chapter_label != 0,
             rtl: false,
         }
     }
@@ -2697,6 +2699,7 @@ mod measure_memo_over_the_abi {
             para_spacing: 8.0,
             verse_break: 0,
             verse_numbers: 1,
+            chapter_label: 0,
         }
     }
 

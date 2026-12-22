@@ -42,6 +42,7 @@ export interface PaintOpts {
   addedItalics?: boolean;
   glowStrong?: boolean;
   rtl?: boolean;
+  keepPaper?: boolean;
 }
 
 export function itemVerse(it: LayoutItem): number | null {
@@ -139,8 +140,10 @@ export function paintChapter(
 ): void {
   const { palette: p, marginX, columnWidth, scrollY, viewportW, viewportH } = o;
   const fontPx = readerFontPx(o.fontPx);
-  ctx.fillStyle = p.paper ?? "#fcf9f4";
-  ctx.fillRect(0, 0, viewportW, viewportH);
+  if (!o.keepPaper) {
+    ctx.fillStyle = p.paper ?? "#fcf9f4";
+    ctx.fillRect(0, 0, viewportW, viewportH);
+  }
 
   const yOf = (layoutY: number) => MARGIN + layoutY - scrollY;
   const visible = (top: number, bottom: number) => yOf(bottom) >= 0 && yOf(top) <= viewportH;
@@ -215,8 +218,12 @@ export function paintChapter(
       ctx.font = boldFont;
       ctx.fillStyle = gold;
       halo(themeGlow || litVerse, haloColor);
-      ctx.fillText(it.text, x, y);
-      if (strong && (themeGlow || litVerse)) ctx.fillText(it.text, x, y);
+      const labelled = !o.rtl && it.text !== String(it.verseNumber);
+      const numberX = labelled ? x + it.w : x;
+      if (labelled) ctx.textAlign = "right";
+      ctx.fillText(it.text, numberX, y);
+      if (strong && (themeGlow || litVerse)) ctx.fillText(it.text, numberX, y);
+      ctx.textAlign = "left";
       halo(false);
       continue;
     }
