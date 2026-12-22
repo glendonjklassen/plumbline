@@ -201,6 +201,7 @@ export class EngineRpc {
       lineSpacing: number;
       versePerLine: boolean;
       verseNumbers: boolean;
+      chapterLabel?: boolean;
       lang?: string | null;
     },
   ): Promise<{ items: LayoutItem[]; height: number; rtl?: boolean } | null> {
@@ -215,6 +216,7 @@ export class EngineRpc {
       lineSpacing: number;
       versePerLine: boolean;
       verseNumbers: boolean;
+      chapterLabel?: boolean;
       lang?: string | null;
     },
   ): Promise<void> {

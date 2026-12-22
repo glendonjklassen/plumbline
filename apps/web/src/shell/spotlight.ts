@@ -99,6 +99,7 @@ export const FEATURES: Feature[] = [
   },
   { id: "plans", used: hasPlans, go: (s) => (s.screen = "plans") },
   { id: "readingMap", go: (s) => (s.bookNavFor = s.activePane) },
+  { id: "continuousScroll", used: (s) => s.config.continuousScroll === true, go: (s) => (s.showSettings = true) },
   { id: "panes", go: (s) => s.goRead() },
   { id: "present", go: (s) => (s.screen = "share") },
   { id: "share", go: (s) => (s.screen = "share") },

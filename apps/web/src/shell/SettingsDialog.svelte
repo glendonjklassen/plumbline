@@ -656,6 +656,21 @@
       </label>
       <label class="toggle">
         <span class="body">
+          <span class="name">{t("settings.continuousScroll")}</span>
+          <span class="desc">{t("settings.continuousScrollDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-setting="continuousScroll"
+          checked={s.config.continuousScroll === true}
+          onchange={() => {
+            s.config.continuousScroll = s.config.continuousScroll !== true;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
           <span class="name">{t("settings.addedItalics")}</span>
           <span class="desc">{t("settings.addedItalicsDesc")}</span>
         </span>

@@ -29,7 +29,8 @@ export interface PaneState {
   back: { book: string; chapter: number }[];
   fwd: { book: string; chapter: number }[];
   reached?: number;
-  onScreen?: { first: number; last: number };
+  onScreen?: { first: number; last: number; throughChapter?: number; throughVerse?: number };
+  nav?: number;
   lang?: string;
   langLoading?: number | boolean;
   langError?: string;
@@ -1403,6 +1404,7 @@ export class Session {
     pane.scrollY = 0;
     pane.reached = 0;
     pane.onScreen = undefined;
+    pane.nav = (pane.nav ?? 0) + 1;
     this.#pushHistory(pane.book, pane.chapter);
     this.saveConfig();
   }
@@ -1442,6 +1444,7 @@ export class Session {
     pane.scrollY = 0;
     pane.reached = 0;
     pane.onScreen = undefined;
+    pane.nav = (pane.nav ?? 0) + 1;
     this.screen = "read";
     this.activePane = paneIdx;
     this.#pushHistory(book, chapter);
@@ -1622,8 +1625,19 @@ export class Session {
     pane.onScreen = undefined;
     pane.pendingScroll = false;
     pane.scrollY = 0;
+    pane.nav = (pane.nav ?? 0) + 1;
     this.activePane = paneIdx;
     if (paneIdx === 0 && this.inConceptStudy) this.#sweepCurrent(pane.book, pane.chapter);
+    this.saveConfig();
+  }
+
+  followChapter(paneIdx: number, chapter: number): void {
+    const pane = this.panes[paneIdx];
+    if (!pane || pane.chapter === chapter) return;
+    pane.chapter = chapter;
+    pane.reached = 0;
+    this.#pushHistory(pane.book, chapter);
+    if (paneIdx === 0 && this.inConceptStudy) this.#sweepCurrent(pane.book, chapter);
     this.saveConfig();
   }
 

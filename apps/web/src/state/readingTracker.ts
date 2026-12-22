@@ -2,7 +2,7 @@ const SAMPLE_MS = 1000;
 
 export interface ReadingTargetSource {
   target(): { book: string; chapter: number } | null;
-  onScreen(): { first: number; last: number };
+  onScreen(): { first: number; last: number; throughChapter?: number; throughVerse?: number };
   tick(
     book: string | null,
     chapter: number,
@@ -10,6 +10,8 @@ export interface ReadingTargetSource {
     last: number,
     stepSeconds: number,
     interacted: boolean,
+    throughChapter: number,
+    throughVerse: number,
   ): Promise<{ completed: boolean; pct: number; book?: string; chapter?: number } | null>;
   onCompleted?(book: string, chapter: number): void;
 }
@@ -28,8 +30,8 @@ export function startReadingTracker(src: ReadingTargetSource): () => void {
   function sample(book: string | null, chapter: number, step: number): void {
     const was = interacted;
     interacted = false;
-    const { first, last } = src.onScreen();
-    void src.tick(book, chapter, first, last, step, was).then((out) => {
+    const { first, last, throughChapter = 0, throughVerse = 0 } = src.onScreen();
+    void src.tick(book, chapter, first, last, step, was, throughChapter, throughVerse).then((out) => {
       if (out?.completed && out.book) src.onCompleted?.(out.book, out.chapter ?? chapter);
     });
   }

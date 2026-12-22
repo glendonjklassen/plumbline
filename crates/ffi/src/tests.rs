@@ -58,6 +58,7 @@ fn cfg() -> PlumblineLayoutConfig {
         para_spacing: 8.0,
         verse_break: 0,
         verse_numbers: 1,
+        chapter_label: 0,
     }
 }
 

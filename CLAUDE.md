@@ -124,10 +124,27 @@ guidance lives.
 - The navigator's glow: never read is fully lit, part-read glows by what is
   left, read glows by how long ago, and any contact in the last 30 days is
   quiet.
-- **A finished chapter is acknowledged in one line.** Under the last verse:
-  "Read" once this visit's pass is complete, and always the way to the next
-  chapter. A plan day or plan closed by that chapter is named in one toast,
-  only within seconds of a completed pass. There is no animation and no toast for the chapter itself.
+- **A finished chapter is acknowledged in one line.** A bar pinned to the foot
+  of the pane, never moving with the text, appears once the chapter's last
+  line is on screen above it: "Read" once this visit's pass is complete, and
+  the way to the next chapter. A plan day or plan closed by that chapter is
+  named in one toast, only within seconds of a completed pass. There is no
+  animation and no toast for the chapter itself.
+- **Continuous scroll shows a book as one page** (`config.continuousScroll`,
+  off unless the reader turns it on under Settings › Reading). The pane stacks
+  the book's chapters as it is scrolled, and the pane's chapter is the one
+  holding the first whole word on screen. With verse numbers on, the first
+  verse of each chapter is numbered with its chapter, "41:1"
+  (`LayoutConfig::chapter_label`), and a chapter opens as a paragraph does:
+  indented, a paragraph's space below the chapter before. The bar says "Read" while the end of a
+  chapter just read is on screen, and names the next book at the end of the
+  book. A chapter laid out above the ones shown is placed only while the
+  scroll is still, so a moving scroll is never repositioned.
+- **A screen holding more than one chapter is read from the top down**
+  (`reading::screen`, `DwellTracker::tick_screen`). The seconds go to the
+  upper chapter until its verses on screen have had the time they take, then
+  to the next. A chapter whose pass completed takes nothing more until it has
+  left the screen.
 
 ### Plans
 

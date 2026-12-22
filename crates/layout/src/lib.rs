@@ -19,6 +19,7 @@ pub struct LayoutConfig {
     pub para_spacing: f32,
     pub verse_break: bool,
     pub verse_numbers: bool,
+    pub chapter_label: bool,
     pub rtl: bool,
 }
 
@@ -33,6 +34,7 @@ impl Default for LayoutConfig {
             para_spacing: 8.0,
             verse_break: false,
             verse_numbers: true,
+            chapter_label: false,
             rtl: false,
         }
     }
@@ -114,7 +116,7 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
     let mut items: Vec<PlacedItem> = Vec::new();
     let mut pen = Pen { x: 0.0, y: 0.0, line_started: false };
 
-    for verse in verses {
+    for (vi, verse) in verses.iter().enumerate() {
         let vref = verse.vref();
 
         if pen.line_started && verse.tokens.first().is_some_and(|t| t.has_flag(FLAG_PARA)) {
@@ -123,9 +125,15 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
             pen.x = cfg.para_indent;
         } else if cfg.verse_break && pen.line_started {
             pen.newline(cfg);
+        } else if cfg.chapter_label && vi == 0 {
+            pen.x = cfg.para_indent;
         }
 
-        let num = verse.verse.to_string();
+        let num = if cfg.chapter_label && vi == 0 {
+            format!("{}:{}", verse.chapter, verse.verse)
+        } else {
+            verse.verse.to_string()
+        };
         let num_w = if cfg.verse_numbers { m.text_width(&num) } else { 0.0 };
         let mut first_measured = verse.tokens.first().map(|t| {
             let text = t.render();
@@ -313,6 +321,7 @@ mod tests {
             para_spacing: 8.0,
             verse_break: false,
             verse_numbers: true,
+            chapter_label: false,
             rtl: false,
         };
         let dl = layout_chapter(verses, &m, &cfg);
@@ -393,6 +402,7 @@ mod para_tests {
             para_spacing: 8.0,
             verse_break: false,
             verse_numbers: true,
+            chapter_label: false,
             rtl: false,
         };
         let dl = layout_chapter(c.chapter_verses("Gen", 1), &Mono, &cfg);
@@ -426,12 +436,53 @@ mod para_tests {
             para_spacing: 8.0,
             verse_break: false,
             verse_numbers: true,
+            chapter_label: false,
             rtl: false,
         };
         let dl = layout_chapter(c.chapter_verses("Gen", 1), &Mono, &cfg);
         let num2 = dl.items.iter().find(|it| matches!(it.kind, ItemKind::VerseNumber(2))).unwrap();
         let wide = dl.items.iter().find(|it| it.text == "wide").unwrap();
         assert_eq!(num2.y, wide.y, "the number wraps as a unit with its word");
+    }
+
+    #[test]
+    fn a_chapter_label_names_the_chapter_on_its_first_verse_only() {
+        let sample = concat!(
+            r#"{"format":"x","tokenization":"kjv1769-tok2","verses":2}"#,
+            "\n",
+            r#"{"b":"Ps","c":41,"t":[["","alpha","",[],0]],"v":1}"#,
+            "\n",
+            r#"{"b":"Ps","c":41,"t":[["","beta","",[],0]],"v":2}"#,
+        );
+        let c = corpus::from_str(sample).unwrap();
+        let plain = LayoutConfig { width: 10_000.0, ..Default::default() };
+        let labelled = LayoutConfig { chapter_label: true, ..plain };
+        let numbers = |cfg: &LayoutConfig| -> Vec<String> {
+            layout_chapter(c.chapter_verses("Ps", 41), &Mono, cfg)
+                .items
+                .iter()
+                .filter(|it| matches!(it.kind, ItemKind::VerseNumber(_)))
+                .map(|it| it.text.clone())
+                .collect()
+        };
+        assert_eq!(numbers(&plain), ["1", "2"]);
+        assert_eq!(numbers(&labelled), ["41:1", "2"]);
+
+        let with = layout_chapter(c.chapter_verses("Ps", 41), &Mono, &labelled);
+        let label = &with.items[0];
+        let alpha = with.items.iter().find(|it| it.text == "alpha").unwrap();
+        assert_eq!(label.kind, ItemKind::VerseNumber(1));
+        assert_eq!(label.x, labelled.para_indent, "a labelled chapter opens indented, as a paragraph does");
+        assert_eq!(
+            alpha.x,
+            labelled.para_indent + label.w + labelled.verse_num_gap,
+            "the word starts after the whole label"
+        );
+        let unlabelled = layout_chapter(c.chapter_verses("Ps", 41), &Mono, &plain);
+        assert_eq!(unlabelled.items[0].x, 0.0, "a chapter on its own page opens at the margin");
+
+        let off = LayoutConfig { verse_numbers: false, ..labelled };
+        assert!(numbers(&off).is_empty());
     }
 
     #[test]
@@ -453,6 +504,7 @@ mod para_tests {
             para_spacing: 8.0,
             verse_break: false,
             verse_numbers: true,
+            chapter_label: false,
             rtl: false,
         };
         let off = LayoutConfig { verse_numbers: false, ..base };

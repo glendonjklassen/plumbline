@@ -4,7 +4,11 @@ async function boot(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
-  await expect(page.locator('[data-surface="chapter-end"]')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator(".pane .mirror p").first()).toBeAttached({ timeout: 30_000 });
+}
+
+async function scrollToEnd(page: Page): Promise<void> {
+  await page.evaluate(() => ((window as any).__plumbline.panes[0].scrollY = Number.MAX_SAFE_INTEGER));
 }
 
 async function readChapter(page: Page, c: { book: string; chapter: number }): Promise<void> {
@@ -22,15 +26,33 @@ async function readChapter(page: Page, c: { book: string; chapter: number }): Pr
   }, c);
 }
 
-test("a finished chapter is marked under its last verse, with the way to the next", async ({ page }) => {
+test("a finished chapter is marked in a bar pinned to the foot of the page, with the way to the next", async ({ page }) => {
   await boot(page);
   const end = page.locator('[data-surface="chapter-end"]');
   const here = await page.evaluate(() => {
     const p = (window as any).__plumbline.panes[0];
     return { book: p.book as string, chapter: p.chapter as number };
   });
+  await expect(end, "the bar waits for the end of the chapter").toHaveCount(0);
+
+  await scrollToEnd(page);
   await expect(end.locator(".next")).toHaveText(/\d+ ›$/);
   await expect(end.locator("[data-read]")).toHaveCount(0);
+
+  const foot = async () => {
+    const bar = (await end.boundingBox())!;
+    const pane = (await page.locator(".pane").first().boundingBox())!;
+    return { bar: bar.y + bar.height, pane: pane.y + pane.height };
+  };
+  const atEnd = await foot();
+  expect(Math.abs(atEnd.bar - atEnd.pane), "the bar sits on the foot of the pane").toBeLessThan(1.5);
+  const before = await page.evaluate(() => (window as any).__plumbline.panes[0].scrollY as number);
+  await page.evaluate(() => ((window as any).__plumbline.panes[0].scrollY -= 60));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__plumbline.panes[0].scrollY as number))
+    .toBeLessThan(before);
+  const scrolled = await foot();
+  expect(scrolled.bar, "the bar does not move with the text").toBe(atEnd.bar);
 
   await page.evaluate((c) => ((window as any).__plumbline.readJust = { ...c, at: performance.now() }), here);
   await expect(end.locator("[data-read]")).toHaveText("Read");
@@ -39,7 +61,7 @@ test("a finished chapter is marked under its last verse, with the way to the nex
   await expect
     .poll(() => page.evaluate(() => (window as any).__plumbline.panes[0].chapter as number))
     .toBe(here.chapter + 1);
-  await expect(end.locator("[data-read]")).toHaveCount(0);
+  await expect(end).toHaveCount(0);
 });
 
 test("the chapter that closes a plan's day is named in a toast, and no other", async ({ page }) => {
