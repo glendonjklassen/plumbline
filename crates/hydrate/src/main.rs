@@ -22,7 +22,8 @@ fn language_files() -> Vec<(String, bool)> {
     }
     out
 }
-const STUDY_FILES: &[&str] = &["data/derivation-families.json"];
+const STUDY_FILES: &[&str] =
+    &["data/derivation-families.json", "data/sword-canons.json", "data/versification-maps.json"];
 const USER_DIRS: &[&str] = &["weaves", "suggested", "threads", "tags"];
 
 fn main() -> ExitCode {

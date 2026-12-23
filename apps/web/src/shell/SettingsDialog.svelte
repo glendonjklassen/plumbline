@@ -9,7 +9,9 @@
   import { planColorStyle } from "./planLook";
   import { completeOffline, surveyOffline, type OfflineSurvey } from "../engine/offline";
   import { PERF } from "../engine/perf";
-  import type { WorkerDiagnostics } from "../engine/worker-client";
+  import type { OwnImported, WorkerDiagnostics } from "../engine/worker-client";
+  import type * as W from "../engine/wire.generated";
+  import { isOwnChoice, ownChoice, ownInterface } from "../engine/ownBible";
   import {
     deviceLocale,
     fill,
@@ -19,7 +21,7 @@
     plural,
     readerFace,
     script,
-    t, rememberLangChosen, dateLocale } from "../lib/i18n.svelte";
+    t, rememberLangChosen, rememberOwn, dateLocale, lang } from "../lib/i18n.svelte";
 
   const s = getSession();
   const readingSpec = $derived(s.qs("readingSpec"));
@@ -52,24 +54,33 @@
     say: (id: string, args?: Record<string, string | number>) => string;
   } | null>(null);
 
-  async function setLanguage(code: string): Promise<void> {
-    if ((s.config.language ?? "") === code) return;
-    s.config.language = code;
-    rememberLangChosen(!!code);
+  type Say = (id: string, args?: Record<string, string | number>) => string;
+
+  async function sayIn(code: string): Promise<Say> {
     const target = await s.rpc
       .static("i18nCatalog", code, deviceLocale())
       .then((c) => c?.strings ?? null)
       .catch(() => null);
-    const say = (id: string, args?: Record<string, string | number>) =>
-      target?.[id] ? fill(target[id], args) : t(id, args);
+    return (id, args) => (target?.[id] ? fill(target[id], args) : t(id, args));
+  }
+
+  async function setLanguage(code: string, ownName?: string): Promise<void> {
+    if (ownName === undefined && (s.config.language ?? "") === code) return;
+    s.config.language = code;
+    rememberLangChosen(!!code);
+    rememberOwn(isOwnChoice(code));
+    const say = await sayIn(code);
     switching = {
-      endonym: languages().find((l) => l.code === code)?.endonym ?? code,
+      endonym: ownName ?? languages().find((l) => l.code === code)?.endonym ?? code,
       fraction: null,
       say,
     };
 
     try {
-      localStorage.setItem("plumbline.lang", code || shippedBase(navigator.languages?.[0] ?? "en") || "en");
+      localStorage.setItem(
+        "plumbline.lang",
+        ownInterface(code) || shippedBase(navigator.languages?.[0] ?? "en") || "en",
+      );
     } catch {
     }
 
@@ -84,6 +95,90 @@
       }
     }
     location.reload();
+  }
+
+  type OwnFound = Extract<OwnImported, { files: object }>;
+  type Adding =
+    | { step: "language" }
+    | { step: "file"; code: string; say: Say; error: string; needed: boolean }
+    | { step: "reading"; code: string; say: Say }
+    | { step: "summary"; code: string; say: Say; found: OwnFound };
+
+  let own = $state.raw<{ stored: W.WireOwnBible | null; active: W.WireOwnBible | null } | null>(null);
+  let adding = $state.raw<Adding | null>(null);
+  $effect(() => {
+    void s.rpc.ownState().then(
+      (st) => (own = st),
+      () => (own = { stored: null, active: null }),
+    );
+  });
+
+  const ownOption = $derived.by(() => {
+    const chosen = s.config.language ?? "";
+    const bible = own?.active ?? own?.stored ?? null;
+    if (isOwnChoice(chosen)) return { code: chosen, name: bible?.name || t("own.title") };
+    return bible ? { code: ownChoice(chosen || lang()), name: bible.name } : null;
+  });
+  const ownMissing = $derived(isOwnChoice(s.config.language) && own !== null && !own.active);
+
+  function ownSummaryLine(b: W.WireOwnBible, say: Say): string {
+    return say("own.summaryBooks", { books: nf.format(b.books.length), verses: nf.format(b.verses) });
+  }
+  function ownDir(code: string): "rtl" | "ltr" {
+    return languages().find((l) => l.code === code)?.rtl ? "rtl" : "ltr";
+  }
+
+  function chooseLanguage(e: Event): void {
+    const select = e.currentTarget as HTMLSelectElement;
+    const code = select.value;
+    if (languages().find((l) => l.code === code)?.menusOnly) {
+      select.value = s.config.language ?? "";
+      void pickOwnLanguage(code, true);
+      return;
+    }
+    void setLanguage(code, isOwnChoice(code) ? ownOption?.name : undefined);
+  }
+
+  async function pickOwnLanguage(code: string, needed = false): Promise<void> {
+    adding = { step: "file", code, say: await sayIn(code), error: "", needed };
+  }
+
+  function endonymOf(code: string): string {
+    return languages().find((l) => l.code === code)?.endonym ?? code;
+  }
+  function languageMark(l: { preview: boolean; menusOnly: boolean }): string {
+    if (l.menusOnly) return ` · ${t("settings.languageMenusOnly")}`;
+    return l.preview ? ` · ${t("settings.languagePreview")}` : "";
+  }
+
+  async function readOwnFile(e: Event): Promise<void> {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    const at = adding;
+    if (!file || at?.step !== "file") return;
+    const { code, say, needed } = at;
+    adding = { step: "reading", code, say };
+    const got = await file
+      .arrayBuffer()
+      .then((bytes) => s.rpc.ownImport(new Uint8Array(bytes)))
+      .catch((): OwnImported => ({ error: { kind: "damaged", detail: "", message: "" } }));
+    adding = got.error
+      ? { step: "file", code, say, needed, error: say(`own.error.${got.error.kind}`, { detail: got.error.detail }) }
+      : { step: "summary", code, say, found: got };
+  }
+
+  async function useOwn(): Promise<void> {
+    const at = adding;
+    if (at?.step !== "summary") return;
+    await s.rpc.ownStore(at.found.files);
+    await setLanguage(ownChoice(at.code), at.found.summary?.name ?? "");
+  }
+
+  async function removeOwn(): Promise<void> {
+    await s.rpc.ownRemove();
+    own = { stored: null, active: null };
+    if (isOwnChoice(s.config.language)) await setLanguage(ownInterface(s.config.language));
   }
 
   function setTheme(theme: string): void {
@@ -371,6 +466,7 @@
   const page = $derived(((PAGES as readonly string[]).includes(s.settingsPage) ? s.settingsPage : "") as PageId | "");
   function pageValue(id: PageId): string {
     if (id === "language") {
+      if (isOwnChoice(s.config.language)) return ownOption?.name ?? "";
       const l = languages().find((l) => l.code === s.config.language);
       return l ? languageLabel(l) : t("settings.languageDevice");
     }
@@ -437,16 +533,119 @@
         class="dropdown"
         aria-label={t("settings.language")}
         value={s.config.language ?? ""}
-        onchange={(e) => void setLanguage((e.currentTarget as HTMLSelectElement).value)}
+        onchange={chooseLanguage}
       >
         <option value="">{t("settings.languageDevice")}</option>
         {#each languages() as l (l.code)}
-          <option value={l.code}>{languageLabel(l)}{l.preview ? ` · ${t("settings.languagePreview")}` : ""}</option>
+          <option value={l.code}>{languageLabel(l)}{languageMark(l)}</option>
         {/each}
+        {#if ownOption}
+          <option value={ownOption.code} data-own-option>{ownOption.name} · {t("settings.languagePreview")}</option>
+        {/if}
       </select>
-      {#if languages().some((l) => l.preview)}
+      {#if ownOption || languages().some((l) => l.preview)}
         <p class="desc-note" data-language-preview-note>{t("settings.languagePreviewDesc")}</p>
       {/if}
+      {#if languages().some((l) => l.menusOnly)}
+        <p class="desc-note" data-language-menus-only-note>{t("settings.languageMenusOnlyDesc")}</p>
+      {/if}
+      {#if ownMissing}
+        <p class="desc-note err" data-own-missing>{t("own.missing")}</p>
+      {/if}
+      <section class="ownbible" data-own-step={adding?.step ?? "idle"}>
+        {#if !adding}
+          <h3 class="own-title">{t("own.title")}</h3>
+          <p class="own-note">{t("own.desc")}</p>
+          {#if own?.stored}
+            <div class="own-have">
+              <p class="own-name" data-own-stored>{own.stored.name}</p>
+              <p class="own-note">{ownSummaryLine(own.stored, t)}</p>
+            </div>
+          {/if}
+          <div class="own-actions">
+            <button class="own-primary" data-own-start onclick={() => (adding = { step: "language" })}>{t("own.start")}</button>
+            {#if own?.stored}
+              <div class="own-quiet">
+                <button data-own-remove onclick={() => void removeOwn()}>{t("own.remove")}</button>
+              </div>
+            {/if}
+          </div>
+        {:else if adding.step === "language"}
+          <h3 class="own-title">{t("own.title")}</h3>
+          <p class="own-note">{t("own.pickLanguage")}</p>
+          <div class="own-langs">
+            {#each languages() as l (l.code)}
+              <button lang={l.code} data-own-language={l.code} onclick={() => void pickOwnLanguage(l.code)}>{l.endonym}</button>
+            {/each}
+          </div>
+          <div class="own-quiet">
+            <button onclick={() => (adding = null)}>{t("common.cancel")}</button>
+          </div>
+        {:else if adding.step === "file"}
+          <div class="own-steps" lang={adding.code} dir={ownDir(adding.code)}>
+            <h3 class="own-title">{adding.say("own.title")}</h3>
+            {#if adding.needed}
+              <p class="own-lead" data-own-needed>{adding.say("own.needed", { language: endonymOf(adding.code) })}</p>
+            {/if}
+            <ol>
+              <li>{adding.say("own.stepGet")}</li>
+              <li>{adding.say("own.stepChoose")}</li>
+            </ol>
+            <p class="own-note">{adding.say("own.rule")}</p>
+            {#if adding.error}
+              <p class="own-note err" role="alert" data-own-error>{adding.error}</p>
+            {/if}
+            <div class="own-actions">
+              <label class="own-primary">
+                {adding.say("own.chooseFile")}
+                <input type="file" accept=".zip,application/zip" hidden data-own-file onchange={(e) => void readOwnFile(e)} />
+              </label>
+              <div class="own-quiet">
+                {#if adding.needed}
+                  {@const code = adding.code}
+                  <button data-own-use-shipped onclick={() => void setLanguage(code)}>{adding.say("own.useShipped")}</button>
+                {/if}
+                <button onclick={() => (adding = null)}>{adding.say("common.cancel")}</button>
+              </div>
+            </div>
+          </div>
+        {:else if adding.step === "reading"}
+          <div class="own-steps" lang={adding.code} dir={ownDir(adding.code)} role="status" aria-live="polite">
+            <h3 class="own-title">{adding.say("own.title")}</h3>
+            <p class="own-note">{adding.say("own.reading")}</p>
+            <div class="own-busy"><div class="own-busy-fill"></div></div>
+          </div>
+        {:else}
+          {@const b = adding.found.summary}
+          <div class="own-steps" lang={adding.code} dir={ownDir(adding.code)}>
+            <h3 class="own-title">{adding.say("own.title")}</h3>
+            {#if b}
+              <div class="own-have">
+                <p class="own-name" data-own-found>{b.name}</p>
+                <p class="own-note">{ownSummaryLine(b, adding.say)}</p>
+              </div>
+              {#if b.renumbered > 0}
+                <p class="own-note">{adding.say("own.summaryRenumbered", { n: nf.format(b.renumbered) })}</p>
+              {/if}
+              {#if b.outside > 0}
+                <p class="own-note">{adding.say("own.summaryOutside", { n: nf.format(b.outside) })}</p>
+              {/if}
+              {#if b.books.length < 66}
+                <p class="own-note">{adding.say("own.summaryPartial")}</p>
+              {/if}
+              {#if b.copyright || b.license}
+                <p class="own-note" dir="auto">{[b.copyright, b.license].filter(Boolean).join(" · ")}</p>
+              {/if}
+            {/if}
+            <div class="own-actions">
+              <button class="own-primary" data-own-use onclick={() => void useOwn()}>{adding.say("own.use")}</button>
+              <div class="own-quiet">
+                <button onclick={() => (adding = null)}>{adding.say("common.cancel")}</button>
+              </div>
+            </div>
+          </div>
+        {/if}
+      </section>
       {:else if page === "appearance"}
       <ThemePicker
         {themes}
@@ -1353,6 +1552,142 @@
   .desc-note {
     font-size: calc(11.5px * var(--uiScale, 1));
     color: var(--faded, #8a8276);
+  }
+  .ownbible {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 14px 16px 12px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ink, #2a2620) 3%, transparent);
+  }
+  .own-steps {
+    display: grid;
+    gap: 10px;
+  }
+  .own-title {
+    margin: 0;
+    font-size: calc(15px * var(--uiScale, 1));
+    font-weight: 600;
+  }
+  .own-lead,
+  .own-steps ol {
+    margin: 0;
+    font-size: calc(13.5px * var(--uiScale, 1));
+    line-height: 1.45;
+  }
+  .own-steps ol {
+    padding-inline-start: 1.3em;
+    display: grid;
+    gap: 6px;
+  }
+  .own-steps li::marker {
+    color: var(--faded, #8a8276);
+  }
+  .own-note {
+    margin: 0;
+    font-size: calc(12px * var(--uiScale, 1));
+    line-height: 1.4;
+    color: var(--faded, #8a8276);
+  }
+  .own-note.err {
+    color: var(--disputed, #9b3b2f);
+  }
+  .own-have {
+    display: grid;
+    gap: 2px;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--gold, #9e7d38);
+  }
+  .own-name {
+    margin: 0;
+    font-size: calc(14px * var(--uiScale, 1));
+    font-weight: 600;
+  }
+  .own-actions {
+    display: grid;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .own-primary {
+    display: block;
+    padding: 8px 14px;
+    border: 1px solid var(--gold, #9e7d38);
+    border-radius: 8px;
+    color: var(--gold, #9e7d38);
+    font-size: calc(14px * var(--uiScale, 1));
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+  }
+  .own-primary:hover,
+  .own-primary:focus-within {
+    background: color-mix(in srgb, var(--gold, #9e7d38) 14%, transparent);
+  }
+  .own-quiet {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 16px;
+  }
+  .own-quiet button {
+    padding: 6px 2px;
+    font-size: calc(13px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .own-quiet button:hover {
+    color: var(--ink, #2a2620);
+  }
+  .own-quiet button:only-child {
+    margin-inline-start: auto;
+  }
+  .own-langs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(120px * var(--uiScale, 1)), 1fr));
+    gap: 6px;
+  }
+  .own-langs button {
+    padding: 7px 10px;
+    border: 1px solid var(--rule, #d8cba8);
+    border-radius: 8px;
+    font-size: calc(14px * var(--uiScale, 1));
+    text-align: start;
+    cursor: pointer;
+  }
+  .own-langs button:hover {
+    border-color: var(--gold, #9e7d38);
+    color: var(--gold, #9e7d38);
+  }
+  .own-busy {
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: var(--rule, #d8cba8);
+  }
+  .own-busy-fill {
+    width: 35%;
+    height: 100%;
+    background: var(--gold, #9e7d38);
+    animation: own-busy 1.2s linear infinite;
+  }
+  @keyframes own-busy {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(290%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .own-busy-fill {
+      width: 100%;
+      animation: none;
+    }
   }
   .desc-note.err {
     color: var(--disputed, #9b3b2f);

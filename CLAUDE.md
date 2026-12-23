@@ -80,6 +80,45 @@ guidance lives.
 - A language without the stock gospel thread in its own language is a
   preview (`i18n::Lang::is_preview`): its picker row ends "· Preview", and one
   line under the list says what that means.
+- A language with no Bible of its own is menus only
+  (`i18n::Lang::is_menus_only`, a row with no corpus): its picker row ends
+  "· Menus only" instead. Choosing it asks the reader to add their own Bible,
+  with the steps in that language, and offers the King James Bible as the
+  other way on. It is never offered as a pane's Bible or as the language of a
+  shared link, and it asks for no pack of its own.
+
+### The reader's own Bible
+
+- A reader can import one SWORD module, as the zip it is distributed in. It is
+  a custom language: the setting is `own:<interface language>`
+  (`i18n::choose`), the reader picks the interface language first, and the
+  steps are then shown in that language. It is always a preview.
+- The import is refused unless the module is an unlocked Bible in a known
+  versification, holds the New Testament and holds no book beyond the 66
+  (`sword::ImportError`). The Old Testament may be absent or partial.
+- The KJV's verse addresses stay canonical. `sword::Maps` places each verse of
+  the module on a KJV address, and a verse numbered differently, joined to a
+  neighbour or absent says so on its card (`OwnBible::note`). Strong's numbers
+  are kept when the module has them.
+- The reader's own Bible reaches everything the shipped text does: memory
+  cards, Present and copied text.
+- A book the Bible lacks has no chapters in the table of contents, and the
+  shell hides it. A plan that names such a book is not offered, and one under
+  way is kept and held (`WireRunning.held`) until a Bible with those books is
+  open.
+- The text is stored on the device outside the reader's folders and is never
+  in a backup. A backup holds only what the reader entered or did. A device
+  whose setting names an own Bible it does not hold opens the interface
+  language's Bible and says so under Settings › Language.
+- The import runs in its own worker with its own engine, so the engine thread
+  is never held by it.
+- The numbering tables are data files in the pack, `data/sword-canons.json`
+  and `data/versification-maps.json`, built by
+  `data-prep/versification/build-versification.py`. They are never compiled
+  into the engine, and nothing from the SWORD source goes in the CC BY-SA
+  file.
+- An own Bible in a script the bundled faces lack is drawn in the device's
+  fonts.
 
 ### Time
 
@@ -410,6 +449,9 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
   (`core::backup`, checked against the C2SP vectors). `age -d` opens it.
 - **overlay delta** (`akjv.jsonl`): spans `[startTok, endTok, replacement]`,
   rendered as `pre(start) + replacement + post(end)`.
+- **own Bible**: `own.json` is `plumbline-own-bible-v1`, the module's name,
+  books, versification and the verses printed under another number; its text
+  is a corpus cache stamped `own-tok1`.
 - Every shipped corpus sits at the KJV's verse addresses, so `refKey` means
   one verse in all of them. A tradition's own numbering is only annotated
   (`core::versification`).

@@ -4,6 +4,11 @@ import type { EngineAnswer, EngineArgs, EngineMethod } from "./StudyEngine";
 import { DEFAULT_FONT } from "./fonts.generated";
 import type { BackupResult } from "./backupCrypto";
 import type { PackFileTrace } from "./pack";
+import type { OwnFiles } from "./ownBible";
+
+export type OwnImported =
+  | { files: OwnFiles; summary: W.WireOwnBible | null; error?: undefined }
+  | { files?: undefined; summary?: undefined; error: W.WireOwnError };
 
 type Statics = ReturnType<typeof import("./engine.worker").statics>;
 export type StaticName = keyof Statics;
@@ -288,5 +293,32 @@ export class EngineRpc {
   }
   installLangPack(code: string): Promise<boolean> {
     return this.#send({ op: "installLangPack", code });
+  }
+  ownTables(): Promise<{ canons: string; maps: string }> {
+    return this.#send({ op: "ownTables" });
+  }
+  ownStore(files: OwnFiles): Promise<void> {
+    return this.#send({ op: "ownStore", cache: files.cache, meta: files.meta });
+  }
+  ownRemove(): Promise<void> {
+    return this.#send({ op: "ownRemove" });
+  }
+  ownState(): Promise<{ stored: W.WireOwnBible | null; active: W.WireOwnBible | null }> {
+    return this.#send({ op: "ownState" });
+  }
+  async ownImport(zip: Uint8Array): Promise<OwnImported> {
+    const tables = await this.ownTables().catch(() => null);
+    if (!tables) return { error: { kind: "tables", detail: "", message: "" } };
+    const base = new URL(import.meta.env.BASE_URL, location.href).href;
+    const worker = new Worker(new URL("./ownBible.worker.ts", import.meta.url), { type: "module" });
+    try {
+      return await new Promise<OwnImported>((resolve) => {
+        worker.onmessage = (ev: MessageEvent) => resolve(ev.data as OwnImported);
+        worker.onerror = (ev) => resolve({ error: { kind: "damaged", detail: "", message: ev.message ?? "" } });
+        worker.postMessage({ base, zip, canons: tables.canons, maps: tables.maps }, [zip.buffer as ArrayBuffer]);
+      });
+    } finally {
+      worker.terminate();
+    }
   }
 }

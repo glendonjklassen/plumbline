@@ -4,7 +4,7 @@
 hydrated home and none of this has to be rebuilt to use the app. This document
 records what the artifacts are and how each was *produced*, so the pack stays
 reproducible (and re-buildable if the frozen tokenization ever changes).
-Provenance and licensing are in [BIBLIOGRAPHY.md](../BIBLIOGRAPHY.md).
+The share-alike attributions are in [BIBLIOGRAPHY.md](../BIBLIOGRAPHY.md).
 
 Nothing here is training: every artifact is a deterministic parse, alignment or
 download of public-domain or freely licensed source texts. Build once, ship the
@@ -135,7 +135,7 @@ identical letters, and silently breaks every tap target.
 
 `data-prep/luther/merge-strongs.py` fills the tokens' empty Strong's slots from
 the Zefania XML *Luther 1912 mit Strongs* (toledot.info; its header declares the
-text public domain — see BIBLIOGRAPHY.md). The tokens themselves never change:
+text public domain). The tokens themselves never change:
 `luther1912-tok1` is frozen the way `kjv1769-tok2` is.
 
 Verse addressing cannot bridge the two editions (the Zefania file's German

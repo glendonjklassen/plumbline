@@ -264,6 +264,9 @@ pub trait PanelSource {
         true
     }
     fn verse_display(&self, refkey: &str) -> Option<String>;
+    fn numbering_note(&self, refkey: &str) -> Option<String> {
+        VRef::parse_ref_key(refkey).and_then(|v| versification::printed_note(i18n::active(), &v))
+    }
 
     fn occurrence_count(&self, code: &str) -> usize;
     fn strongs(&self, code: &str) -> Option<StrongsView>;
@@ -495,7 +498,7 @@ pub fn word_study(src: &dyn PanelSource, verse: &str, token: u32, codes: &[Strin
     let word = src.token_word(verse, token).unwrap_or_default();
 
     let mut head = vec![Run::new(&display, sz::BODY, Color::Ink).bold()];
-    if let Some(printed) = VRef::parse_ref_key(verse).and_then(|v| versification::printed_note(i18n::active(), &v)) {
+    if let Some(printed) = src.numbering_note(verse) {
         head.push(Run::new("  ", sz::BODY, Color::Ink));
         head.push(Run::new(printed, sz::FINE, Color::Faded));
     }
@@ -704,8 +707,7 @@ pub fn word_usage_card(src: &dyn PanelSource, q: &UsageQuery) -> Vec<Block> {
     if let Some((verse, _)) = q.origin {
         let display = src.verse_display(verse).unwrap_or_else(|| verse.to_string());
         let mut head = vec![Run::new(&display, sz::BODY, Color::Ink).bold()];
-        if let Some(printed) = VRef::parse_ref_key(verse).and_then(|v| versification::printed_note(i18n::active(), &v))
-        {
+        if let Some(printed) = src.numbering_note(verse) {
             head.push(Run::new("  ", sz::BODY, Color::Ink));
             head.push(Run::new(printed, sz::FINE, Color::Faded));
         }

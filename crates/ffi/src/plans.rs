@@ -51,6 +51,8 @@ pub(crate) struct WireRunning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     tag: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    held: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     done_today: Option<bool>,
@@ -118,12 +120,25 @@ fn schedule_of(plan: &Plan, words: &ChapterWords, home: Option<&std::path::Path>
     }
 }
 
+fn readable(e: &PlumblineEngine, generator: Option<&plan::Generator>, table: Option<&str>) -> bool {
+    if e.own.is_none() || e.corpus.holds_every_book() {
+        return true;
+    }
+    let loaded = table.and_then(|id| e.home.as_ref().and_then(|h| plan::load_table(h, id)));
+    plan::readable(generator, loaded.as_ref(), &|b| e.corpus.has_book(b))
+}
+
+fn plan_readable(e: &PlumblineEngine, p: &Plan) -> bool {
+    readable(e, p.generator.as_ref(), p.table.as_deref())
+}
+
 fn running_state(
     plan: &Plan,
     words: &ChapterWords,
     store: &reading::Store,
     home: Option<&std::path::Path>,
     today_day: &str,
+    held: bool,
 ) -> WireRunning {
     let mut w = WireRunning {
         id: plan.id.clone(),
@@ -140,6 +155,7 @@ fn running_state(
         icon: plan::effective_icon(plan),
         color: plan.color.clone(),
         tag: plan.tag.clone(),
+        held,
         done_today: None,
         today: None,
         schedule_progress: None,
@@ -147,6 +163,7 @@ fn running_state(
         swept: None,
     };
     match plan.kind {
+        plan::Kind::Schedule if held => {}
         plan::Kind::Schedule => {
             let sched = schedule_of(plan, words, home);
             let is_read = |b: &str, c: u16| chapter_read(plan, store, b, c);
@@ -195,6 +212,9 @@ impl PlumblineEngine {
             if !matches!(p.kind, plan::Kind::Schedule) || (!first_pass && p.count_from.is_none()) {
                 continue;
             }
+            if !plan_readable(self, &p) {
+                continue;
+            }
             let sched = schedule_of(&p, words, Some(home));
             let counted = p.clone();
             let is_read = |b: &str, c: u16| chapter_read(&counted, &store, b, c);
@@ -217,10 +237,12 @@ pub unsafe extern "C" fn plumbline_engine_plans_json(
         let store = e.home.as_ref().map(|h| reading::load(h).0).unwrap_or_default();
         let home = e.home.as_deref();
         let today = opt_str(now).map(reading::day_of).unwrap_or_default();
-        let running = plans.iter().map(|p| running_state(p, words, &store, home, &today)).collect();
+        let running =
+            plans.iter().map(|p| running_state(p, words, &store, home, &today, !plan_readable(e, p))).collect();
         let builtins = plan::builtins()
             .into_iter()
             .filter(|b| b.table.is_none_or(|id| home.is_some_and(|h| plan::load_table(h, id).is_some())))
+            .filter(|b| b.retired || readable(e, b.generator.as_ref(), b.table))
             .map(|b| WireBuiltin {
                 id: b.id.to_string(),
                 name_key: b.name_key.to_string(),
@@ -260,6 +282,9 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
             if plan::load_table(&home, table).is_none() {
                 return out_string(format!("plan table missing: {table}"));
             }
+        }
+        if !readable(engine, b.generator.as_ref(), b.table) {
+            return out_string(i18n::t(i18n::active(), "own.planNeedsBooks", &[]));
         }
         let existing = plan::load_plans(&home).0;
         if let Some(conflict) = plan::class_conflict(&existing, b.class) {
@@ -534,6 +559,9 @@ pub unsafe extern "C" fn plumbline_engine_plan_restart(
 }
 
 fn every_day_done(engine: &PlumblineEngine, home: &std::path::Path, p: &Plan) -> bool {
+    if !plan_readable(engine, p) {
+        return false;
+    }
     let sched = schedule_of(p, engine.reading_words(), Some(home));
     let store = reading::load(home).0;
     !sched.is_empty() && plan::next_day(p, &sched, |b, c| chapter_read(p, &store, b, c)).is_none()

@@ -124,7 +124,7 @@ export type WireItem = { x: number, y: number, w: number, h: number, text: strin
 
 export type WireKind = { id: string, answerable: boolean, example: string, exampleLabel: string, };
 
-export type WireLanguage = { code: string, endonym: string, name: string, bible: string, rtl: boolean, script: string, corpusRole: string, preview?: boolean, };
+export type WireLanguage = { code: string, endonym: string, name: string, bible: string, rtl: boolean, script: string, corpusRole: string, preview?: boolean, menusOnly?: boolean, };
 
 export type WireLinkPair = { a: string, aBook: string, aChapter: number, aVerse: number, b: string, bBook: string, bChapter: number, bVerse: number, resolved: boolean, };
 
@@ -155,6 +155,10 @@ export type WireMemoryRun = { ref: string, label: string, total: number, learned
 export type WireMemoryToday = { refs: Array<string>, dueTotal: number, reviewedToday: number, cap: number, };
 
 export type WireOutlineBlock = { kind: string, text: string, entry: number | null, };
+
+export type WireOwnBible = { name: string, short: string, lang: string, versification: string, books: Array<string>, oldTestament: boolean, verses: number, outside: number, renumbered: number, joined: number, strongs: boolean, license: string, copyright: string, };
+
+export type WireOwnError = { kind: string, detail: string, message: string, };
 
 export type WirePaneRef = { book: string, chapter: number, verse?: number, lang?: string, slot?: string, };
 
@@ -188,7 +192,7 @@ export type WireRef = { book: string, chapter: number, verse: number, end?: numb
 
 export type WireRun = { text: string, size: number, color: string, bold: boolean, italic: boolean, uri?: string, end?: boolean, };
 
-export type WireRunning = { id: string, kind: Kind, class?: string, started: string, name?: string, named: boolean, timesFinished: number, paused: boolean, icon: string, color?: string, tag?: string, doneToday?: boolean, today?: WireToday, scheduleProgress?: [number, number], sweepProgress?: [number, number], swept?: { [key in string]: Array<number> }, };
+export type WireRunning = { id: string, kind: Kind, class?: string, started: string, name?: string, named: boolean, timesFinished: number, paused: boolean, icon: string, color?: string, tag?: string, held?: boolean, doneToday?: boolean, today?: WireToday, scheduleProgress?: [number, number], sweepProgress?: [number, number], swept?: { [key in string]: Array<number> }, };
 
 export type WireSearch = { "kind": "goto", book: string, chapter: number, verse: number | null, display: string, } | { "kind": "hits", how: string, total: number, capped: boolean, hits: Array<WireSearchHit>, counts: WireMatchCounts, };
 

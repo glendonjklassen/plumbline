@@ -78,7 +78,7 @@
 
   function goTo(idx: number): void {
     const book = toc?.books?.[Math.min(bookCount - 1, Math.max(0, idx))];
-    if (!book) return;
+    if (!book || !s.hasBook(book.id)) return;
     spoken = book.name ?? book.id;
     s.navigate(s.activePane, book.id, 1);
   }

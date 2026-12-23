@@ -11,7 +11,7 @@ memorize it, sing from the hymnal, and hand it to someone else. Everything runs
 on your device and works offline. No account, no sign-in, no telemetry; your
 notes and study data stay local and private.
 
-It runs in any browser, in nine languages — interface and scripture
+It runs in any browser, in these languages — interface and scripture
 both. It follows your device's language, and you can pick one under Settings:
 
 | Language | Bible |
@@ -179,8 +179,8 @@ Strong's from Open Scriptures (CC-BY-SA). The other Bibles are Luther 1912 via T
 Smith & Van Dyck 1865 via eBible.org, the Ostervald and both editions of the
 1919 Chinese Union Version via open-bibles, and the Punjabi and Hindi Bibles
 from Free Bibles India (CC BY-SA 4.0) — the rest public domain. Scripture renders in EB Garamond (OFL), with per-script faces
-(Amiri, Noto Serif) bundled the same way. Full credits and licenses, file by
-file: **[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md)**.
+(Amiri, Noto Serif) bundled the same way. The share-alike attributions are in
+**[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md)**.
 
 ## Translation selection
 
@@ -259,7 +259,7 @@ additions:
 The code is MIT — **[LICENSE](LICENSE)**. The text and the lexical data keep
 their own terms (public domain, CC-BY 4.0, CC-BY-SA); the carve-out at the end
 of LICENSE names them directory by directory, and
-[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md) has it file by file.
+[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md) credits the share-alike files.
 
 ## Final note
 

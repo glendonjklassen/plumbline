@@ -54,6 +54,11 @@ pub unsafe extern "C" fn plumbline_engine_memory_add(
         if cards.contains_key(&vref) {
             return ptr::null_mut();
         }
+        if !engine.has_text(&vref) {
+            if let Some(why) = engine.own_note(&vref) {
+                return out_string(why);
+            }
+        }
         let card = memory::Card::new(vref, canon::TOKENIZATION_VERSION, now);
         match memory::write_card(&home, &card) {
             Ok(()) => ptr::null_mut(),

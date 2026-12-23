@@ -1,6 +1,7 @@
 <script lang="ts">
   import { bootErrorCopy } from "./engine/bootError";
-  import { deviceLocale, langChosen, lastLang, rememberLangChosen, setCatalog, t, readerFace } from "./lib/i18n.svelte";
+  import { deviceLocale, langChosen, lastLang, ownHint, rememberLangChosen, rememberOwn, setCatalog, t, readerFace } from "./lib/i18n.svelte";
+  import { isOwnChoice } from "./engine/ownBible";
   import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_FILES } from "./engine/fonts.generated";
   import { EngineRpc, type WorkerProgress } from "./engine/worker-client";
   import {
@@ -114,7 +115,7 @@
       const [info] = await Promise.all([
         rpc.boot({
           locale: deviceLocale(),
-          lang: linkLang && !langChosen() ? linkLang : lastLang(),
+          lang: ownHint() ? "en" : linkLang && !langChosen() ? linkLang : lastLang(),
           sharedLang: linkLang,
           textFont: hinted,
         }),
@@ -149,6 +150,7 @@
         s.saveConfig();
       }
       rememberLangChosen(!!s.config.language);
+      rememberOwn(isOwnChoice(s.config.language));
       const opened = launchDestination(search);
       if (shared || at || opened || linkLang || linkThread || linkDevotional) {
         history.replaceState(null, "", location.pathname + location.hash);
@@ -157,6 +159,7 @@
         s.showToast(t("shell.homeChurchSet", { church: shared.name }));
       }
       await s.fetchQ("toc");
+      s.seatPresentBooks();
 
       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
       const routed = nav?.type === "reload" ? null : s.routeFromHash(location.hash);

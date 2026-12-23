@@ -32,6 +32,7 @@ pub mod hymn_favourites;
 pub mod memory_abi;
 pub mod memory_today;
 pub mod notes_abi;
+pub mod own;
 pub mod plans;
 pub mod prayers;
 pub mod reading_map;
@@ -81,9 +82,28 @@ pub struct PlumblineEngine {
     families: OnceLock<plumbline_core::strongs::Families>,
     dwell: std::sync::Mutex<reading::DwellTracker>,
     measure_memo: std::sync::Mutex<MeasureMemo>,
+    own: Option<plumbline_core::sword::OwnBible>,
 }
 
 impl PlumblineEngine {
+    pub(crate) fn text_traits(&self) -> (bool, bool) {
+        if let Some(own) = &self.own {
+            return (own.rtl, own.unspaced);
+        }
+        let lang = i18n::Lang::for_tokenization(self.corpus.tokenization_version());
+        (lang.is_some_and(|l| l.is_rtl()), lang.is_some_and(|l| l.script() == i18n::Script::Han))
+    }
+
+    pub(crate) fn own_note(&self, vref: &VRef) -> Option<String> {
+        let own = self.own.as_ref()?;
+        let has_text = self.corpus.verse(vref).is_some_and(|v| !v.tokens.is_empty());
+        own.note(i18n::active(), vref, has_text)
+    }
+
+    pub(crate) fn has_text(&self, vref: &VRef) -> bool {
+        self.corpus.verse(vref).is_some_and(|v| !v.tokens.is_empty())
+    }
+
     fn new(corpus: Corpus, strongs: Option<StrongsDict>, home: Option<PathBuf>) -> PlumblineEngine {
         let strongs_cell = OnceLock::new();
         if let Some(sd) = strongs {
@@ -110,6 +130,7 @@ impl PlumblineEngine {
             reading_words: OnceLock::new(),
             families: OnceLock::new(),
             dwell: std::sync::Mutex::new(reading::DwellTracker::default()),
+            own: None,
             measure_memo: std::sync::Mutex::new(MeasureMemo::new()),
         }
     }
@@ -491,6 +512,14 @@ fn strongs_path(data: &std::path::Path) -> PathBuf {
     data.join("strongs.json")
 }
 
+fn open_own(home: &str) -> Option<(Corpus, plumbline_core::sword::OwnBible)> {
+    use plumbline_core::sword;
+    let data = PathBuf::from(home).join("data");
+    let meta = sword::OwnBible::parse(&std::fs::read_to_string(data.join(sword::OWN_META_FILE)).ok()?)?;
+    let corpus = corpus::load_corpus(data.join(sword::OWN_CORPUS_FILE)).ok()?;
+    (corpus.tokenization_version() == sword::OWN_TOKENIZATION).then_some((corpus, meta))
+}
+
 fn open_corpus(home: &str, lang: i18n::Lang) -> Result<Corpus, plumbline_core::Error> {
     let path = corpus_for(home, lang);
     match corpus::load_corpus(&path) {
@@ -513,12 +542,16 @@ pub unsafe extern "C" fn plumbline_engine_open(home: *const c_char, out_err: *mu
             set_err(out_err, "home path is null or not valid UTF-8".into());
             return ptr::null_mut();
         };
-        let corpus = match open_corpus(home, i18n::active()) {
-            Ok(c) => c,
-            Err(e) => {
-                set_err(out_err, e.to_string());
-                return ptr::null_mut();
-            }
+        let own = if i18n::own_active() { open_own(home) } else { None };
+        let (corpus, own) = match own {
+            Some((corpus, meta)) => (corpus, Some(meta)),
+            None => match open_corpus(home, i18n::active()) {
+                Ok(c) => (c, None),
+                Err(e) => {
+                    set_err(out_err, e.to_string());
+                    return ptr::null_mut();
+                }
+            },
         };
         let strongs_path = strongs_path(&PathBuf::from(home).join("data"));
         let strongs = if strongs_path.exists() {
@@ -532,7 +565,9 @@ pub unsafe extern "C" fn plumbline_engine_open(home: *const c_char, out_err: *mu
         } else {
             None
         };
-        Box::into_raw(Box::new(PlumblineEngine::new(corpus, strongs, Some(PathBuf::from(home)))))
+        let mut engine = PlumblineEngine::new(corpus, strongs, Some(PathBuf::from(home)));
+        engine.own = own;
+        Box::into_raw(Box::new(engine))
     })
 }
 
@@ -550,8 +585,8 @@ pub unsafe extern "C" fn plumbline_engine_open_lang(
             set_err(out_err, "home path or language is null or not valid UTF-8".into());
             return ptr::null_mut();
         };
-        let Some(lang) = i18n::Lang::shipped(code) else {
-            set_err(out_err, format!("this build does not ship the language `{code}`"));
+        let Some(lang) = i18n::Lang::shipped(code).filter(|l| !l.is_menus_only()) else {
+            set_err(out_err, format!("this build does not ship a Bible for the language `{code}`"));
             return ptr::null_mut();
         };
         let corpus = match corpus::load_corpus(corpus_for(home, lang)) {
@@ -644,7 +679,11 @@ pub unsafe extern "C" fn plumbline_engine_toc_json(engine: *const PlumblineEngin
             .map(|b| wire::TocBook {
                 id: b.id,
                 name: i18n::book_name(i18n::active(), b.id),
-                chapters: engine.corpus.chapter_count(b.id),
+                chapters: if engine.own.is_none() || engine.corpus.has_book(b.id) {
+                    engine.corpus.chapter_count(b.id)
+                } else {
+                    0
+                },
             })
             .collect();
         out_json(&wire::Toc { books })
@@ -782,9 +821,9 @@ pub unsafe extern "C" fn plumbline_engine_layout_chapter(
         };
         let m = Memoized::new(&engine.measure_memo, font_identity(&cfg), &shell);
         let mut layout = LayoutConfig::from(cfg);
-        let text_lang = plumbline_core::i18n::Lang::for_tokenization(engine.corpus.tokenization_version());
-        layout.rtl = text_lang.is_some_and(|l| l.is_rtl());
-        if text_lang.is_some_and(|l| l.script() == plumbline_core::i18n::Script::Han) {
+        let (rtl, unspaced) = engine.text_traits();
+        layout.rtl = rtl;
+        if unspaced {
             layout.space_width = 0.0;
         }
         let dl = layout_chapter(verses, &m, &layout);
@@ -1950,6 +1989,14 @@ impl PanelSource for PlumblineEngine {
         let v = VRef::parse_ref_key(verse)?;
         self.corpus.verse(&v)?.tokens.get(token as usize).map(|t| t.word.clone())
     }
+    fn numbering_note(&self, refkey: &str) -> Option<String> {
+        let vref = VRef::parse_ref_key(refkey)?;
+        match &self.own {
+            Some(_) => self.own_note(&vref),
+            None => plumbline_core::versification::printed_note(i18n::active(), &vref),
+        }
+    }
+
     fn verse_display(&self, refkey: &str) -> Option<String> {
         VRef::parse_ref_key(refkey).map(|v| v.display())
     }
@@ -2579,7 +2626,7 @@ pub unsafe extern "C" fn plumbline_session_slot_at(
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_i18n_catalog_json(chosen: *const c_char, device: *const c_char) -> *mut c_char {
     guard(ptr::null_mut(), || {
-        let l = i18n::resolve(opt_str(chosen).unwrap_or(""), opt_str(device).unwrap_or(""));
+        let l = i18n::choose(opt_str(chosen).unwrap_or(""), opt_str(device).unwrap_or("")).lang;
         out_json(&wire::catalog_to_wire(l))
     })
 }
@@ -2587,9 +2634,10 @@ pub unsafe extern "C" fn plumbline_i18n_catalog_json(chosen: *const c_char, devi
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_i18n_set_language(chosen: *const c_char, device: *const c_char) -> *mut c_char {
     guard(ptr::null_mut(), || {
-        let l = i18n::resolve(opt_str(chosen).unwrap_or(""), opt_str(device).unwrap_or(""));
-        i18n::set_active(l);
-        out_string(l.code().to_string())
+        let choice = i18n::choose(opt_str(chosen).unwrap_or(""), opt_str(device).unwrap_or(""));
+        i18n::set_active(choice.lang);
+        i18n::set_own(choice.own);
+        out_string(choice.lang.code().to_string())
     })
 }
 

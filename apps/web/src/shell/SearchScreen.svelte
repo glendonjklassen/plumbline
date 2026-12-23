@@ -13,7 +13,9 @@
   });
 
   const pane = $derived(s.panes[s.activePane]);
-  const books = $derived((s.q("toc")?.books ?? []) as { id: string; name: string }[]);
+  const books = $derived(
+    ((s.q("toc")?.books ?? []) as { id: string; name: string }[]).filter((b) => s.hasBook(b.id)),
+  );
 
   let rangeOpen = $state(false);
   let fromBook = $state("");

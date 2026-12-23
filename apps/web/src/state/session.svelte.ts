@@ -1039,6 +1039,24 @@ export class Session {
     return Number(b?.chapters ?? 0) || 0;
   }
 
+  hasBook(book: string): boolean {
+    const books = this.q("toc")?.books;
+    if (!books?.length) return true;
+    return this.chapterCount(book) > 0;
+  }
+
+  seatPresentBooks(): void {
+    const first = (this.q("toc")?.books ?? []).find((b) => Number(b.chapters) > 0);
+    if (!first) return;
+    for (const pane of this.panes) {
+      if (this.hasBook(pane.book)) continue;
+      pane.book = first.id;
+      pane.chapter = 1;
+      pane.targetVerse = null;
+      pane.pendingScroll = false;
+    }
+  }
+
   constructor(rpc: EngineRpc, boot: BootInfo, palettes: Record<string, Palette>, bundledOn: boolean) {
     this.rpc = rpc;
     this.#palettes = palettes;
@@ -1393,7 +1411,7 @@ export class Session {
     if (!restore || slot === before) return;
     if (gen !== this.#navGen) return;
     const seat = this.config.slots?.[slot];
-    if (!seat?.book) return;
+    if (!seat?.book || !this.hasBook(seat.book)) return;
     const pane = this.panes[this.activePane] ?? this.panes[0];
     if (!pane) return;
     const count = this.chapterCount(seat.book);
@@ -1429,6 +1447,10 @@ export class Session {
   ): void {
     const pane = this.panes[paneIdx];
     if (!pane) return;
+    if (!this.hasBook(book)) {
+      this.showToast(t("own.noBook", { book: this.bookName(book) }));
+      return;
+    }
     this.#navGen++;
     const count = this.chapterCount(book);
     if (count > 0) chapter = Math.min(chapter, count);
@@ -1648,8 +1670,9 @@ export class Session {
     const chapter = pane.chapter + dir;
     if (chapter >= 1 && chapter <= count) return { book: pane.book, chapter };
     const books = this.q("toc")?.books ?? [];
-    const i = books.findIndex((b) => b.id === pane.book);
-    const adj = books[i + dir];
+    let i = books.findIndex((b) => b.id === pane.book) + dir;
+    while (books[i] && !(Number(books[i].chapters) > 0)) i += dir;
+    const adj = books[i];
     if (!adj) return null;
     return { book: adj.id, chapter: dir < 0 ? Number(adj.chapters) || 1 : 1 };
   }
