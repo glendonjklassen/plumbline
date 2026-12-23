@@ -46,7 +46,7 @@ test.describe("with JavaScript switched off", () => {
     await expect(page.locator("#app")).toBeEmpty();
 
     await expect(page.getByRole("heading", { name: "Plumbline" })).toBeVisible();
-    await expect(page.getByText(/1769 King James Version/)).toBeVisible();
+    await expect(page.getByText(/free and offline, in nine languages/)).toBeVisible();
     await expect(page.getByText(/needs JavaScript/i)).toBeVisible();
     await expect(page.getByText(/Switch JavaScript on for this site and reload/i)).toBeVisible();
 
