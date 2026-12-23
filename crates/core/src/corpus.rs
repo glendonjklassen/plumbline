@@ -174,6 +174,14 @@ impl Corpus {
         self.chapters.get(book).copied().unwrap_or(1)
     }
 
+    pub fn has_book(&self, book: &str) -> bool {
+        self.chapters.contains_key(book)
+    }
+
+    pub fn holds_every_book(&self) -> bool {
+        crate::canon::BOOKS.iter().all(|b| self.has_book(b.id))
+    }
+
     pub fn chapter_verses(&self, book: &str, chapter: u16) -> &[Verse] {
         match self.slot_of(book, chapter) {
             Some(slot) => slot.verses(&self.raw),
@@ -458,6 +466,33 @@ impl CorpusBuilder {
             tok_version: self.tok_version,
         }
     }
+}
+
+pub fn from_verses(tok_version: &str, verses: Vec<Verse>) -> Corpus {
+    mk_corpus(tok_version.to_string(), verses)
+}
+
+pub fn cache_bytes(corpus: &Corpus) -> Result<Vec<u8>, Error> {
+    encode_dir_cache(corpus, 0, 0)
+}
+
+pub fn from_cache_bytes(bytes: Vec<u8>) -> Option<Corpus> {
+    if !bytes.starts_with(DIR_CACHE_MAGIC) {
+        return None;
+    }
+    let head = DIR_CACHE_MAGIC.len();
+    let dir_len = u32::from_le_bytes(bytes.get(head..head + 4)?.try_into().ok()?) as usize;
+    let dir: DirCache = bincode::deserialize(bytes.get(head + 4..head + 4 + dir_len)?).ok()?;
+    let payload = head + 4 + dir_len;
+    let mut b = CorpusBuilder::new(dir.tok);
+    for (book, chapter, count, off, len) in &dir.chapters {
+        let (off, len) = (payload + *off as usize, *len as usize);
+        if off + len > bytes.len() {
+            return None;
+        }
+        b.push_lazy(book, *chapter, *count as usize, off, len);
+    }
+    Some(b.finish(bytes))
 }
 
 pub fn corpus_header(tok_version: &str, n_verses: usize) -> serde_json::Value {

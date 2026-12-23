@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -13,6 +13,8 @@ pub enum Lang {
     Fr,
     Zht,
     Zhs,
+    Af,
+    Tr,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,12 +180,45 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         gospel: false,
         numbering: Some(NumberingSpec { table: include_str!("versification/cuv-numbering.tsv"), label: "和合本" }),
     },
+    LangSpec {
+        code: "af",
+        endonym: "Afrikaans",
+        exonym: "Afrikaans",
+        script: Script::Latin,
+        catalog: include_str!("i18n/af.json"),
+        corpus: None,
+        modernization: None,
+        gospel: false,
+        numbering: None,
+    },
+    LangSpec {
+        code: "tr",
+        endonym: "Türkçe",
+        exonym: "Turkish",
+        script: Script::Latin,
+        catalog: include_str!("i18n/tr.json"),
+        corpus: None,
+        modernization: None,
+        gospel: false,
+        numbering: None,
+    },
 ];
 
 impl Lang {
-    pub const COUNT: usize = 9;
-    pub const ALL: [Lang; Lang::COUNT] =
-        [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Pa, Lang::Hi, Lang::Fr, Lang::Zht, Lang::Zhs];
+    pub const COUNT: usize = 11;
+    pub const ALL: [Lang; Lang::COUNT] = [
+        Lang::En,
+        Lang::De,
+        Lang::Es,
+        Lang::Ar,
+        Lang::Pa,
+        Lang::Hi,
+        Lang::Fr,
+        Lang::Zht,
+        Lang::Zhs,
+        Lang::Af,
+        Lang::Tr,
+    ];
 
     pub fn spec(self) -> &'static LangSpec {
         &SPECS[self as usize]
@@ -221,8 +256,12 @@ impl Lang {
         self.spec().corpus.is_some() && self != Lang::En
     }
 
+    pub fn is_menus_only(self) -> bool {
+        self.spec().corpus.is_none()
+    }
+
     pub fn corpus_role(self) -> String {
-        if self == Lang::En {
+        if !self.has_own_corpus() {
             "corpusCache".to_string()
         } else {
             format!("corpus:{}", self.code())
@@ -230,7 +269,7 @@ impl Lang {
     }
 
     pub fn for_tokenization(tok: &str) -> Option<Lang> {
-        Lang::ALL.into_iter().find(|l| l.corpus().tokenization == tok)
+        Lang::ALL.into_iter().find(|l| l.spec().corpus.is_some_and(|c| c.tokenization == tok))
     }
 
     pub fn shipped(code: &str) -> Option<Lang> {
@@ -258,6 +297,40 @@ impl Lang {
 
 pub fn resolve(chosen: &str, device: &str) -> Lang {
     Lang::shipped(chosen).or_else(|| Lang::shipped(device)).unwrap_or(Lang::En)
+}
+
+pub const OWN_PREFIX: &str = "own:";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Choice {
+    pub lang: Lang,
+    pub own: bool,
+}
+
+pub fn choose(chosen: &str, device: &str) -> Choice {
+    match chosen.strip_prefix(OWN_PREFIX) {
+        Some(interface) => Choice { lang: resolve(interface, device), own: true },
+        None => Choice { lang: resolve(chosen, device), own: false },
+    }
+}
+
+pub fn is_choice(code: &str) -> bool {
+    let interface = code.strip_prefix(OWN_PREFIX).unwrap_or(code);
+    Lang::ALL.iter().any(|l| l.code() == interface)
+}
+
+pub fn own_choice(interface: Lang) -> String {
+    format!("{OWN_PREFIX}{}", interface.code())
+}
+
+static OWN: AtomicBool = AtomicBool::new(false);
+
+pub fn own_active() -> bool {
+    OWN.load(Ordering::Relaxed)
+}
+
+pub fn set_own(on: bool) {
+    OWN.store(on, Ordering::Relaxed);
 }
 
 fn raw(lang: Lang) -> &'static str {
@@ -298,7 +371,8 @@ pub fn registry_json() -> String {
                 "corpus": s.corpus.as_ref().map(|c| c.file),
                 "corpusCache": s.corpus.as_ref().map(|c| c.cache_file()),
                 "tokenization": s.corpus.as_ref().map(|c| c.tokenization),
-                "label": s.corpus.as_ref().map(|c| c.label),
+                "label": l.corpus().label,
+                "menusOnly": l.is_menus_only(),
                 "modernization": s.modernization,
                 "corpusRole": l.corpus_role(),
             })
@@ -402,6 +476,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_reader_s_own_bible_is_a_choice_that_names_its_interface_language() {
+        assert_eq!(choose("de", "en"), Choice { lang: Lang::De, own: false });
+        assert_eq!(choose("own:de", "en"), Choice { lang: Lang::De, own: true });
+        assert_eq!(choose("own:", "fr-CA"), Choice { lang: Lang::Fr, own: true });
+        assert_eq!(choose("", "fr-CA"), Choice { lang: Lang::Fr, own: false });
+        assert_eq!(own_choice(Lang::Zht), "own:zht");
+        assert!(is_choice("own:zht"));
+        assert!(is_choice("es"));
+        assert!(!is_choice("own:it"));
+        assert!(!is_choice("own"));
+    }
+
+    #[test]
     fn each_variant_reaches_its_own_row() {
         assert_eq!(Lang::En.code(), "en");
         assert_eq!(Lang::De.code(), "de");
@@ -415,6 +502,28 @@ mod tests {
         assert_eq!(Lang::Zht.corpus().file, "cuv1919t.jsonl");
         assert_eq!(Lang::Zhs.corpus().file, "cuv1919s.jsonl");
         assert_eq!(Lang::ALL.len(), SPECS.len());
+        for (i, lang) in Lang::ALL.into_iter().enumerate() {
+            assert_eq!(lang as usize, i, "{} is out of place in Lang::ALL", lang.code());
+        }
+    }
+
+    #[test]
+    fn a_language_with_no_bible_of_its_own_is_menus_only_and_reads_the_shipped_text() {
+        for lang in [Lang::Af, Lang::Tr] {
+            assert!(lang.is_menus_only(), "{}", lang.code());
+            assert!(lang.is_preview(), "{}", lang.code());
+            assert!(!lang.has_own_corpus(), "{}", lang.code());
+            assert_eq!(lang.corpus_role(), Lang::En.corpus_role(), "{} asks for no pack of its own", lang.code());
+            assert_eq!(lang.corpus(), Lang::En.corpus());
+        }
+        for lang in Lang::ALL {
+            assert_eq!(lang.is_menus_only(), lang.spec().corpus.is_none(), "{}", lang.code());
+        }
+        assert!(!Lang::En.is_menus_only());
+        assert_eq!(Lang::for_tokenization(Lang::En.corpus().tokenization), Some(Lang::En));
+        assert_eq!(Lang::shipped("tr-TR"), Some(Lang::Tr));
+        assert_eq!(Lang::shipped("af-ZA"), Some(Lang::Af));
+        assert_eq!(choose("own:tr", "en"), Choice { lang: Lang::Tr, own: true });
     }
 
     #[test]

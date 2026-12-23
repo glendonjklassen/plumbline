@@ -21,8 +21,8 @@
     return s.q("devotionals", lang(), localDay());
   });
   const runningDevotionals = $derived(((devotionals?.running ?? [])) ?? []);
-  const currentSchedules = $derived(schedules.filter((p) => p.today));
-  const finishedSchedules = $derived(schedules.filter((p) => !p.today));
+  const currentSchedules = $derived(schedules.filter((p) => p.today || p.held));
+  const finishedSchedules = $derived(schedules.filter((p) => !p.today && !p.held));
   const currentDevotionals = $derived(runningDevotionals.filter((d) => d.today));
   const finishedDevotionals = $derived(runningDevotionals.filter((d) => !d.today));
 
@@ -93,15 +93,15 @@
   let customOpen = $state(false);
   let chosenParts = $state(new Set<string>());
   let ranges = $state<[string, number, number][]>([]);
-  let fromBook = $state("Gen");
+  let fromBook = $state(s.hasBook("Gen") ? "Gen" : "Matt");
   let fromCh = $state(1);
-  let toBook = $state("Gen");
+  let toBook = $state(s.hasBook("Gen") ? "Gen" : "Matt");
   let toCh = $state(1);
   let days = $state(30);
   let ownName = $state("");
 
   type Book = { id: string; name: string; chapters: number };
-  const books = $derived(((s.q("toc")?.books ?? []) as Book[]) ?? []);
+  const books = $derived(((s.q("toc")?.books ?? []) as Book[]).filter((b) => b.chapters > 0));
   const parts = $derived(((plans?.parts ?? []) as { id: string; name: string; books: string[] }[]) ?? []);
   const bookIndex = (id: string): number => books.findIndex((b) => b.id === id);
   const bookName = (id: string): string => books.find((b) => b.id === id)?.name ?? id;
@@ -249,14 +249,18 @@
               <svg class="plan-icon" viewBox="0 0 24 24" aria-hidden="true" style={planColorStyle(p.color)}><path d={planIconPath(p.icon)} /></svg>
               {planName(p)}
             </span>
-            <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress?.[0] ?? 0, total: p.scheduleProgress?.[1] ?? 0 })}</span>
+            {#if !p.held}
+              <span class="plan-prog">{t("plans.dayProgress", { done: p.scheduleProgress?.[0] ?? 0, total: p.scheduleProgress?.[1] ?? 0 })}</span>
+            {/if}
           </div>
           <p class="plan-started">
             {t("plans.startedOn", { date: startedOn(p.started) })}{#if p.paused}
               · {t("plans.pausedBadge")}{/if}{#if p.timesFinished > 0}
               · {plural("plans.timesFinished.one", "plans.timesFinished.other", p.timesFinished, { n: nf.format(p.timesFinished) })}{/if}
           </p>
-          {#if !p.paused && p.today}
+          {#if p.held}
+            <p class="plan-done" data-plan-held>{t("own.planNeedsBooks")}</p>
+          {:else if !p.paused && p.today}
             <button class="plan-today" onclick={(e) => p.today?.chapters[0] && onLink(goUri(`${p.today.chapters[0].book} ${p.today.chapters[0].chapter}:1`), e)}>
               {t("plans.today", { chapters: p.today.chapters.map((c) => c.display).join(", ") })}
             </button>

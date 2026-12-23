@@ -18,10 +18,12 @@ import {
   takePackTrace,
   verifyStored,
   verifierFor,
+  type PackManifest,
 } from "./pack";
 import { depotBytes, depotDelete, depotHas, depotKeys } from "./depot";
 import { PERF } from "./perf";
 import { backupMerge, backupOpen, backupPhrase, backupSeal } from "./backupCrypto";
+import { OWN_TABLE_PATHS, ownSummary, readOwnMeta, removeOwnFiles, storeOwnFiles } from "./ownBible";
 import { measureFor, readerFont, fontExtent, readerFontToken, setReaderFont } from "../reader/measure";
 import {
   DEFAULT_FONT,
@@ -276,7 +278,7 @@ async function backgroundLoad(): Promise<void> {
       booted!.home.addFiles(files);
       booted!.engine.loadCoreData();
     });
-    const freedCore = booted!.home.evict(["data/strongs.json", "data/akjv.akjvb"]);
+    const freedCore = booted!.home.evict(["data/strongs.json", "data/akjv.akjvb", ...OWN_TABLE_PATHS]);
     if (freedCore) booted!.trace.push(["home evict after stage 2 (KB)", Math.round(freedCore / 1024)]);
     self.postMessage({ type: "coreReady" });
     await warmChunked();
@@ -787,6 +789,41 @@ self.onmessage = async (ev: MessageEvent) => {
         await booted!.home.installLangCorpus(code, entry.path, cache);
         await writePin(booted!.manifest, assetUrl(""), devicePackFiles(booted!.manifest, (f) => hasOptional(booted!.home, f)));
         reply(true);
+        break;
+      }
+      case "ownTables": {
+        const wanted = (mm: PackManifest) =>
+          OWN_TABLE_PATHS.map((path) => mm.files.find((f) => f.path === path)).filter((f) => f !== undefined);
+        let entries = wanted(booted!.manifest);
+        if (entries.length !== OWN_TABLE_PATHS.length) {
+          booted!.manifest = await fetchManifest();
+          entries = wanted(booted!.manifest);
+        }
+        if (entries.length !== OWN_TABLE_PATHS.length) {
+          fail("this build has no numbering tables");
+          break;
+        }
+        const got = await fetchPackEntries(booted!.manifest.version, entries);
+        const text = (path: string) => new TextDecoder().decode(got.get(path) ?? new Uint8Array());
+        reply({ canons: text(OWN_TABLE_PATHS[0]), maps: text(OWN_TABLE_PATHS[1]) });
+        break;
+      }
+      case "ownStore": {
+        await storeOwnFiles({ cache: m.cache as Uint8Array, meta: m.meta as Uint8Array });
+        reply(null);
+        break;
+      }
+      case "ownRemove": {
+        await removeOwnFiles();
+        reply(null);
+        break;
+      }
+      case "ownState": {
+        const meta = await readOwnMeta().catch(() => undefined);
+        reply({
+          stored: meta ? ownSummary(booted!.wasm, meta) : null,
+          active: booted!.engine.own(),
+        });
         break;
       }
       default:

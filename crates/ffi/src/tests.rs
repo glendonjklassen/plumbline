@@ -63,6 +63,18 @@ fn cfg() -> PlumblineLayoutConfig {
 }
 
 #[test]
+fn the_setting_for_the_reader_s_own_bible_crosses_the_wire_whole() {
+    let language = |code: &str| {
+        let w: wire::WireConfigState = serde_json::from_value(serde_json::json!({ "language": code })).unwrap();
+        wire::config_from_wire(&w).language
+    };
+    assert_eq!(language("de"), "de");
+    assert_eq!(language("own:de"), "own:de");
+    assert_eq!(language("own:it"), "");
+    assert_eq!(language("it"), "");
+}
+
+#[test]
 fn version_roundtrips_through_c_abi() {
     let s = unsafe { take(plumbline_version()) }.unwrap();
     assert_eq!(s, env!("CARGO_PKG_VERSION"));

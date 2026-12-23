@@ -31,6 +31,24 @@ export function rememberLangChosen(chosen: boolean): void {
   }
 }
 
+const OWN_ACTIVE = "plumbline.own";
+
+export function ownHint(): boolean {
+  try {
+    return localStorage.getItem(OWN_ACTIVE) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberOwn(active: boolean): void {
+  try {
+    if (active) localStorage.setItem(OWN_ACTIVE, "1");
+    else localStorage.removeItem(OWN_ACTIVE);
+  } catch {
+  }
+}
+
 export function deviceLocale(): string {
   return navigator.languages?.[0] || navigator.language || "en";
 }
@@ -57,6 +75,7 @@ export interface LanguageChoice {
   code: string;
   endonym: string;
   preview: boolean;
+  menusOnly: boolean;
   name: string;
   bible: string;
   corpusRole: string;
@@ -76,6 +95,7 @@ export function setCatalog(
     code: String(l.code),
     endonym: String(l.endonym),
     preview: l.preview === true,
+    menusOnly: l.menusOnly === true,
     name: String(l.name ?? ""),
     bible: String(l.bible ?? ""),
     corpusRole: String(l.corpusRole ?? "corpusCache"),

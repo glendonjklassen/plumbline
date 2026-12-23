@@ -133,6 +133,18 @@ export class StudyEngine {
     this.#engine = 0;
   }
 
+  own(): W.WireOwnBible | null {
+    const s = this.#w.takeStr((this.#w.exports.plumbline_engine_own_json as Function)(this.#engine) as number);
+    return s ? (JSON.parse(s) as W.WireOwnBible) : null;
+  }
+  verseNote(verse: string): string | null {
+    const p = this.#w.inStr(verse);
+    try {
+      return this.#w.takeStr((this.#w.exports.plumbline_engine_verse_note as Function)(this.#engine, p) as number);
+    } finally {
+      this.#w.freeStr(p);
+    }
+  }
   toc(): W.Toc | null {
     return this.#json("plumbline_engine_toc_json");
   }

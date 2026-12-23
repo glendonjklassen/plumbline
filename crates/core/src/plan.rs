@@ -301,6 +301,21 @@ pub fn load_table(home: impl AsRef<Path>, id: &str) -> Option<PlanTable> {
     Some(PlanTable { days: t.days, order, by_day: t.by_day })
 }
 
+pub fn readable(generator: Option<&Generator>, table: Option<&PlanTable>, has: &dyn Fn(&str) -> bool) -> bool {
+    match (generator, table) {
+        (Some(g), _) => match &g.scope {
+            Scope::Canon => canon::BOOKS.iter().all(|b| has(b.id)),
+            Scope::Nt => canon::BOOKS[OT_NT_DIVIDE..].iter().all(|b| has(b.id)),
+            Scope::Books { books } => books.iter().all(|b| has(b)),
+            Scope::Spans { spans } => spans.iter().all(|(b, _, _)| has(b)),
+        },
+        (None, Some(t)) => {
+            t.order.iter().all(|(b, _)| has(b)) && t.by_day.iter().flatten().flatten().all(|(b, _)| has(b))
+        }
+        (None, None) => true,
+    }
+}
+
 pub fn scope_chapters(scope: &Scope, words: &ChapterWords) -> Vec<(String, u16)> {
     if let Scope::Spans { spans } = scope {
         return normalize_spans(spans, words)
@@ -608,6 +623,23 @@ mod tests {
     use super::*;
     use crate::corpus;
     use std::path::PathBuf;
+
+    #[test]
+    fn a_plan_is_readable_only_in_a_bible_holding_every_book_it_names() {
+        let new_testament = |b: &str| canon::BOOKS[OT_NT_DIVIDE..].iter().any(|k| k.id == b);
+        let whole = |_: &str| true;
+        let generator = |scope| Generator { scope, days: 30 };
+        let canon_wide = generator(Scope::Canon);
+        let nt = generator(Scope::Nt);
+        let psalms = generator(Scope::Books { books: vec!["Ps".to_string()] });
+        let mark = generator(Scope::Spans { spans: vec![("Mark".to_string(), 1, 16)] });
+        assert!(readable(Some(&canon_wide), None, &whole));
+        assert!(!readable(Some(&canon_wide), None, &new_testament));
+        assert!(readable(Some(&nt), None, &new_testament));
+        assert!(!readable(Some(&psalms), None, &new_testament));
+        assert!(readable(Some(&mark), None, &new_testament));
+        assert!(readable(None, None, &new_testament));
+    }
 
     fn toy() -> corpus::Corpus {
         fn verse(b: &str, c: u16, v: u16, words: usize) -> String {

@@ -38,6 +38,8 @@ pub fn declarations() -> String {
     seen.visit::<crate::memory_today::WireMemoryNext>();
     seen.visit::<crate::memory_today::WireMemoryToday>();
     seen.visit::<crate::memory_today::WireMemoryPace>();
+    seen.visit::<crate::own::WireOwnBible>();
+    seen.visit::<crate::own::WireOwnError>();
     seen.visit::<crate::plans::WirePlans>();
     seen.visit::<crate::plans::WirePart>();
     seen.visit::<crate::plans::WireRunning>();

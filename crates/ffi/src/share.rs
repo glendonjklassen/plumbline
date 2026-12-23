@@ -93,6 +93,7 @@ pub unsafe extern "C" fn plumbline_engine_share_options_json(
             ui_lang: ui.code().to_string(),
             languages: i18n::Lang::ALL
                 .iter()
+                .filter(|x| !x.is_menus_only())
                 .map(|x| WireShareLang {
                     code: x.code().to_string(),
                     endonym: x.spec().endonym.to_string(),

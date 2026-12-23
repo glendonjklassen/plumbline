@@ -25,6 +25,7 @@ pub mod session_slot;
 pub mod standing;
 pub mod store;
 pub mod strongs;
+pub mod sword;
 pub mod tag;
 pub mod theme;
 pub mod thread;

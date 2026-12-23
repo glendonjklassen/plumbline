@@ -1310,7 +1310,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         prayers_per_day: w.prayers_per_day.unwrap_or(0),
         reading_words_per_minute: w.reading_words_per_minute.unwrap_or(0),
         language: match w.language.as_deref() {
-            Some(code) if i18n::Lang::ALL.iter().any(|l| l.code() == code) => code.to_string(),
+            Some(code) if i18n::is_choice(code) => code.to_string(),
             _ => String::new(),
         },
         concept_study: w.concept_study.as_deref().map(|s| s.trim().to_string()).unwrap_or_default(),
@@ -1666,6 +1666,8 @@ pub struct WireLanguage {
     pub corpus_role: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub preview: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub menus_only: bool,
 }
 
 pub fn catalog_to_wire(lang: i18n::Lang) -> WireCatalog {
@@ -1688,6 +1690,7 @@ pub(crate) fn language_to_wire(l: i18n::Lang) -> WireLanguage {
         script: l.script().token().to_string(),
         corpus_role: l.corpus_role(),
         preview: l.is_preview(),
+        menus_only: l.is_menus_only(),
     }
 }
 

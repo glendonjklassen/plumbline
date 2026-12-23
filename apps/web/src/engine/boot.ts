@@ -16,6 +16,7 @@ import {
   type PackManifest,
 } from "./pack";
 import { manifestFromPin, pinIsFromAnOlderBuild, readPin, writePin } from "./pin";
+import { isOwnChoice, OWN_CORPUS_PATH, OWN_META_PATH, readOwnFiles } from "./ownBible";
 import { configLoad, i18nSetLanguage, StudyEngine } from "./StudyEngine";
 
 export function engineUrl(): string {
@@ -160,12 +161,25 @@ export async function boot(
   const cfg = configLoad(wasm);
   const chosen = cfg?.language ?? "";
   const resolved = i18nSetLanguage(wasm, chosen || sharedLang, locale);
+  let ownLoaded = false;
+  if (isOwnChoice(chosen)) {
+    const own = await timed("own Bible read (idb)", () => readOwnFiles().catch(() => null));
+    if (own) {
+      ownLoaded = true;
+      home.addFiles(
+        new Map([
+          [OWN_CORPUS_PATH, own.cache],
+          [OWN_META_PATH, own.meta],
+        ]),
+      );
+    }
+  }
 
   const stale = fromPin && pinIsFromAnOlderBuild(pinned);
   const loaded: PackManifest = manifest;
-  const settled = await timed("corpus reconcile", () =>
-    reconcileCorpus(loaded, home, resolved, wantCorpus, stale, trace),
-  );
+  const settled = ownLoaded
+    ? { role: wantCorpus, manifest: loaded }
+    : await timed("corpus reconcile", () => reconcileCorpus(loaded, home, resolved, wantCorpus, stale, trace));
   manifest = settled.manifest;
   wantCorpus = settled.role;
 
@@ -182,7 +196,10 @@ export async function boot(
 
   if (!fromPin) await writePin(manifest, base, devicePackFiles(manifest, mine));
 
-  const freed = home.evict(manifest.files.filter((f) => isCorpusRole(f.role)).map((f) => f.path));
+  const freed = home.evict([
+    ...manifest.files.filter((f) => isCorpusRole(f.role)).map((f) => f.path),
+    OWN_CORPUS_PATH,
+  ]);
   if (freed) trace.push(["home evict after open (KB)", Math.round(freed / 1024)]);
 
   void dropLegacyIdxcache().then((n) => {

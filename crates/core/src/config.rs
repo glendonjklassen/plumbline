@@ -520,7 +520,7 @@ impl Config {
             prayers_per_day: w.prayers_per_day.unwrap_or(0),
             reading_words_per_minute: w.reading_words_per_minute.unwrap_or(0),
             language: match w.language.as_deref() {
-                Some(code) if crate::i18n::Lang::ALL.iter().any(|l| l.code() == code) => code.to_string(),
+                Some(code) if crate::i18n::is_choice(code) => code.to_string(),
                 _ => String::new(),
             },
             concept_study: w.concept_study.map(|s| s.trim().to_string()).unwrap_or_default(),
@@ -1173,6 +1173,10 @@ mod tests {
         assert_eq!(load_from(&path).0.language, "de");
 
         std::fs::write(&path, r#"{"language":"it"}"#).unwrap();
+        assert_eq!(load_from(&path).0.language, "");
+        std::fs::write(&path, r#"{"language":"own:de"}"#).unwrap();
+        assert_eq!(load_from(&path).0.language, "own:de");
+        std::fs::write(&path, r#"{"language":"own:it"}"#).unwrap();
         assert_eq!(load_from(&path).0.language, "");
         std::fs::write(&path, "{}").unwrap();
         assert_eq!(load_from(&path).0.language, "");

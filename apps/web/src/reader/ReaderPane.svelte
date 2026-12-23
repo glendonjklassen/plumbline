@@ -26,6 +26,7 @@
   import { dayStamp } from "../engine/StudyEngine";
   import { hitTest, MARGIN, paintChapter, verseExtents, type LayoutItem, type PaintOverlays } from "./paint";
   import { languages, t } from "../lib/i18n.svelte";
+  import { isOwnChoice } from "../engine/ownBible";
 
   const MAX_COLUMN = 720;
   const PAGE_TURN_MARGIN = 44;
@@ -356,7 +357,7 @@
     }
     if (segs[segs.length - 1].chapter < lastChapter) return null;
     const books = toc?.books ?? [];
-    const next = books[books.findIndex((b) => b.id === pane.book) + 1];
+    const next = books.slice(books.findIndex((b) => b.id === pane.book) + 1).find((b) => s.hasBook(b.id));
     return next ? { book: next.id, chapter: 1, label: next.name ?? next.id } : null;
   });
 
@@ -725,10 +726,17 @@
   const isActive = $derived(s.activePane === paneIdx && s.panes.length > 1);
 
   let langMenu = $state(false);
-  const langChoices = $derived(languages());
+  const langChoices = $derived(languages().filter((l) => !l.menusOnly));
+  const ownBible = $derived(isOwnChoice(s.config.language) ? s.q("own") : null);
+  const ownBibleName = $derived(ownBible ? ownBible.short || ownBible.name : "");
+  const homeCode = $derived.by(() => {
+    const chosen = s.config.language || "en";
+    return languages().find((l) => l.code === chosen)?.menusOnly ? "en" : chosen;
+  });
   const paneBible = $derived.by(() => {
-    const own = langChoices.find((l) => l.code === (pane.lang || s.config.language || ""));
-    return own?.bible ?? langChoices.find((l) => l.code === "en")?.bible ?? "";
+    if (!pane.lang && ownBibleName) return ownBibleName;
+    const mine = langChoices.find((l) => l.code === (pane.lang || homeCode));
+    return mine?.bible ?? langChoices.find((l) => l.code === "en")?.bible ?? "";
   });
   let langFraction = $state<number | null>(null);
   $effect(() => {
@@ -795,11 +803,16 @@
   {#if langMenu}
     <button class="lang-backdrop" onclick={() => (langMenu = false)} aria-label={t("common.close")}></button>
     <div class="lang-menu" role="menu">
+      {#if ownBibleName}
+        <button role="menuitem" class:on={!pane.lang} data-own-bible onclick={() => void pickLang("")}>
+          <span class="bible">{ownBibleName}</span>
+        </button>
+      {/if}
       {#each langChoices as l (l.code)}
         <button
           role="menuitem"
-          class:on={(pane.lang || "") === (l.code === (s.config.language || "en") ? "" : l.code)}
-          onclick={() => void pickLang(l.code === (s.config.language || "en") ? "" : l.code)}
+          class:on={(pane.lang || "") === (l.code === homeCode ? "" : l.code)}
+          onclick={() => void pickLang(l.code === homeCode ? "" : l.code)}
         >
           <span class="bible">{l.bible}</span>
           <span class="endonym">{l.endonym}</span>

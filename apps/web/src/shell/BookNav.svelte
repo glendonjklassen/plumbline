@@ -76,7 +76,7 @@
     if (!open) return;
     book = null;
     untrack(() => {
-      newTestament = (toc?.books ?? []).findIndex((b) => b.id === currentBook) >= divide;
+      newTestament = !hasOldTestament || (toc?.books ?? []).findIndex((b) => b.id === currentBook) >= divide;
     });
   });
 
@@ -176,8 +176,9 @@
 
   const books = $derived.by(() => {
     const all = toc?.books ?? [];
-    return newTestament ? all.slice(divide) : all.slice(0, divide);
+    return (newTestament ? all.slice(divide) : all.slice(0, divide)).filter((b) => s.hasBook(b.id));
   });
+  const hasOldTestament = $derived((toc?.books ?? []).slice(0, divide).some((b) => s.hasBook(b.id)));
 
   function bookStyle(id: string): string {
     const heat = sweeping ? sweepBookHeat(id) : bookHeat.get(id);
@@ -198,7 +199,7 @@
         <span class="crumb-title">{t("booknav.goTo")}</span>
       {/if}
       <span class="spacer"></span>
-      {#if !book}
+      {#if !book && hasOldTestament}
         <div class="testaments" role="group" aria-label={t("booknav.testament")}>
           <button
             class="tab"

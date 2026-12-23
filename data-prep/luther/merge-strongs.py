@@ -8,7 +8,7 @@ Source: the Zefania XML project's Luther 1912 with Strong's numbers —
 SF_2022-02-27_GER_LUTH1912_Strongs_xml_220227.zip from
 https://sourceforge.net/projects/zefania-sharp/files/Bibles/GER/Lutherbibel/Luther%201912/
 (creator/publisher www.toledot.info; the file's own header declares
-"This Text is in the Public Domain"). See BIBLIOGRAPHY.md.
+"This Text is in the Public Domain").
 
 THE TOKENS DO NOT CHANGE. `luther1912-tok1` is frozen for the same reason
 `kjv1769-tok2` is — token-anchored reader data (weave spans) — so this script

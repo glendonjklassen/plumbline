@@ -452,6 +452,19 @@ char *plumbline_engine_user_note_edit(struct PlumblineEngine *engine,
 
 char *plumbline_engine_user_note_delete(struct PlumblineEngine *engine, const char *id);
 
+uint8_t *plumbline_own_import(const uint8_t *archive,
+                              size_t archive_len,
+                              const char *canons_json,
+                              const char *maps_json,
+                              size_t *out_len,
+                              char **out_err);
+
+char *plumbline_own_summary_json(const char *meta_json);
+
+char *plumbline_engine_own_json(const struct PlumblineEngine *engine);
+
+char *plumbline_engine_verse_note(const struct PlumblineEngine *engine, const char *verse_ref);
+
 char *plumbline_engine_plans_json(const struct PlumblineEngine *engine, const char *now);
 
 char *plumbline_engine_plan_start(struct PlumblineEngine *engine, const char *id, const char *now);
