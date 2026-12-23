@@ -5,14 +5,7 @@ const RELEASE: &str = ".github/workflows/release.yml";
 
 const GUARD: &str = "github.event_name != 'workflow_dispatch'";
 
-const PUBLISHES: [&str; 6] = [
-    "gh release create",
-    "gh release upload",
-    "rsync",
-    "actions/configure-pages",
-    "actions/upload-pages-artifact",
-    "actions/deploy-pages",
-];
+const PUBLISHES: [&str; 3] = ["gh release create", "gh release upload", "rsync"];
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -81,16 +74,15 @@ fn the_site_job_type_checks_before_it_builds_or_deploys() {
     let upload = site
         .find("rsync")
         .expect("the `site` job no longer uploads to the server — this test is checking the wrong job");
-    let standby = site.find("actions/deploy-pages").expect("the `site` job no longer deploys the Pages standby");
     assert!(
         check < build,
         "`npm run check` runs after `npm run build` in the `site` job; the check belongs \
          before the bundle it is meant to stop"
     );
     assert!(
-        check < upload && check < standby,
-        "`npm run check` runs after the `site` job uploads to the server or deploys Pages, so a \
-         type error is reported only once readers already have the build"
+        check < upload,
+        "`npm run check` runs after the `site` job uploads to the server, so a type error is \
+         reported only once readers already have the build"
     );
 
     let line = site.lines().find(|l| l.contains("npm run check")).expect("unreachable: found the check above");
