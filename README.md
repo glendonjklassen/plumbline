@@ -12,8 +12,7 @@ on your device and works offline. No account, no sign-in, no telemetry; your
 notes and study data stay local and private.
 
 It runs in any browser, in nine languages — interface and scripture
-both. It follows your device's language, and you can pick one under Settings.
-Every text is public domain:
+both. It follows your device's language, and you can pick one under Settings:
 
 | Language | Bible |
 |---|---|
@@ -185,7 +184,7 @@ file: **[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md)**.
 
 ## Translation selection
 
-This application is built with the 1769 King James Version of the Bible, which
+In English, this application uses the 1769 King James Version of the Bible, which
 translates the Masoretic Hebrew texts and the Textus Receptus. This is the same
 version that has been used for hundreds of years in English and has seen
 millions of souls saved and lives transformed. I argue that it is also the only
@@ -221,7 +220,7 @@ agreements above and see how it reads when you replace the name of their
 intellectual property with "The Word of God". It did not sit well with me when
 I did.
 
-For these reasons, I have chosen to use the King James Version of the Bible.
+For these reasons, I have chosen the King James Version as the English Bible.
 I have included Strong's Concordance and other study tools to help where a word
 might be unfamiliar, and if it remains a challenge for you, there are other
 Bible applications that will provide some of the versions listed above. I do,

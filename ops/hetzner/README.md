@@ -14,9 +14,6 @@ QR codes name the .org unless the reader picked the .ch on the Share screen,
 and About lists both. Nothing on a box is private: it holds the public bundle
 and the public data pack, and the release workflow rebuilds both from source.
 
-GitHub Pages hosted the site until 2026-10 and is still deployed on every
-release as a standby (see [Falling back to Pages](#falling-back-to-pages)).
-
 ## The box
 
 Both boxes are the same build: one small shared-vCPU server (a Hetzner CPX02,
@@ -93,10 +90,9 @@ address records is 60 s on both zones for that reason.
 `.github/workflows/release.yml` checksums every file in `dist` and attaches
 the list to the GitHub Release as `SHA256SUMS`, rsyncs `dist` to every box,
 runs [check-site.sh](check-site.sh) once per box, pinned to its address, to
-prove each is serving exactly those bytes, then deploys the Pages standby. It
-needs the repository secrets below; without them the upload and check are
-skipped, so a fork publishes to Pages alone. The `MIRROR_` names date from
-when the first box was a mirror.
+prove each is serving exactly those bytes. It needs the repository secrets
+below; without them the upload and check are skipped, so a fork deploys
+nothing. The `MIRROR_` names date from when the first box was a mirror.
 
 | Secret | What |
 |---|---|
@@ -222,11 +218,3 @@ gh release download --pattern SHA256SUMS --dir /tmp/plumbline-sums
 ops/hetzner/check-site.sh https://plumblinebible.org /tmp/plumbline-sums/SHA256SUMS
 ops/hetzner/check-site.sh https://plumblinebible.org   # availability only
 ```
-
-## Falling back to Pages
-
-If the box is gone and a rebuild will take a while, point DNS back at GitHub
-Pages: A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`,
-`185.199.111.153` for the apex, and `www` as a CNAME to
-`glendonjklassen.github.io`. The repository's Pages settings still carry the
-custom domain, and every release has kept that copy current.

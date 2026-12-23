@@ -1,8 +1,8 @@
 Plumbline @VERSION@ — the whole site, to keep or to host
 
 This folder is the complete Plumbline app as served at plumblinebible.org and
-plumblinebible.ch: the King James Bible with Strong's numbers and the study
-tools, in nine languages, working offline once opened. Nothing else is needed.
+plumblinebible.ch: the Bible in nine languages, with Strong's numbers and the
+study tools, working offline once opened. Nothing else is needed.
 
 To use it on your own computer:
 
