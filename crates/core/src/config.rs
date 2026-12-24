@@ -43,6 +43,7 @@ pub struct PaneRef {
     pub verse: Option<u16>,
     pub lang: String,
     pub slot: String,
+    pub day: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -182,6 +183,14 @@ pub fn named_slot(token: &str) -> String {
     match crate::session_slot::SessionSlot::parse(token) {
         Some(s) if s != crate::session_slot::SessionSlot::Other => s.token().to_string(),
         _ => String::new(),
+    }
+}
+
+pub fn kept_day(day: &str) -> String {
+    if day.len() == 10 && crate::civil::date_to_days(day).is_some() {
+        day.to_string()
+    } else {
+        String::new()
     }
 }
 
@@ -376,6 +385,8 @@ struct PaneWire {
     lang: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     slot: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    day: String,
     #[serde(flatten)]
     extra: Map<String, Value>,
 }
@@ -470,6 +481,7 @@ impl Config {
                     verse: p.verse.filter(|v| *v >= 1),
                     lang: p.lang,
                     slot: String::new(),
+                    day: String::new(),
                 })
                 .collect(),
             active: if n_panes == 0 { 0 } else { w.active_pane.min(n_panes - 1) },
@@ -487,6 +499,7 @@ impl Config {
                             verse: p.verse.filter(|v| *v >= 1),
                             lang: p.lang,
                             slot: String::new(),
+                            day: String::new(),
                         },
                     )
                 })
@@ -522,6 +535,7 @@ impl Config {
                         verse: None,
                         lang: String::new(),
                         slot: named_slot(&p.slot),
+                        day: kept_day(&p.day),
                     })
                     .collect(),
             ),
@@ -563,6 +577,7 @@ impl Config {
                     verse: p.verse,
                     lang: p.lang.clone(),
                     slot: String::new(),
+                    day: String::new(),
                     extra: Map::new(),
                 })
                 .collect(),
@@ -581,6 +596,7 @@ impl Config {
                             verse: p.verse,
                             lang: p.lang.clone(),
                             slot: String::new(),
+                            day: String::new(),
                             extra: Map::new(),
                         },
                     )
@@ -616,6 +632,7 @@ impl Config {
                     verse: None,
                     lang: String::new(),
                     slot: named_slot(&p.slot),
+                    day: kept_day(&p.day),
                     extra: Map::new(),
                 })
                 .collect(),
@@ -782,15 +799,36 @@ mod tests {
             mode: StudyMode::Full,
             body_size: 21.5,
             panes: vec![
-                PaneRef { book: "John".into(), chapter: 3, verse: Some(16), lang: String::new(), slot: String::new() },
-                PaneRef { book: "Rom".into(), chapter: 8, verse: None, lang: String::new(), slot: String::new() },
+                PaneRef {
+                    book: "John".into(),
+                    chapter: 3,
+                    verse: Some(16),
+                    lang: String::new(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
+                PaneRef {
+                    book: "Rom".into(),
+                    chapter: 8,
+                    verse: None,
+                    lang: String::new(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
             ],
             active: 1,
             bible_reads: 7,
             bible_reads_credited: false,
             slots: BTreeMap::from([(
                 "sunday-morning".to_string(),
-                PaneRef { book: "Ps".into(), chapter: 23, verse: Some(4), lang: String::new(), slot: String::new() },
+                PaneRef {
+                    book: "Ps".into(),
+                    chapter: 23,
+                    verse: Some(4),
+                    lang: String::new(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
             )]),
             verse_per_line: true,
             page_turn: true,
@@ -815,8 +853,22 @@ mod tests {
             side_margin: 40.0,
             line_spacing: 1.6,
             history: vec![
-                PaneRef { book: "Gen".into(), chapter: 1, verse: None, lang: String::new(), slot: String::new() },
-                PaneRef { book: "Rom".into(), chapter: 8, verse: None, lang: String::new(), slot: String::new() },
+                PaneRef {
+                    book: "Gen".into(),
+                    chapter: 1,
+                    verse: None,
+                    lang: String::new(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
+                PaneRef {
+                    book: "Rom".into(),
+                    chapter: 8,
+                    verse: None,
+                    lang: String::new(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
             ],
             akjv_overlay: true,
             memorize_per_day: 25,
@@ -1051,8 +1103,22 @@ mod tests {
         let path = dir.join("config.json");
         let cfg = Config {
             panes: vec![
-                PaneRef { book: "John".into(), chapter: 3, verse: None, lang: String::new(), slot: String::new() },
-                PaneRef { book: "John".into(), chapter: 3, verse: None, lang: "de".into(), slot: String::new() },
+                PaneRef {
+                    book: "John".into(),
+                    chapter: 3,
+                    verse: None,
+                    lang: String::new(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
+                PaneRef {
+                    book: "John".into(),
+                    chapter: 3,
+                    verse: None,
+                    lang: "de".into(),
+                    slot: String::new(),
+                    day: String::new(),
+                },
             ],
             ..Config::default()
         };
@@ -1110,6 +1176,7 @@ mod tests {
             verse: None,
             lang: String::new(),
             slot: slot.into(),
+            day: String::new(),
         };
         let mut history: Vec<PaneRef> = (1..=60).map(|c| entry(c, "")).collect();
         history.extend((61..=80).map(|c| entry(c, "sunday-morning")));

@@ -313,6 +313,7 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
             name: None,
             count_from: None,
             finished: 0,
+            extra: Default::default(),
         };
         count_from_today_if_read(engine, &home, &mut started, now);
         match plan::write_plan(&home, &started) {
@@ -393,6 +394,7 @@ pub unsafe extern "C" fn plumbline_engine_concept_study_start(
             name: None,
             count_from: None,
             finished: 0,
+            extra: Default::default(),
         };
         match plan::write_plan(&home, &run) {
             Ok(()) => out_string(id),

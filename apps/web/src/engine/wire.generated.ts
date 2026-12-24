@@ -162,7 +162,7 @@ export type WireOwnBible = { name: string, short: string, lang: string, versific
 
 export type WireOwnError = { kind: string, detail: string, message: string, };
 
-export type WirePaneRef = { book: string, chapter: number, verse?: number, lang?: string, slot?: string, };
+export type WirePaneRef = { book: string, chapter: number, verse?: number, lang?: string, slot?: string, day?: string, };
 
 export type WirePanel = { blocks: Array<WireBlock>, };
 
