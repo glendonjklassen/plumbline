@@ -64,7 +64,8 @@
   });
 
   function pick(langs: string[], want: string): string {
-    return langs.includes(want) ? want : (langs[0] ?? "en");
+    if (langs.includes(want)) return want;
+    return langs.includes("en") ? "en" : (langs[0] ?? "en");
   }
 
   const langs = $derived(hymn ? Object.keys(hymn.texts) : []);
