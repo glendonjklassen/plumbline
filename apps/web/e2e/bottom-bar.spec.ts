@@ -18,6 +18,16 @@ const choices = (page: Page) =>
     return [c.hideTopBar ?? null, c.canonStrip ?? null];
   });
 
+async function bootBottomBar(page: Page): Promise<void> {
+  await boot(page, PHONE);
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.config.hideTopBar = true;
+    s.flushConfig();
+  });
+  await expect(page.locator(".bottom-nav.bar")).toBeVisible();
+}
+
 async function openAppearance(page: Page): Promise<void> {
   await page.evaluate(() => {
     const s = (window as any).__plumbline;
@@ -27,11 +37,11 @@ async function openAppearance(page: Page): Promise<void> {
   await expect(page.locator('[data-setting="hideTopBar"]')).toBeVisible();
 }
 
-test("a phone that never chose opens with the top bar hidden and the Bible map off", async ({ page }) => {
+test("a phone that never chose opens with the top bar and the Bible map", async ({ page }) => {
   await boot(page, PHONE);
-  await expect(page.locator(".frame > header")).toHaveCount(0);
-  await expect(page.locator(".bottom-nav.bar")).toBeVisible();
-  await expect(page.locator(".reading .strip")).toHaveCount(0);
+  await expect(page.locator(".frame > header")).toBeVisible();
+  await expect(page.locator(".bottom-nav.bar")).toHaveCount(0);
+  await expect(page.locator(".reading .strip")).toBeVisible();
   expect(await choices(page)).toEqual([null, null]);
 });
 
@@ -43,7 +53,7 @@ test("a desktop that never chose keeps the top bar and the Bible map", async ({ 
 });
 
 test("the bottom bar steps chapters, and a second press closes what the first opened", async ({ page }) => {
-  await boot(page, PHONE);
+  await bootBottomBar(page);
   const bar = page.locator(".bottom-nav.bar");
   const start = await chapter(page);
 
@@ -80,7 +90,7 @@ test("the bottom bar steps chapters, and a second press closes what the first op
 });
 
 test("every control in the bottom bar is 44px tall, an icon 36px wide and an arrow 28px", async ({ page }) => {
-  await boot(page, PHONE);
+  await bootBottomBar(page);
   const sizes = await page.locator(".bottom-nav.bar button").evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
@@ -97,8 +107,58 @@ test("every control in the bottom bar is 44px tall, an icon 36px wide and an arr
   expect(last!.x + last!.width).toBeLessThanOrEqual(bar!.x + bar!.width);
 });
 
+test("the bottom bar's icons are the size of a chip's height and grow with the text size", async ({ page }) => {
+  await bootBottomBar(page);
+  const measure = () =>
+    page.evaluate(() => {
+      const scale = Number(getComputedStyle(document.documentElement).getPropertyValue("--uiScale").trim());
+      const bar = document.querySelector(".bottom-nav.bar")!.getBoundingClientRect();
+      const icons = [...document.querySelectorAll(".bottom-nav.bar button svg")].map((el) => {
+        const r = el.getBoundingClientRect();
+        const b = el.parentElement!.getBoundingClientRect();
+        return { w: r.width, h: r.height, button: b.height, right: b.right };
+      });
+      return { scale, barRight: bar.right, icons };
+    });
+
+  const plain = await measure();
+  expect(plain.icons.length).toBe(6);
+  for (const i of plain.icons) {
+    expect(i.w).toBeGreaterThanOrEqual(33.5);
+    expect(i.w).toBeLessThanOrEqual(44 * plain.scale + 0.5);
+    expect(i.h).toBeCloseTo(44 * plain.scale, 0);
+    expect(i.button).toBeGreaterThanOrEqual(44 * plain.scale - 0.5);
+  }
+
+  await page.evaluate(() => document.documentElement.style.setProperty("--uiScale", "1.5"));
+  await expect.poll(async () => (await measure()).icons[0].h).toBeCloseTo(66, 0);
+  const large = await measure();
+  for (const i of large.icons) {
+    expect(i.button).toBeGreaterThanOrEqual(65.5);
+    expect(i.w).toBeGreaterThanOrEqual(33.5);
+    expect(i.right).toBeLessThanOrEqual(large.barRight + 0.5);
+  }
+});
+
+test("the chapter name stays where it is when another screen opens", async ({ page }) => {
+  await bootBottomBar(page);
+  const bar = page.locator(".bottom-nav.bar");
+  const left = async () => (await bar.locator(".passage").boundingBox())!.x;
+  const reading = await left();
+
+  await bar.getByRole("button", { name: "Study", exact: true }).click();
+  await expect.poll(() => screen(page)).toBe("explore");
+  await expect(bar.getByRole("button", { name: "Next chapter" })).toHaveCount(0);
+  expect(await left()).toBeCloseTo(reading, 0);
+
+  await bar.locator(".passage").click();
+  await expect.poll(() => screen(page)).toBe("read");
+  await expect(bar.getByRole("button", { name: "Next chapter" })).toBeVisible();
+  expect(await left()).toBeCloseTo(reading, 0);
+});
+
 test("with the top bar hidden a screen carries a close mark and no bar of its own", async ({ page }) => {
-  await boot(page, PHONE);
+  await bootBottomBar(page);
   await page.locator(".bottom-nav.bar").getByRole("button", { name: "Sing", exact: true }).click();
   await expect.poll(() => screen(page)).toBe("hymnal");
   const bar = page.locator(".bar.bare");

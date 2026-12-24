@@ -292,10 +292,9 @@ guidance lives.
   the menu offers Split pane in its place, and the service mark is not drawn.
 - The Bible map under the text can be switched off (`config.canonStrip`,
   Settings › Appearance).
-- Both follow the device until the reader chooses: a window 700px wide or
-  less opens with the top bar hidden and the map off
-  (`Session.topBarHidden`, `Session.canonStripShown`). An absent key means the
-  reader has not chosen.
+- Until the reader chooses, the top bar is shown and the map is on, at every
+  width (`Session.topBarHidden`, `Session.canonStripShown`). An absent key
+  means the reader has not chosen.
 - A verse's own actions are one row: add note, tag verse, add to thread.
 - The tag picker is a text box first: typing narrows, Enter takes or makes
   the tag of that name, and the eight most recent tags are chips once there
