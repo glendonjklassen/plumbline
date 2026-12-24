@@ -18,15 +18,8 @@
         "Frail children of dust, and feeble as frail,\nIn Thee do we trust, nor find Thee to fail;\nThy mercies how tender! How firm to the end!\nOur maker, defender, redeemer, and friend!",
         "O measureless might! Ineffable love!\nWhile angels delight to worship Thee above,\nThe humbler creation, though feeble their lays,\nWith true adoration shall all sing Thy praise."
       ],
-      "chorus": null,
-      "sources": [
-        "http://www.hymntime.com/tch/htm/o/w/t/k/owtking.htm",
-        "https://library.timelesstruths.org/music/Oh_Worship_the_King/",
-        "https://hymnary.org/text/o_worship_the_king_all_glorious_above",
-        "https://library.timelesstruths.org/library/music/O/Oh_Worship_the_King/Oh_Worship_the_King.xml"
-      ]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": "All six of Grant's stanzas as the Cyber Hymnal prints them (most hymnals print a four- or five-stanza subset; the brief is not to trim). The Cyber Hymnal's punctuation and casing are kept verbatim, including its “Oh worship”/“O gratefully” openings and the lowercase “Our maker, defender, redeemer, and friend!” — Timeless Truths' four-stanza printing capitalises these and reads “Oh, worship”; wording is otherwise identical. Line 2's “power” is sung as one syllable (Timeless Truths prints “pow'r”). Tune/meter per the hymnary.org text page (LYONS, listed first; 10.10.11.11). LYONS' attribution varies (J. Michael Haydn per the Cyber Hymnal; J. M. Kraus per Timeless Truths) — tune name and meter are what this file asserts. Common key G (Timeless Truths score) — already a guitar key. Chords derived from that score's SATB MusicXML, inversions simplified; the A7 in line 3 is the score's secondary dominant."
+  }
 }

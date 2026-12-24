@@ -18,12 +18,7 @@
         "Let thy light on me be shining\nwhen the day is almost gone,\nwhen the evening is declining,\nand the night is drawing on;\nbless me, O my Father, laying\nboth thy hands on my meek head,\n\"Here thy day is ended,\" saying,\n\"yonder live the faithful dead.\"",
         "Stay beside me, when the stillness\nand the icy touch of death\nfill my trembling soul with chillness,\nlike the morning's frosty breath;\nas my failing eyes grow dimmer,\nlet my spirit grow more bright,\nas I see the first faint glimmer\nof the everlasting light."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.christmysong.com/240/jtr240en4_in_thy_service_will_i_ever.html",
-        "https://hymnary.org/text/in_thy_service_will_i_ever",
-        "https://hymnary.org/text/bei_dir_jesu_will_ich_bleiben?extended=true"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Bei dir, Jesu, will ich bleiben",
@@ -38,13 +33,7 @@
         "Bleib mir nah auf dieser Erden,\nbleib auch, wenn mein Tag sich neigt,\nwenn es nun will Abend werden\nund die Nacht herniedersteigt.\nLege segnend dann die Hände\nmir aufs müde, schwache Haupt,\nsprich: \"Mein Kind, hier geht's zu Ende;\naber dort lebt, wer hier glaubt.\"",
         "Bleib mir dann zur Seite stehen,\ngraut mir vor dem kalten Tod\nals dem kühlen, scharfen Wehen\nvor dem Himmelsmorgenrot.\nWird mein Auge dunkler, trüber,\ndann erleuchte meinen Geist,\ndass ich fröhlich zieh hinüber,\nwie man nach der Heimat reist."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_bei_dir_jesu_will_ich_bleiben.html",
-        "https://www.jesus.de/medien/musik/bei-dir-jesu-will-ich-bleiben/",
-        "https://www.kirche-grosshartmannsdorf.de/wp-content/uploads/2020/04/Hausandacht-Jubilate.pdf"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the six-stanza text as evangeliums.net prints it (EG 406), in modern sung orthography — 'tat/tut/teuren' where Spitta's 1833 Psalter und Harfe had 'that/thut/theuren'. Stanza 1 line 1 reads 'Bei dir, Jesu' here, not evangeliums.net's 'Bei dir, Jesus': the EG reading is 'Jesu', which is also the hymn's title on that same page and what the Grosshartmannsdorf EG-406 order of service prints. That order of service is the independent witness for the text — it carries stanzas 1, 2 and 4 (it is a selection, not an abridgement of the hymn) and matches this file word for word across all three, including 'soviel tausend Gnadengaben' and stanza 4's 'Deines Winks bin ich gewärtig'. English is Richard Massie's translation from Lyra Domestica I (1863), 59–60, which renders all six stanzas in the same metre; Massie died in 1887, so it is public domain. Hymnary lists three other 19th-century translations (Walter 1868, Burns 1869, Durand 1873); Massie's is the one that actually reached hymnals (Schaff's Christ in Song 1879, Horder's Congregational Hymns 1884), and it is the only complete one. Tune: the hymn has no melody of its own and is sung to the Herrnhut tune of 'Herz und Herz vereint zusammen' — hymnary names that tune O DU LIEBE MEINER LIEBE, meter 8.7.8.7 D, originally the folk song 'Sollen nun die grünen Jahre' (ca. 1700). CHART CAVEAT: the only score I could source is Lift Up Your Hearts 727, whose scan shows just the first two lines — in G, 4/4, which is why the key needs no transposing under the guitar rule. Lines 1–2 are harmonised from that scan; lines 3–4 and 7–8 reuse them because the tune is documented (hymnary) as rounded bar form AABA. Lines 5–6, the B section, are the guessed part: I took the chords from a spectral analysis of the LUYH 727 recording, which shows the middle of the tune leaving G for the dominant via A7→D before returning, and wrote the plainest reading of that (C–G–D / Em–A7–D). A player with the full score should check those two lines. Both languages' charts agree bar for bar: G on syllable 1, the second change on syllable 5, the third on syllable 7, in every line."
+  }
 }

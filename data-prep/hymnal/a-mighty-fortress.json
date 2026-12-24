@@ -16,13 +16,7 @@
         "And though this world, with devils filled,\nshould threaten to undo us,\nWe will not fear, for God hath willed\nHis truth to triumph through us;\nThe Prince of Darkness grim,\nwe tremble not for him;\nHis rage we can endure,\nfor lo, his doom is sure,\nOne little word shall fell him.",
         "That word above all earthly pow'rs,\nno thanks to them, abideth;\nThe Spirit and the gifts are ours\nthrough Him Who with us sideth;\nLet goods and kindred go,\nthis mortal life also;\nThe body they may kill:\nGod's truth abideth still,\nHis kingdom is forever."
       ],
-      "chorus": null,
-      "sources": [
-        "https://library.timelesstruths.org/music/A_Mighty_Fortress_Is_Our_God/",
-        "https://hymnary.org/text/a_mighty_fortress_is_our_god_a_bulwark",
-        "https://library.timelesstruths.org/library/music/A/A_Mighty_Fortress_Is_Our_God/A_Mighty_Fortress_Is_Our_God.xml",
-        "https://www.hymnsite.com/lyrics/umh110.sht"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Ein feste Burg ist unser Gott",
@@ -35,13 +29,7 @@
         "Und wenn die Welt voll Teufel wär\nund wollt uns gar verschlingen,\nso fürchten wir uns nicht so sehr,\nes soll uns doch gelingen.\nDer Fürst dieser Welt,\nwie sau'r er sich stellt,\ntut er uns doch nicht;\ndas macht, er ist gericht':\nein Wörtlein kann ihn fällen.",
         "Das Wort sie sollen lassen stahn\nund kein' Dank dazu haben;\ner ist bei uns wohl auf dem Plan\nmit seinem Geist und Gaben.\nNehmen sie den Leib,\nGut, Ehr, Kind und Weib:\nlass fahren dahin,\nsie haben's kein' Gewinn,\ndas Reich muss uns doch bleiben."
       ],
-      "chorus": null,
-      "sources": [
-        "https://de.wikipedia.org/wiki/Ein_feste_Burg_ist_unser_Gott",
-        "https://de.wikisource.org/wiki/Ein_feste_Burg_ist_unser_Gott",
-        "https://www.evangeliums.net/lieder/lied_ein_feste_burg_ist_unser_gott.html"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German: the Evangelisches Gesangbuch 362 form as printed in the German Wikipedia article (modern sung orthography — \"muss\", \"lass\", lower-case line starts). The proofread Wikisource text was also consulted; it follows an older Textgestalt (\"muß\", \"Laß\", \"tut er uns doch nicht\" against EG's same reading), and differs from Wikipedia at \"es streit't/es streit' für uns\" and \"kein ander/kein andrer Gott\". Wikipedia's reading was taken throughout. English: Hedge's 1853 translation as Timeless Truths prints it, in five long lines per stanza; re-lineated here into the nine metrical lines of the tune, with the source's wording, punctuation and mid-line lower case kept exactly (the rejoin is checked against the source line). Note the two texts are not syllable-identical: German lines 5-7 are anisometric (5-5-5 syllables against the English 6-6-6), so some brackets there strike different syllables of the melody, but both charts carry the same chords in the same order (40 apiece in stanza 1). English wording independently cross-checked against the United Methodist Hymnal printing (hymnsite.com); German against evangeliums.net, which differs only orthographically (kein/kein' Dank, habens/haben's, saur/sau'r). Chords derived from the SATB MusicXML of EIN FESTE BURG at Timeless Truths (score in C, no transposition), isometric form."
+  }
 }

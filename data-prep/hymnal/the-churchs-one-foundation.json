@@ -17,15 +17,8 @@
         "Mid toil and tribulation,\nand tumult of her war,\nshe waits the consummation\nof peace forevermore;\ntill, with the vision glorious,\nher longing eyes are blest,\nand the great church victorious\nshall be the church at rest.",
         "Yet she on earth hath union\nwith God the Three in One,\nand mystic sweet communion\nwith those whose rest is won.\nO happy ones and holy!\nLord, give us grace that we\nlike them, the meek and lowly,\non high may dwell with thee."
       ],
-      "chorus": null,
-      "sources": [
-        "https://hymnary.org/hymn/UMH/545",
-        "https://hymnary.org/text/the_churchs_one_foundation",
-        "https://hymnary.org/tune/aurelia_wesley",
-        "https://www.hymnsite.com/lyrics/umh545.sht"
-      ]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": "Text: the standard five-stanza selection, taken verbatim from the United Methodist Hymnal #545 instance page on hymnary.org (the text authority page's representative text is a nonstandard four-stanza variant). Tune AURELIA (S. S. Wesley), 7.6.7.6 D. Key judgment call: hymnary's tune-authority key field says C Major, but common hymnal printings are E-flat (Baptist, Trinity, LSB) or D (UMH); E-flat maps to D under the guitar rule, so D. Chart is a best-effort simplification of the AURELIA harmonization."
+  }
 }

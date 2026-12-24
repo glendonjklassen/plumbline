@@ -19,11 +19,7 @@
         "From Thy high, celestial home,\nJudge of all, again returning,\nWe believe that Thou shalt come,\nOn the dreadful Doom's-day morning.\nWhen Thy voice shall shake the earth,\nAnd the startled dead come forth.",
         "Spare Thy people, Lord, we pray,\nBy a thousand snares surrounded:\nKeep us without sin today,\nNever let us be confounded.\nLo! I put my trust in Thee,\nNever, Lord, abandon me."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.lutheranchoralebook.com/texts/holy-god-we-praise-thy-name/",
-        "https://hymnary.org/text/holy_god_we_praise_thy_name_lord_of_all"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Großer Gott, wir loben dich",
@@ -43,13 +39,7 @@
         "Alle Tage wollen wir\ndich und deinen Namen preisen\nund zu allen Zeiten dir\nEhre, Lob und Dank erweisen.\nRett aus Sünden, rett aus Tod,\nsei uns gnädig, Herre Gott!",
         "Herr, erbarm, erbarme dich.\nLass uns deine Güte schauen;\ndeine Treue zeige sich,\nwie wir fest auf dich vertrauen.\nAuf dich hoffen wir allein:\nLass uns nicht verloren sein."
       ],
-      "chorus": null,
-      "sources": [
-        "https://de.wikipedia.org/wiki/Gro%C3%9Fer_Gott,_wir_loben_dich",
-        "https://www.evangeliums.net/lieder/lied_grosser_gott_wir_loben_dich.html",
-        "https://hymnary.org/text/grosser_gott_wir_loben_dich"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the ecumenical (Arbeitsgemeinschaft für ökumenisches Liedgut) text — EG 331 / Gotteslob 380 — in all eleven stanzas; de.wikipedia and evangeliums.net agree word for word, which is why both are cited. Two variants the maintainer may want to know about: evangeliums.net offers 'Auf dem ganzen Erdenkreis / loben Große und auch Kleine …' as a variant of stanza 5, and the Swiss books replace the second half of stanza 11; neither is shipped. English is Clarence Walworth's 1853 translation as the Free Lutheran Chorale-Book prints it (stanzas 1–4 from TLH 1941 no. 250, 5 from LSB 940, 6–7 from The Hymnary with Tunes, 1872, marked 'alt.'); it runs 7 stanzas against the German 11, since Walworth condensed. Meter 7.8.7.8.7.7 counted from the text and matching the tune name GROSSER GOTT used by both sources. Key G: the tune is printed in F in Gotteslob and in G in most English books, so G is both common and the first guitar preference. The chart is my harmonisation, straightforward I–IV–V, not copied from notation. Verification 2026-08-02: German cross-checked against hymnary's text record (independent of the two sites above) — all 11 stanzas match word for word. English cross-checked against hymnary's record, whose representative text is the common Catholic recension ('loud celestial hymn', 'Lo! the apostolic train', 'loud refrain', 'morn to set of sun', 'And to death a tributary'); the file keeps the Lutheran (TLH/LSB) recension readings on its source's authority."
+  }
 }

@@ -2,9 +2,7 @@
 
 One JSON file per hymn, `data-prep/hymnal/<id>.json`. These are the SOURCE OF
 TRUTH for the shipped hymnal; `scripts/build-hymnal.mjs` assembles them into
-`data/hymnal.json` (format tag `hymnal-v1`), stripping `sources` and `notes`.
-Texts are public domain; the files record where each text was taken from so a
-wording question can be settled later.
+`data/hymnal.json` (format tag `hymnal-v1`). Texts are public domain.
 
 ## Shape
 
@@ -25,12 +23,10 @@ wording question can be settled later.
         "A[G]mazing grace! how [C]sweet the [G]sound,\nThat saved a wretch like [D]me!\nI [G]once was lost, but [C]now am [G]found,\nWas [Em]blind, but [D]now I [G]see.",
         "..."
       ],
-      "chorus": null,
-      "sources": ["https://hymnary.org/text/amazing_grace_how_sweet_the_sound"]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": ""
+  }
 }
 ```
 
@@ -60,7 +56,6 @@ wording question can be settled later.
   refuses a curly one.
 - `chorus` is a stanza-shaped string for hymns with a refrain, else null. The
   shells repeat it after every stanza.
-- `sources` — at least one URL per language actually consulted for the text.
 
 ## Chords
 
@@ -84,5 +79,4 @@ sits immediately before the syllable it strikes.
 
 - Do not write a text from memory without a source that confirms it.
 - Do not normalize, modernize or "improve" wording.
-- Do not add scripture references, themes, or commentary — `notes` is for
-  sourcing/uncertainty remarks to the maintainer only.
+- Do not add scripture references, themes, or commentary.

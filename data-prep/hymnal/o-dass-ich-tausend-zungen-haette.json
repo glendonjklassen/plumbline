@@ -27,11 +27,7 @@
         "Lord, I will tell, while I am living,\nThy goodness forth with ev'ry breath,\nAnd greet each morning with thanksgiving,\nUntil my heart is still in death,\nYea, when at last my lips grow cold,\nThy praise shall in my sighs be told.",
         "O Father, deign Thou, I beseech Thee,\nTo listen to my earthly lays;\nA nobler strain in heav'n shall reach Thee,\nWhen I with angels hymn Thy praise,\nAnd learn amid their choirs to sing\nLoud Alleluias to my King."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.lutheranchoralebook.com/texts/oh-that-i-had-a-thousand-voices/",
-        "https://hymnary.org/text/o_that_i_had_a_thousand_voices_a_mouth"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "O dass ich tausend Zungen hätte",
@@ -53,13 +49,7 @@
         "Ich will von deiner Güte singen,\nsolange sich die Zunge regt;\nich will dir Freudenopfer bringen,\nsolange sich mein Herz bewegt.\nJa, wenn der Mund wird kraftlos sein,\nso stimm ich doch mit Seufzen ein.",
         "Ach nimm das arme Lob auf Erden,\nmein Gott, in allen Gnaden hin!\nIm Himmel soll es besser werden,\nwenn ich bei deinen Engeln bin.\nDa sing ich dir im höhern Chor\nviel tausend Halleluja vor."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_o_dass_ich_tausend_zungen_haette.html",
-        "https://de.wikipedia.org/wiki/O_dass_ich_tausend_Zungen_h%C3%A4tte",
-        "https://hymnary.org/text/o_dass_ich_tausend_zungen_hatte"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the 13-stanza modern-orthography text from evangeliums.net. EG 330 prints a 7-stanza selection (1, 2, 4, 5, 9, 12, 13 of this numbering, with 'um die Wette / vom allertiefsten Herzensgrund' in stanza 1 and 'Auch in der größesten Gefahr / ward deines Trostes ich gewahr' in the stanza corresponding to 10) — that shorter form is in the de.wikipedia article, which is in the sources because I compared the two. Stanza 5 line 2 reads 'und einem Odem in sich hat' in the source; EG has 'einen'. I left the source's reading. English is the composite translation printed by the Free Lutheran Chorale-Book from the Evangelical Lutheran Hymn-Book, 1930, no. 62 — it descends from Henry Mills but is credited 'Tr. composite', not to Mills alone as the worklist assumed, so I did not attribute it to him. The two languages do not run parallel: 13 German stanzas against 15 English. Tune: the melody is Johann Balthasar König's, Harmonischer Liederschatz 1738, conventionally named for its text; meter 9.8.9.8.8.8. Chords are a best-effort G-major chart, not taken from printed notation. Verification 2026-08-02: English cross-checked against hymnary's 15-stanza text record (independent of the Chorale-Book) — matches apart from recension variants there: stanza 8 opens 'Honor and praise ... Be Thine too, Spirit' for this file's 'Glory and praise ... Thine be it, Spirit', and stanza 15 ends 'hallelujahs' for 'Alleluias'; file readings kept. German cross-checked against hymnary's German record, whose 7-stanza representative text is exactly the EG 330 selection described above and which prints 'und einem Odem in sich hat' — independent support for the 'einem' reading kept here."
+  }
 }
