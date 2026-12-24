@@ -17,12 +17,7 @@
         "Farewell, thou who choosest\nEarth, and heaven refusest,\nThou wilt tempt in vain;\nFarewell, sins, nor blind me,\nGet ye all behind me,\nCome not forth again:\nPast your hour, O Pride and Power;\nWorldly life, thy bonds I sever,\nFarewell now for ever!",
         "Hence, all fears and sadness,\nFor the Lord of gladness,\nJesus, enters in;\nThey who love the Father,\nThough the storms may gather,\nStill have peace within;\nYea, whate'er I here must bear,\nStill in Thee lies purest pleasure,\nJesu, priceless treasure!"
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.ccel.org/ccel/winkworth/chorales.h151.html",
-        "https://hymnary.org/text/jesus_priceless_treasure",
-        "https://hymnary.org/tune/jesu_meine_freude_cruger"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Jesu, meine Freude",
@@ -37,12 +32,7 @@
         "Gute Nacht, o Wesen,\ndas die Welt erlesen,\nmir gefällst du nicht!\nGute Nacht, ihr Sünden,\nbleibet weit dahinten,\nkommt nicht mehr ans Licht!\nGute Nacht,\ndu Stolz und Pracht;\ndir sei ganz, du Lasterleben,\ngute Nacht gegeben!",
         "Weicht, ihr Trauergeister!\ndenn mein Freudenmeister,\nJesus, tritt herein.\nDenen, die Gott lieben,\nmuss auch ihr Betrüben\nlauter Freude sein.\nDuld ich schon\nhier Spott und Hohn,\ndennoch bleibst du auch im Leide,\nJesus, meine Freude."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_jesu_meine_freude_meines_herzens_weide.html",
-        "https://www.lutheranchoralebook.com/texts/jesus-priceless-treasure/"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "Beware the URL: evangeliums.net's page named for this first line carries a different modern song (Gerhard Schöne 1990); the Franck chorale lives at the 'Jesu, meine Freude, meines Herzens Weide' URL used here. German is that page's 6-stanza EG 396-style text, with one correction: the site prints 'Sund und Hölle' in stanza 2 where the standard text is 'Sünd und Hölle' (cross-checked against the Free Lutheran Chorale-Book's Walther text) — I wrote Sünd. English is Winkworth's own Chorale Book for England #151 'Jesu, priceless treasure' — 5 stanzas; she omits German stanza 3 ('Trotz dem alten Drachen'), so the languages are not fully stanza-parallel. Most hymnals instead print the altered composite 6-stanza 'Jesus, priceless treasure' (TLH 347 line, with 'Satan, I defy thee'); the title field uses the conventional 'Jesus' spelling while the text keeps Winkworth's 'Jesu'. Tune JESU, MEINE FREUDE (Crüger 1653), meter 6.6.5.6.6.5.7.8.6 per hymnary. Printed keys vary widely (hymnary's tune page lists c/g/d minor instances; Bach's settings circulate in E minor) — chart in Em per the guitar rule. Chords are a best-effort chart, not from printed notation."
+  }
 }

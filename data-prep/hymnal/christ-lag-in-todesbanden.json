@@ -19,11 +19,7 @@
         "So let us keep the festival\nWhereto the Lord invites us;\nChrist is Himself the Joy of all,\nThe Sun that warms and lights us.\nBy His grace doth He impart\nEternal sunshine to the heart;\nThe night of sin is ended.\nAlleluia!",
         "Then let us feast this Easter Day\nOn Christ, the Bread of heaven;\nThe Word of Grace hath purged away\nThe old and evil leaven.\nChrist alone our souls will feed,\nHe is our meat and drink indeed;\nFaith lives upon no other.\nAlleluia!"
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.lutheranchoralebook.com/texts/christ-jesus-lay-in-deaths-strong-bands/",
-        "https://hymnary.org/text/christ_jesus_lay_in_deaths_strong_bands"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Christ lag in Todesbanden",
@@ -39,11 +35,7 @@
         "So feiern wir das hoh Fest\nmit Herzensfreud und Wonne,\ndas uns der Herr scheinen lässt.\nEr ist selber die Sonne,\nder durch seiner Gnaden Glanz\nerleucht' unsre Herzen ganz;\nder Sünden Nacht ist vergangen.\nHalleluja.",
         "Wir essen und leben wohl,\nzum süßen Brot geladen;\nder alte Sau'rteig nicht soll\nsein bei dem Wort der Gnaden.\nChristus will die Kost uns sein\nund speisen die Seel allein;\nder Glaub will keins andern leben.\nHalleluja."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_christ_lag_in_todesbanden.html"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the 7-stanza modern-orthography text (EG 101 line) as evangeliums.net prints it, with one normalisation: the site prints the first line as 'Christ lag in Todes Banden' (two words) against its own page title and every other source (EG, the Free Lutheran Chorale-Book) — I wrote 'Todesbanden'. English is Massie 1854 as altered for LSB 458, from the Free Lutheran Chorale-Book, stanza-parallel 7 for 7. Tune CHRIST LAG IN TODESBANDEN (Luther/Walter 1524) is DORIAN; hymnary lists the meter as 87.87.78.74, and (as the Chorale-Book documents) the German sings 7-syllable lines where the English sings 8, so a slur shifts between stanzas. Chart labelled Em, a best-effort modal harmonisation with B7 cadences — not a transcription of printed notation."
+  }
 }

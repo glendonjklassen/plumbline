@@ -17,12 +17,7 @@
         "And though it tarry through the night\nAnd till the morning waken,\nMy heart shall never doubt His might\nNor count itself forsaken.\nThus God's true Israel shall do,\nOf His own Spirit born anew,\nAnd wait on God, their Savior.",
         "Though great our sins, yet greater still\nIs God's abundant favor;\nHis hand of mercy never will\nAbandon us, nor waver.\nOur Shepherd good and true is He,\nWho will at last His Israel free\nFrom all their sin and sorrow."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.lutheranchoralebook.com/texts/from-depths-of-woe-i-cry-to-thee/",
-        "https://hymnary.org/text/from_depths_of_woe_i_cry_to_thee",
-        "https://hymnary.org/tune/aus_tiefer_not_luther"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Aus tiefer Not schrei ich zu dir",
@@ -36,11 +31,7 @@
         "Und ob es währt bis in die Nacht\nund wieder an den Morgen,\ndoch soll mein Herz an Gottes Macht\nverzweifeln nicht noch sorgen.\nSo tu Israel rechter Art,\nder aus dem Geist geboren ward,\nund seines Gottes harre.",
         "Ob bei uns ist der Sünden viel,\nbei Gott ist viel mehr Gnade.\nSein Hand zu helfen hat kein Ziel,\nwie groß auch sei der Schade.\nEr ist allein der gute Hirt,\nder Israel erlösen wird\naus seinen Sünden allen."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_aus_tiefer_not_schrei_ich_zu_dir.html"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the EG 299 text (5 stanzas, modern orthography) as evangeliums.net prints it. English is Winkworth's 1863 'From depths of woe I cry to Thee' in the altered form the Free Lutheran Chorale-Book prints (the TLH 329 line of descent; the page credits 'Tr. Catherine Winkworth, 1863, alt.'); it maps stanza-for-stanza onto the German. Tune AUS TIEFER NOT (Luther 1524), meter 8.7.8.7.8.8.7 per hymnary — the melody is PHRYGIAN (hymnary calls it e minor/modal), so no plain major/minor guitar key fits; the chart is written around Am/Em with an F->E phrygian final cadence and the key labelled Em as the transposition base. Chords are a best-effort modal harmonisation, not a transcription of printed notation."
+  }
 }

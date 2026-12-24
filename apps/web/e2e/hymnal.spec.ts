@@ -253,3 +253,26 @@ test("sing mode scrolls itself, and holds still when told to", async ({ page }) 
   await page.waitForTimeout(700);
   expect(await top()).toBe(stopped);
 });
+
+test("a reader whose language has no text of a hymn is shown the English, not the first language on file", async ({ page }) => {
+  await boot(page);
+  await openHymnal(page);
+
+  const pair = await page.evaluate(async () => {
+    const ix = await (window as any).__plumbline.rpc.call("hymnal");
+    const h = (ix?.hymns ?? []).find((x: any) => {
+      const codes = Object.keys(x.titles ?? {});
+      return codes.includes("en") && codes[0] !== "en";
+    });
+    return h ? { id: h.id, en: h.titles.en, first: h.titles[Object.keys(h.titles)[0]] } : null;
+  });
+  test.skip(!pair, "no hymn files a language ahead of English");
+
+  await page.evaluate(() => ((window as any).__plumbline.hymnLang = "es"));
+  await page.getByLabel("Find a hymn").fill(pair!.en);
+  await expect(page.locator(".row .rtitle").first()).toHaveText(pair!.en);
+
+  await page.evaluate((id) => ((window as any).__plumbline.hymn = { id, semis: 0 }), pair!.id);
+  await expect(page.locator(".stanza").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".langs .chip.on")).toHaveText("English");
+});

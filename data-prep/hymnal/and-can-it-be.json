@@ -17,15 +17,8 @@
         "Long my imprisoned spirit lay,\nFast bound in sin and nature's night;\nThine eye diffused a quickening ray—\nI woke, the dungeon flamed with light;\nMy chains fell off, my heart was free,\nI rose, went forth, and followed Thee.\nMy chains fell off, my heart was free,\nI rose, went forth, and followed Thee.",
         "No condemnation now I dread;\nJesus, and all in Him, is mine;\nAlive in Him, my living Head,\nAnd clothed in righteousness divine,\nBold I approach th'eternal throne,\nAnd claim the crown, through Christ my own.\nBold I approach th'eternal throne,\nAnd claim the crown, through Christ my own."
       ],
-      "chorus": null,
-      "sources": [
-        "https://hymnary.org/hymn/CYBER/22",
-        "https://hymnary.org/text/and_can_it_be_that_i_should_gain",
-        "https://hymnary.org/tune/sagina_campbell",
-        "https://library.timelesstruths.org/music/And_Can_It_Be/"
-      ]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": "Text is the Cyber Hymnal (hymnary.org/hymn/CYBER/22); its fifth stanza, 'Still the small inward voice I hear', is omitted, as in nearly every hymnal, leaving the standard five. IMPORTANT STRUCTURAL CHOICE: SAGINA repeats each stanza's own last couplet, so those repeats are printed inside every stanza (lines 7-8) and 'chorus' is null. Hymnals that print a fixed refrain reuse stanza 1's couplet ('Amazing love! how can it be, that Thou, my God, should die for me!') after every stanza — hymnary's representative text (Sing Joyfully, 1989) does that, and also reads 'should' for 'shouldst'. If the shells would rather repeat one refrain, that variant is the one to use. Chords: SAGINA's tune page key is G Major, already a guitar key. The chart is a best-effort reduction of the tune's harmony — the climbing 'Amazing love' phrase is harmonized more richly in most published settings. Independently checked against Timeless Truths (URL appended; SAGINA in G confirmed): same wording with heavier elision ('int'rest', 'myst'ry', 'th' Immortal'), formatted there as five 6-line stanzas plus a fixed refrain."
+  }
 }

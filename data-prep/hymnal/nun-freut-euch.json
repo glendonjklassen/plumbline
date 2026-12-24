@@ -22,11 +22,7 @@
         "Now to My Father I depart,\nThe Holy Spirit sending\nAnd, heav'nly wisdom to impart,\nMy help to thee extending.\nHe shall in trouble comfort thee,\nTeach thee to know and follow Me,\nAnd in all truth shall guide thee.",
         "What I have done and taught, teach thou,\nMy ways forsake thou never;\nSo shall My kingdom flourish now\nAnd God be praised forever.\nTake heed lest men with base alloy\nThe heav'nly treasure should destroy;\nThis counsel I bequeath thee."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.lutheranchoralebook.com/texts/dear-christians-one-and-all-rejoice/",
-        "https://hymnary.org/text/dear_christians_one_and_all_rejoice"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Nun freut euch, lieben Christen g'mein",
@@ -45,11 +41,7 @@
         "Gen Himmel zu dem Vater mein\nfahr ich von diesem Leben;\nda will ich sein der Meister dein,\nden Geist will ich dir geben,\nder dich in Trübnis trösten soll\nund lehren mich erkennen wohl\nund in der Wahrheit leiten.",
         "Was ich getan hab und gelehrt,\ndas sollst du tun und lehren,\ndamit das Reich Gotts werd gemehrt\nzu Lob und seinen Ehren;\nund hüt dich vor der Menschen Satz,\ndavon verdirbt der edle Schatz:\nDas lass ich dir zur Letze.\""
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_nun_freut_euch_lieben_christen_gmein.html"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the 10-stanza EG 341-style text as evangeliums.net prints it (modern orthography; the site's quotation marks — Christ's speech opens in stanza 7 and closes at the end of stanza 10 — are kept as printed, as is 'Übermaßen' in stanza 4, which other sources print lowercase). English is Richard Massie 1854 as altered for The Lutheran Hymnal 387, from the Free Lutheran Chorale-Book — stanza-parallel with the German, 10 for 10. Tune NUN FREUT EUCH ('Nürnberg 1523' per evangeliums.net; hymnary also cross-references LUTHER'S HYMN), meter 8.7.8.7.8.8.7 confirmed on hymnary's text page. Chart written in G, a common congregational key for this tune; chords are a best-effort chart, not verified against printed notation."
+  }
 }

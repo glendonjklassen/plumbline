@@ -17,13 +17,8 @@
         "Be still, my soul: the hour is hast'ning on\nWhen we shall be forever with the Lord.\nWhen disappointment, grief, and fear are gone,\nSorrow forgot, love's purest joys restored.\nBe still, my soul: when change and tears are past\nAll safe and blessed we shall meet at last.",
         "Be still, my soul: begin the song of praise\nOn earth, believing, to Thy Lord on high;\nAcknowledge Him in all thy words and ways,\nSo shall He view thee with a well-pleased eye.\nBe still, my soul: the Sun of life divine\nThrough passing clouds shall but more brightly shine."
       ],
-      "chorus": null,
-      "sources": [
-        "https://library.timelesstruths.org/music/Be_Still_My_Soul/",
-        "https://hymnary.org/text/be_still_my_soul_the_lord_is_on_thy_side"
-      ]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": "Text from Timeless Truths (whose cited source is the Cyber Hymnal): the five stanzas of Borthwick's translation as usually printed in full; hymnary's representative text prints four of them (most hymnals omit \"begin the song of praise\"). Per FORMAT's no-trimming rule all five ship. Author's German original (\"Stille, mein Wille, dein Jesus hilft siegen\") published 1752; Borthwick's translation 1855 (Hymns from the Land of Luther) — the year field carries the translation. Worklist ships English only. Meter as hymnary lists it (10.10.10.10.10.10, which the sung syllable count confirms); Timeless Truths writes 11.10.11.10.11.10. Key: the hymnal key is F (Timeless Truths score); E is the nearest preferred guitar key (one semitone down; G would be two up — same rule application as wonderful-words-of-life). Chords are a best-effort simplification: FINLANDIA's published hymnal harmonization is considerably richer than I-IV-V, so this chart keeps only the phrase structure (half cadences ending lines 1/3/5, full cadences ending lines 2/4/6; lines 1-2 and 3-4 share music and share chords) — flag for review by someone with the score."
+  }
 }

@@ -16,12 +16,7 @@
         "But if Thou look on me in love,\nThere straightways falls from God above\nA ray of purest pleasure;\nThy word and Spirit, flesh and blood,\nRefresh my soul with heavenly food,\nThou art my hidden treasure;\nLet Thy grace, Lord,\nWarm and cheer me.\nO draw near me;\nThou hast taught us\nThee to seek since Thou hast sought us!",
         "Here will I rest, and hold it fast,\nThe Lord I love is First and Last,\nThe End as the Beginning!\nHere I can calmly die, for Thou\nWilt raise me where Thou dwellest now,\nAbove all tears, all sinning:\nAmen! Amen!\nCome, Lord Jesus,\nSoon release us,\nWith deep yearning,\nLord, we look for Thy returning!"
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.ccel.org/ccel/winkworth/chorales.h149.html",
-        "https://hymnary.org/text/o_morning_star_how_fair_and_bright",
-        "https://hymnary.org/tune/wie_schon_leuchtet_nicolai"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Wie schön leuchtet der Morgenstern",
@@ -37,12 +32,7 @@
         "Stimmt die Saiten der Cythara\nund lasst die süße Musika\nganz freudenreich erschallen,\ndass ich möge mit Jesus Christ,\nder meines Herzens Bräutgam ist,\nin steter Liebe wallen.\nSinget, springet,\njubilieret,\ntriumphieret,\ndankt dem Herren!\nGroß ist der König der Ehren.",
         "Wie bin ich doch so herzlich froh,\ndass mein Schatz ist das A und O,\nder Anfang und das Ende.\nEr wird mich doch zu seinem Preis\naufnehmen in das Paradeis;\ndes klopf ich in die Hände.\nAmen, Amen,\nkomm, du schöne\nFreudenkrone,\nsäum nicht lange;\ndeiner wart ich mit Verlangen."
       ],
-      "chorus": null,
-      "sources": [
-        "https://www.evangeliums.net/lieder/lied_wie_schoen_leuchtet_der_morgenstern.html",
-        "https://de.wikipedia.org/wiki/Wie_sch%C3%B6n_leuchtet_der_Morgenstern"
-      ]
+      "chorus": null
     }
-  },
-  "notes": "German is the 7-stanza revised text (the Schlegel/Knapp line, credited 'Philipp Nicolai 1597 / Johann Adolf Schlegel 1813 / Albert Knapp 1832' by the source) that evangeliums.net prints as its main text — the version common in free-church hymnals. EG 70 instead keeps Nicolai's original wording (stanza 1: 'die süße Wurzel Jesse ... hast mir mein Herz besessen'), which the site shows only as a parenthetical variant after line 3; I dropped the parenthesis and kept the site's main line 'uns herrlich aufgegangen'. The de.wikipedia URL was consulted for the 1599 original as a cross-check. English is Winkworth's Chorale Book for England #149 'O Morning Star! how fair and bright' (4 stanzas, corresponding to German stanzas 1, 3, 4, 7) — deliberately NOT stanza-parallel; the fuller modern hymnal versions of 'O Morning Star' are composites. Its 8-syllable line 'Holy art Thou, Fair and Glorious,' spans two of the German short lines; charts agree bar-for-bar. Tune WIE SCHÖN LEUCHTET (Nicolai 1599), meter 8.8.7.8.8.7.4.8.4.8, D major the primary printed key per hymnary's tune page — chart in D, best-effort, not from printed notation."
+  }
 }

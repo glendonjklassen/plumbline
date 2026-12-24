@@ -18,14 +18,23 @@
         "Take my will and make it thine;\nit shall be no longer mine.\nTake my heart it is thine own;\nit shall be thy royal throne,\nit shall be thy royal throne.",
         "Take my love; my Lord, I pour\nat thy feet its treasure store.\nTake myself, and I will be\never, only, all for thee,\never, only, all for thee."
       ],
-      "chorus": null,
-      "sources": [
-        "https://hymnary.org/text/take_my_life_and_let_it_be",
-        "https://hymnary.org/tune/hendon_malan",
-        "https://www.hymnsite.com/lyrics/umh399.sht"
-      ]
+      "chorus": null
     },
-    "de": null
-  },
-  "notes": "Text is hymnary.org's representative text (Psalter Hymnal, Gray), which prints the HENDON final-line repeat as a fifth line of each stanza; its lowercase thee/thou and the unpunctuated 'Take my heart it is thine own' are as printed there (many hymnals have 'Take my heart, it is Thine own'). Havergal's original was 11 couplets; the six 4-line stanzas here are the standard hymnal arrangement. hymnary lists HENDON (Malan) in F Major; nearest guitar key per the rule is E. Chords are a best-effort I/IV/V chart from the tune's incipit and standard harmonization, not verified bar-for-bar against a score. Cross-checked against the United Methodist Hymnal printing (hymnsite.com): wording agrees except stanza 1's \"let them flow in endless praise\" — that is the Psalter Hymnal reading and is kept; Havergal's original and most hymnals (UMH included) print \"ceaseless praise\"."
+    "de": null,
+    "af": {
+      "title": "Neem my lewe, laat dit, Heer",
+      "author": "Frances R. Havergal",
+      "translator": "G.B.A. Gerdener",
+      "year": 1931,
+      "stanzas": [
+        "[E]Neem my lewe, [B7]laat dit, [E]Heer,\n[A]U ge[E]wy wees meer en [B7]meer;\n[E]Laat my [A]hart ge[E]durig [B7]juig\n[E]En van [A]dankbaar[E]heid ge[B7]tuig!\n[E]En van [A]dankbaar[B7]heid ge[E]tuig!",
+        "Neem my hande, maak hul sterk!\nLaat u liefd' my dring tot werk!\nNeem my voete, skoei hul, Heer,\nMet bereidheid tot u eer!\nMet bereidheid tot u eer!",
+        "Neem my stem en laat my sing,\nU, my Koning, hulde bring!\nLaat my mond, deur u gena,\nSteeds die blye boodskap dra!\nSteeds die blye boodskap dra!",
+        "Neem my goud en silwer, Heer,\nNiks noem ek my eie meer;\nMy verstand en kennis moet\nSlegs u werk op aard' bespoed!\nSlegs u werk op aard' bespoed!",
+        "Neem my wil, so swak van daad\nneig dit na u wyse raad;\nneem my hart, vir U tot troon,\nwil gedurig daarin woon!\nwil gedurig daarin woon!",
+        "Neem my liefde; hoe gering,\nal sy skatte wil ek bring;\nneem myself, my alles sy,\nHeer, vir ewig U gewy!\nHeer, vir ewig U gewy!"
+      ],
+      "chorus": null
+    }
+  }
 }

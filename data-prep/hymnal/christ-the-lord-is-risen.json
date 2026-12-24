@@ -18,14 +18,8 @@
         "Hail the Lord of earth and heaven, Alleluia!\nPraise to thee by both be given, Alleluia!\nThee we greet triumphant now, Alleluia!\nHail the Resurrection, thou, Alleluia!",
         "King of glory, soul of bliss, Alleluia!\nEverlasting life is this, Alleluia!\nThee to know, thy power to prove, Alleluia!\nThus to sing, and thus to love, Alleluia!"
       ],
-      "chorus": null,
-      "sources": [
-        "https://hymnary.org/text/christ_the_lord_is_risen_today_wesley",
-        "https://hymnary.org/tune/easter_hymn_lyra_davidica",
-        "https://library.timelesstruths.org/music/Christ_the_Lord_Is_Risen_Today/"
-      ]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": "Text: hymnary.org representative text (United Methodist Hymnal, 1989), six stanzas; many hymnals print only stanzas 1-4. Stanza 1 line 2 'Earth and heaven in chorus say' is the common modern alteration of Wesley's original 'Sons of men and angels say' (still found in some hymnals). EASTER HYMN listed in C Major on hymnary's tune page, so no transposition. The alleluia melisma carries several chord changes; the chart gives the standard simplified changes, with the third alleluia half-cadencing on G per the tune."
+  }
 }

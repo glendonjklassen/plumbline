@@ -16,14 +16,8 @@
         "O enter then his gates with praise,\nApproach with joy his courts unto;\nPraise, laud, and bless his name always,\nFor it is seemly so to do.",
         "For why? The Lord our God is good;\nHis mercy is forever sure;\nHis truth at all times firmly stood,\nAnd shall from age to age endure."
       ],
-      "chorus": null,
-      "sources": [
-        "https://hymnary.org/text/all_people_that_on_earth_do_dwell",
-        "https://library.timelesstruths.org/library/music/D/Doxology/Doxology.xml",
-        "https://library.timelesstruths.org/music/Doxology/"
-      ]
+      "chorus": null
     },
     "de": null
-  },
-  "notes": "Kethe's four stanzas of Psalm 100 exactly as hymnary.org's representative text prints them (Hymns and Devotions for Daily Worship #363b), including its capitalised “on Earth” in line 1, lowercase deity pronouns, and the old “forthtell”. Many hymnals append a later doxological fifth stanza (“To Father, Son, and Holy Ghost…”) that is not Kethe's; no PD source text for it was confirmed in this pass, so it is omitted — this book carries Ken's doxology separately as hymn 10. Tune/meter per the hymnary.org text page (OLD HUNDREDTH, 8.8.8.8). Key G matches the OLD HUNDREDTH score at Timeless Truths (their Doxology entry — same tune), from whose SATB MusicXML the chords were derived; the chart agrees bar for bar with hymn 10."
+  }
 }

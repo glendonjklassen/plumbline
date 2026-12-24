@@ -15,7 +15,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.108.1"
+version = "0.109.0"
 edition = "2021"
 license = "MIT"
 authors = ["Glendon Klassen <gjklassen@proton.me>"]

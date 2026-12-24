@@ -17,13 +17,25 @@
         "I fear no foe, with Thee at hand to bless;\nIlls have no weight, and tears no bitterness;\nWhere is death's sting? Where, grave, thy victory?\nI triumph still, if Thou abide with me.",
         "Hold Thou Thy cross before my closing eyes;\nShine through the gloom and point me to the skies;\nHeav'n's morning breaks, and earth's vain shadows flee;\nIn life, in death, O Lord, abide with me."
       ],
-      "chorus": null,
-      "sources": [
-        "https://library.timelesstruths.org/music/Abide_with_Me/",
-        "https://hymnary.org/text/abide_with_me_fast_falls_the_eventide"
-      ]
+      "chorus": null
     },
-    "de": null
-  },
-  "notes": "The five-stanza hymnal form — Timeless Truths and hymnary's representative text both print five. Lyte's 1847 poem has eight stanzas; the three beginning \"Not a brief glance\", \"Thou on my head\", and \"Come not in terrors\" are rarely sung and are not shipped. Tune EVENTIDE (William H. Monk, 1861); meter as hymnary lists it. Key: the hymnal key is E-flat (Timeless Truths score); D and E are each one semitone away and FORMAT's preference order picks D. Chords follow Monk's harmonization simplified for guitar, keeping his line-3 sequence (V7-of-vi into Bm, then V7-of-V into the half cadence)."
+    "de": null,
+    "af": {
+      "title": "Bly by my, Heer",
+      "author": "Henry F. Lyte",
+      "translator": "Onbekend",
+      "year": 1931,
+      "stanzas": [
+        "Bly [D]by my, Heer, ter[A]wyl die [Bm]skadu's [A]daal;\nLaat [G]tans u [D]lig my [Em]donker [A]pad be[D]straal!\nDaar [F#7]is geen [Bm]ander [E7]hulp of troos vir [A]my—\n[D]Hulp van die [G]hulpe[D]lose, [A7]staan my [D]by!",
+        "My lewensdag begin alreeds te kwyn,\nSy vreugde en sy glans sal haas verdwyn;\nVerand'ring en bederf is rondom my—\no Heer, wat nooit verander, bly by my!",
+        "Ek vra nie net 'n enkel woord, o Heer,\nMaar, soos met u dissipels van weleer,\nDat U geduldig, minsaam ook by my\nSal inkom en vertoef, en steeds sal bly!",
+        "O, kom tog nie met majesteit en skrik,\nMaar met u vrede en liefde wat verkwik;\nKom met u hart vol tere medely,\nKom so, o Sondaarsvriend, en bly by my!",
+        "U het my, Heer, van jongs af steeds behou,\nal was ek soms opstandig en ontrou;\nsoos ek van U, was U nooit ver van my;\nwil tot die einde dan nog by my bly!",
+        "U bystand het ek nodig ieder uur;\ndeur u gena alleen kan ek verduur;\nwaar is 'n beter gids om my te lei\ndeur wolk en sonskyn as U aan my sy?",
+        "Ek vrees geen kwaad, met U tot hulp bereid;\nsorg baar geen angs, die traan geen bitterheid;\ndood het geen angel, graf geen skrik vir my;\nek seëvier, want, Heer, U bly by my!",
+        "Vertoon u kruis, Heer, aan my sterwende oog;\nskyn deur die skeemring, wys my na omhoog;\nreeds daag die lig, van aardse skadus vry—\no bly deur dood en lewe, Heer, by my!"
+      ],
+      "chorus": null
+    }
+  }
 }
