@@ -4,8 +4,9 @@
   "tune": "SAGINA",
   "meter": "8.8.8.8.8.8 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "And Can It Be That I Should Gain",
       "author": "Charles Wesley",
       "translator": null,
@@ -18,7 +19,6 @@
         "No condemnation now I dread;\nJesus, and all in Him, is mine;\nAlive in Him, my living Head,\nAnd clothed in righteousness divine,\nBold I approach th'eternal throne,\nAnd claim the crown, through Christ my own.\nBold I approach th'eternal throne,\nAnd claim the crown, through Christ my own."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

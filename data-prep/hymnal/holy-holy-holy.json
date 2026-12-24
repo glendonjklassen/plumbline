@@ -4,8 +4,9 @@
   "tune": "NICAEA",
   "meter": "11.12.12.10",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Holy, Holy, Holy! Lord God Almighty!",
       "author": "Reginald Heber",
       "translator": null,
@@ -17,7 +18,6 @@
         "Holy, holy, holy! Lord God Almighty!\nAll Thy works shall praise Thy name, in earth, and sky, and sea;\nHoly, holy, holy; merciful and mighty!\nGod in three Persons, blessèd Trinity!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

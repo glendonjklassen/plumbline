@@ -4,8 +4,9 @@
   "tune": "JESUS SAVES",
   "meter": "7.6.7.6.7.7.7.6",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Jesus Saves",
       "author": "Priscilla J. Owens",
       "translator": null,
@@ -17,7 +18,6 @@
         "Give the winds a mighty voice:\nJesus saves! Jesus saves!\nLet the nations now rejoice:\nJesus saves! Jesus saves!\nShout salvation full and free;\nHighest hills and deepest caves;\nThis our song of victory:\nJesus saves! Jesus saves!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

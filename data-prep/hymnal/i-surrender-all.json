@@ -4,8 +4,9 @@
   "tune": "SURRENDER",
   "meter": "8.7.8.7 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "I Surrender All",
       "author": "Judson W. Van DeVenter",
       "translator": null,
@@ -18,7 +19,6 @@
         "All to Jesus I surrender,\nNow I feel the sacred flame;\nOh, the joy of full salvation!\nGlory, glory, to His Name!"
       ],
       "chorus": "[D]I surrender all,\n[A7]I surrender [D]all;\n[D]All to Thee, my [G]blessed [D]Savior,\nI sur[A7]render [D]all."
-    },
-    "de": null
-  }
+    }
+  ]
 }

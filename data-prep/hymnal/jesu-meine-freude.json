@@ -4,8 +4,9 @@
   "tune": "JESU, MEINE FREUDE",
   "meter": "6.6.5.6.6.5.7.8.6",
   "key": "Em",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Jesus, Priceless Treasure",
       "author": "Johann Franck",
       "translator": "Catherine Winkworth",
@@ -19,7 +20,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Jesu, meine Freude",
       "author": "Johann Franck",
       "translator": null,
@@ -34,5 +36,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

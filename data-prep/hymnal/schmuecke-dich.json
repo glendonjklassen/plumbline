@@ -4,8 +4,9 @@
   "tune": "SCHMÜCKE DICH",
   "meter": "8.8.8.8 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Deck Thyself, My Soul, with Gladness",
       "author": "Johann Franck",
       "translator": "Catherine Winkworth",
@@ -20,7 +21,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Schmücke dich, o liebe Seele",
       "author": "Johann Franck",
       "translator": null,
@@ -36,5 +38,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

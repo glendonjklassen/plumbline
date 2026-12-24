@@ -4,8 +4,9 @@
   "tune": "WASHED IN THE BLOOD",
   "meter": "11.9.11.9 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Are You Washed in the Blood?",
       "author": "Elisha A. Hoffman",
       "translator": null,
@@ -17,7 +18,6 @@
         "Lay aside the garments that are stained with sin,\nAnd be washed in the blood of the Lamb;\nThere's a fountain flowing for the soul unclean,\nOh, be washed in the blood of the Lamb!"
       ],
       "chorus": "Are you [G]washed in the [C]blood,\n[D7]In the [G]soul-cleansing blood of the [D7]Lamb?\n[G]Are your garments spotless? Are they [C]white as snow?\nAre you [G]washed in the blood [D7]of the [G]Lamb?"
-    },
-    "de": null
-  }
+    }
+  ]
 }

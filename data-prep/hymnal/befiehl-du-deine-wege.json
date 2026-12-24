@@ -4,9 +4,9 @@
   "tune": "BEFIEHL DU DEINE WEGE",
   "meter": "7.6.7.6 D",
   "key": "Dm",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "Befiehl du deine Wege",
       "author": "Paul Gerhardt",
       "translator": null,
@@ -27,5 +27,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

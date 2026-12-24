@@ -4,8 +4,9 @@
   "tune": "MARTYRDOM",
   "meter": "8.6.8.6",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Alas! and Did My Savior Bleed",
       "author": "Isaac Watts",
       "translator": null,
@@ -18,7 +19,6 @@
         "But drops of grief can ne'er repay\nThe debt of love I owe:\nHere, Lord, I give myself away\n'Tis all that I can do."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

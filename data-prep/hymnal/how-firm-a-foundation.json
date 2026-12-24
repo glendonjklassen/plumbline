@@ -4,8 +4,9 @@
   "tune": "FOUNDATION",
   "meter": "11.11.11.11",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "How Firm a Foundation",
       "author": "\"K\" in Rippon's Selection",
       "translator": null,
@@ -18,7 +19,6 @@
         "“The soul that on Jesus doth lean for repose,\nI will not, I will not, desert to his foes;\nThat soul, though all hell should endeavor to shake,\nI'll never, no never, no never forsake.”"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

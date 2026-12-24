@@ -4,8 +4,9 @@
   "tune": "HANSON PLACE",
   "meter": "8.7.8.7 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Shall We Gather at the River",
       "author": "Robert Lowry",
       "translator": null,
@@ -17,7 +18,6 @@
         "Soon we'll reach the shining river,\nSoon our pilgrimage will cease;\nSoon our happy hearts will quiver\nWith the melody of peace."
       ],
       "chorus": "[D]Yes, we'll gather at the river,\nThe [D]beautiful, the [E7]beautiful [A7]river;\n[D]Gather with the [D7]saints at the [G]river\nThat [D]flows [A7]by the throne of [D]God."
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "SAFETY",
   "meter": "7.6.7.6.7.6.7.4 with refrain",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Love Lifted Me",
       "author": "James Rowe",
       "translator": null,
@@ -16,7 +17,6 @@
         "Souls in danger, look above, Jesus completely saves,\nHe will lift you by His love, out of the angry waves;\nHe's the Master of the sea, billows His will obey,\nHe your Savior wants to be, be saved today."
       ],
       "chorus": "[A]Love [E7]lifted [A]me!\nLove lifted [D]me!\nWhen nothing [A]else could help,\n[B7]Love lifted [E]me!\n[A]Love [E7]lifted [A]me!\nLove lifted [D]me!\nWhen nothing [A]else could help,\n[A]Love [E7]lifted [A]me."
-    },
-    "de": null
-  }
+    }
+  ]
 }

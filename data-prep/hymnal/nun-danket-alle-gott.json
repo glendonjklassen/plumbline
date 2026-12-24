@@ -4,8 +4,9 @@
   "tune": "NUN DANKET",
   "meter": "6.7.6.7.6.6.6.6",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Now Thank We All Our God",
       "author": "Martin Rinckart",
       "translator": "Catherine Winkworth",
@@ -17,7 +18,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Nun danket alle Gott",
       "author": "Martin Rinckart",
       "translator": null,
@@ -29,5 +31,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

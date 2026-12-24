@@ -4,8 +4,9 @@
   "tune": "BRADBURY",
   "meter": "8.7.8.7 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Savior, Like a Shepherd Lead Us",
       "author": "attr. Dorothy A. Thrupp",
       "translator": null,
@@ -17,7 +18,6 @@
         "Early let us seek Thy favor,\nEarly let us do Thy will;\nBlessed Lord and only Savior,\nWith Thy love our bosoms fill:\nBlessèd Jesus, blessèd Jesus,\nThou hast loved us, love us still;\nBlessèd Jesus, blessèd Jesus,\nThou hast loved us, love us still."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

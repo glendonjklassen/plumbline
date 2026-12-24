@@ -4,8 +4,9 @@
   "tune": "GLORY TO HIS NAME",
   "meter": "9.9.9.5 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Glory to His Name",
       "author": "Elisha A. Hoffman",
       "translator": null,
@@ -17,7 +18,6 @@
         "Come to this fountain so rich and sweet,\nCast thy poor soul at the Savior's feet;\nPlunge in today, and be made complete;\nGlory to His Name!"
       ],
       "chorus": "[C]Glory to His [G]Name,\n[G]Glory to His [D]Name:\n[G]There to my heart was the [C]blood ap[G]plied;\nGlory to [D7]His [G]Name!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

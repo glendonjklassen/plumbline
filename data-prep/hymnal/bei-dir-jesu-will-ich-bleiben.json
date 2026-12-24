@@ -4,8 +4,9 @@
   "tune": "O DU LIEBE MEINER LIEBE",
   "meter": "8.7.8.7 D",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "In Thy Service Will I Ever",
       "author": "Philipp Spitta",
       "translator": "Richard Massie",
@@ -20,7 +21,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Bei dir, Jesu, will ich bleiben",
       "author": "Philipp Spitta",
       "translator": null,
@@ -35,5 +37,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

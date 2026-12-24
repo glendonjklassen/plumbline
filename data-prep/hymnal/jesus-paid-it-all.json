@@ -4,8 +4,9 @@
   "tune": "ALL TO CHRIST",
   "meter": "6.6.7.7 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Jesus Paid It All",
       "author": "Elvina M. Hall",
       "translator": null,
@@ -17,7 +18,6 @@
         "And when, before the throne,\nI stand in Him complete,\n\"Jesus died my soul to save,\"\nMy lips shall still repeat."
       ],
       "chorus": "[D]Jesus paid it [A7]all,\nAll to [D]Him I owe;\n[G]Sin had left a [D]crimson stain,\nHe [A7]washed it white as [D]snow."
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "VOM HIMMEL HOCH",
   "meter": "8.8.8.8",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "From Heaven Above to Earth I Come",
       "author": "Martin Luther",
       "translator": "Catherine Winkworth",
@@ -29,7 +30,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Vom Himmel hoch, da komm ich her",
       "author": "Martin Luther",
       "translator": null,
@@ -53,5 +55,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

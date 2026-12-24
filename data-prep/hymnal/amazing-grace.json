@@ -4,8 +4,9 @@
   "tune": "NEW BRITAIN",
   "meter": "8.6.8.6",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Amazing Grace",
       "author": "John Newton",
       "translator": null,
@@ -20,7 +21,6 @@
         "When we've been there ten thousand years,\nBright shining as the sun,\nWe've no less days to sing God's praise\nThan when we'd first begun."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

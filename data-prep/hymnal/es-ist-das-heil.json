@@ -4,8 +4,9 @@
   "tune": "ES IST DAS HEIL",
   "meter": "8.7.8.7.8.8.7",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Salvation unto Us Has Come",
       "author": "Paul Speratus",
       "translator": "composite",
@@ -28,7 +29,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Es ist das Heil uns kommen her",
       "author": "Paul Speratus",
       "translator": null,
@@ -51,5 +53,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

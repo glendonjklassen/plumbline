@@ -4,8 +4,9 @@
   "tune": "AZMON",
   "meter": "8.6.8.6",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O for a Thousand Tongues to Sing",
       "author": "Charles Wesley",
       "translator": null,
@@ -20,7 +21,6 @@
         "Glory to God, and praise and love\nBe ever, ever given,\nBy saints below and saints above,\nThe church in earth and Heaven."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

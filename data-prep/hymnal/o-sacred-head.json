@@ -4,8 +4,9 @@
   "tune": "PASSION CHORALE",
   "meter": "7.6.7.6 D",
   "key": "Am",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Sacred Head, Now Wounded",
       "author": "Paul Gerhardt",
       "translator": "James W. Alexander",
@@ -18,7 +19,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "O Haupt voll Blut und Wunden",
       "author": "Paul Gerhardt",
       "translator": null,
@@ -37,5 +39,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

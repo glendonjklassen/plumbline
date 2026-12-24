@@ -4,8 +4,9 @@
   "tune": "CORONATION",
   "meter": "8.6.8.6.8.6",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "All Hail the Power of Jesus' Name",
       "author": "Edward Perronet",
       "translator": null,
@@ -19,7 +20,6 @@
         "O that, with yonder sacred throng,\nWe at His feet may fall,\nJoin in the everlasting song,\nAnd crown Him Lord of all,\nJoin in the everlasting song,\nAnd crown Him Lord of all!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

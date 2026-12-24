@@ -4,8 +4,9 @@
   "tune": "GROSSER GOTT",
   "meter": "7.8.7.8.7.7",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Holy God, We Praise Thy Name",
       "author": "Ignaz Franz",
       "translator": "Clarence A. Walworth",
@@ -21,7 +22,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Großer Gott, wir loben dich",
       "author": "Ignaz Franz",
       "translator": null,
@@ -41,5 +43,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

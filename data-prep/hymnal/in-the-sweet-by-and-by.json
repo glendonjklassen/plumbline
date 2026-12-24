@@ -4,8 +4,9 @@
   "tune": "SWEET BY AND BY",
   "meter": "9.9.9.9 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "In the Sweet By and By",
       "author": "Sanford F. Bennett",
       "translator": null,
@@ -16,7 +17,6 @@
         "To our bountiful Father above,\nWe will offer our tribute of praise\nFor the glorious gift of His love\nAnd the blessings that hallow our days."
       ],
       "chorus": "[G]In the sweet by and [D]by,\nWe shall [D7]meet on that beauti[G]ful shore;\n[G]In the sweet by and [C]by,\nWe shall [G]meet on that [D7]beauti[G]ful shore."
-    },
-    "de": null
-  }
+    }
+  ]
 }

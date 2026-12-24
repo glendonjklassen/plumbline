@@ -4,8 +4,9 @@
   "tune": "SHOWALTER",
   "meter": "10.9.10.9 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Leaning on the Everlasting Arms",
       "author": "Elisha A. Hoffman",
       "translator": null,
@@ -16,7 +17,6 @@
         "What have I to dread, what have I to fear,\nLeaning on the everlasting arms?\nI have blessed peace with my Lord so near,\nLeaning on the everlasting arms."
       ],
       "chorus": "[G]Leaning, [C]leaning,\n[G]Safe and secure from [A7]all a[D7]larms;\n[G]Leaning, [C]leaning,\nLeaning on the ever[D7]lasting [G]arms."
-    },
-    "de": null
-  }
+    }
+  ]
 }

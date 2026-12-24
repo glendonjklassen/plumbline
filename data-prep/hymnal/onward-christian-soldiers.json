@@ -4,8 +4,9 @@
   "tune": "ST. GERTRUDE",
   "meter": "6.5.6.5 D with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Onward, Christian Soldiers",
       "author": "Sabine Baring-Gould",
       "translator": null,
@@ -18,7 +19,6 @@
         "Onward, then, ye people,\njoin our happy throng,\nBlend with ours your voices\nin the triumph song;\nGlory, laud, and honor,\nunto Christ the King;\nThis thro' countless ages\nmen and angels sing."
       ],
       "chorus": "[D]Onward, Christian [G]soldiers,\n[D]marching [A7]as to [D]war,\n[G]With the [D]cross of [A7]Jesus\n[D]going [A7]on be[D]fore!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

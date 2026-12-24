@@ -4,8 +4,9 @@
   "tune": "EVENTIDE",
   "meter": "10.10.10.10",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Abide with Me",
       "author": "Henry F. Lyte",
       "translator": null,
@@ -19,8 +20,8 @@
       ],
       "chorus": null
     },
-    "de": null,
-    "af": {
+    {
+      "lang": "af",
       "title": "Bly by my, Heer",
       "author": "Henry F. Lyte",
       "translator": "Onbekend",
@@ -37,5 +38,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

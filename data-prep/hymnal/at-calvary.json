@@ -4,8 +4,9 @@
   "tune": "CALVARY",
   "meter": "9.9.9.4 with refrain",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "At Calvary",
       "author": "William R. Newell",
       "translator": null,
@@ -17,7 +18,6 @@
         "Oh, the love that drew salvation's plan!\nOh, the grace that brought it down to man!\nOh, the mighty gulf that God did span\nAt Calvary!"
       ],
       "chorus": "[F]Mercy there was great, and [C]grace was free;\n[G7]Pardon there was multi[C]plied to me;\n[F]There my burdened soul found [C]liberty\nAt [F]Cal[G7]va[C]ry."
-    },
-    "de": null
-  }
+    }
+  ]
 }

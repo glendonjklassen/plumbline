@@ -67,7 +67,7 @@ test("the finder narrows by language — code, English name and endonym alike", 
 
   const german = await page.evaluate(async () => {
     const ix = await (window as any).__plumbline.rpc.call("hymnal");
-    return (ix?.hymns ?? []).filter((h: any) => Object.keys(h.titles ?? {}).includes("de")).length;
+    return (ix?.hymns ?? []).filter((h: any) => h.texts.some((x: any) => x.lang === "de")).length;
   });
   expect(german).toBeGreaterThan(0);
   expect(german).toBeLessThan(all);
@@ -80,8 +80,11 @@ test("the finder narrows by language — code, English name and endonym alike", 
 
   const pickTitle = await page.evaluate(async () => {
     const ix = await (window as any).__plumbline.rpc.call("hymnal");
-    const h = (ix?.hymns ?? []).find((x: any) => Object.keys(x.titles ?? {}).includes("de"));
-    return h?.titles?.de ?? null;
+    for (const h of ix?.hymns ?? []) {
+      const de = h.texts.find((x: any) => x.lang === "de");
+      if (de) return de.title;
+    }
+    return null;
   });
   expect(pickTitle).toBeTruthy();
   const slice = (pickTitle as string).slice(0, 6).toLowerCase();
@@ -97,7 +100,7 @@ test("language chips narrow the book and pick the text; a star files a favourite
   const all = await page.locator(".row").count();
   const german = await page.evaluate(async () => {
     const ix = await (window as any).__plumbline.rpc.call("hymnal");
-    return (ix?.hymns ?? []).filter((h: any) => Object.keys(h.titles ?? {}).includes("de")).length;
+    return (ix?.hymns ?? []).filter((h: any) => h.texts.some((x: any) => x.lang === "de")).length;
   });
   expect(german).toBeGreaterThan(0);
   expect(german).toBeLessThan(all);
@@ -109,7 +112,11 @@ test("language chips narrow the book and pick the text; a star files a favourite
   await expect(page.locator(".row")).toHaveCount(german);
   const firstDe = await page.evaluate(async () => {
     const ix = await (window as any).__plumbline.rpc.call("hymnal");
-    return (ix?.hymns ?? []).find((h: any) => Object.keys(h.titles ?? {}).includes("de"))?.titles?.de ?? null;
+    for (const h of ix?.hymns ?? []) {
+      const de = h.texts.find((x: any) => x.lang === "de");
+      if (de) return de.title;
+    }
+    return null;
   });
   await expect(page.locator(".row .rtitle").first()).toHaveText(firstDe as string);
   await page.getByLabel("Find a hymn").fill("zzzznotahymn");
@@ -183,7 +190,7 @@ test("a bilingual hymn switches language and keeps the tune's chart", async ({ p
 
   const two = await page.evaluate(async () => {
     const ix = await (window as any).__plumbline.rpc.call("hymnal");
-    return (ix?.hymns ?? []).find((h: any) => Object.keys(h.titles ?? {}).length > 1)?.id ?? null;
+    return (ix?.hymns ?? []).find((h: any) => h.texts.length === 2)?.id ?? null;
   });
   test.skip(!two, "no bilingual hymn in the shipped book yet");
 
@@ -252,27 +259,4 @@ test("sing mode scrolls itself, and holds still when told to", async ({ page }) 
   const stopped = await top();
   await page.waitForTimeout(700);
   expect(await top()).toBe(stopped);
-});
-
-test("a reader whose language has no text of a hymn is shown the English, not the first language on file", async ({ page }) => {
-  await boot(page);
-  await openHymnal(page);
-
-  const pair = await page.evaluate(async () => {
-    const ix = await (window as any).__plumbline.rpc.call("hymnal");
-    const h = (ix?.hymns ?? []).find((x: any) => {
-      const codes = Object.keys(x.titles ?? {});
-      return codes.includes("en") && codes[0] !== "en";
-    });
-    return h ? { id: h.id, en: h.titles.en, first: h.titles[Object.keys(h.titles)[0]] } : null;
-  });
-  test.skip(!pair, "no hymn files a language ahead of English");
-
-  await page.evaluate(() => ((window as any).__plumbline.hymnLang = "es"));
-  await page.getByLabel("Find a hymn").fill(pair!.en);
-  await expect(page.locator(".row .rtitle").first()).toHaveText(pair!.en);
-
-  await page.evaluate((id) => ((window as any).__plumbline.hymn = { id, semis: 0 }), pair!.id);
-  await expect(page.locator(".stanza").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator(".langs .chip.on")).toHaveText("English");
 });

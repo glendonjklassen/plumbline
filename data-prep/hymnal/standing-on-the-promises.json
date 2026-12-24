@@ -4,8 +4,9 @@
   "tune": "PROMISES",
   "meter": "11.11.11.9 with refrain",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Standing on the Promises",
       "author": "R. Kelso Carter",
       "translator": null,
@@ -18,7 +19,6 @@
         "Standing on the promises I cannot fall,\nList'ning every moment to the Spirit's call,\nResting in my Savior as my all in all,\nStanding on the promises of God."
       ],
       "chorus": "[A]Standing, [D]standing,\n[E]Standing on the promises of [A]God my [D]Sav[A]ior;\n[A]Standing, [D]standing,\nI'm [E7]standing on the promises of [A]God."
-    },
-    "de": null
-  }
+    }
+  ]
 }

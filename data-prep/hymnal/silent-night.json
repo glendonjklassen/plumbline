@@ -4,8 +4,9 @@
   "tune": "STILLE NACHT",
   "meter": "6.6.8.8.6.6",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Silent Night, Holy Night",
       "author": "Joseph Mohr",
       "translator": "John Freeman Young",
@@ -18,7 +19,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Stille Nacht, heilige Nacht",
       "author": "Joseph Mohr",
       "translator": null,
@@ -30,7 +32,8 @@
       ],
       "chorus": null
     },
-    "af": {
+    {
+      "lang": "af",
       "title": "Stille nag, heilige nag",
       "author": "Joseph Mohr",
       "translator": "G.B.A. Gerdener",
@@ -42,5 +45,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

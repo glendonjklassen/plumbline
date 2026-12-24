@@ -4,8 +4,9 @@
   "tune": "MENDELSSOHN",
   "meter": "7.7.7.7 D with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Hark! The Herald Angels Sing",
       "author": "Charles Wesley",
       "translator": null,
@@ -18,7 +19,6 @@
         "Adam's likeness, Lord, efface,\nStamp Thine image in its place:\nSecond Adam from above,\nReinstate us in Thy love.\nLet us Thee, though lost, regain,\nThee, the Life, the inner man:\nO, to all Thyself impart,\nFormed in each believing heart."
       ],
       "chorus": "[C]Hark! the her[E7]ald [Am]angels sing,\n[D]Glory [G]to the new[D7]born [G]King!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

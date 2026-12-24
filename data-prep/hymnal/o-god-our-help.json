@@ -4,8 +4,9 @@
   "tune": "ST. ANNE",
   "meter": "8.6.8.6",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O God, Our Help in Ages Past",
       "author": "Isaac Watts",
       "translator": null,
@@ -22,7 +23,6 @@
         "O God, our help in ages past,\nOur hope for years to come,\nBe Thou our guard while troubles last,\nAnd our eternal home."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

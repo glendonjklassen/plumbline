@@ -4,8 +4,9 @@
   "tune": "POWER IN THE BLOOD",
   "meter": "10.9.10.8 with refrain",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "There Is Power in the Blood",
       "author": "Lewis E. Jones",
       "translator": null,
@@ -17,7 +18,6 @@
         "Would you do service for Jesus your King?\nThere's pow'r in the blood, pow'r in the blood;\nWould you live daily His praises to sing?\nThere's wonderful pow'r in the blood."
       ],
       "chorus": "There is [A]pow'r, pow'r, [D]wonder-working [A]pow'r\nIn the [E7]blood of the [A]Lamb;\nThere is [A]pow'r, pow'r, [D]wonder-working [A]pow'r\nIn the [E7]precious blood of the [A]Lamb."
-    },
-    "de": null
-  }
+    }
+  ]
 }

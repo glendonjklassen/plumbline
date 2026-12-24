@@ -4,9 +4,9 @@
   "tune": "SOLLT ICH MEINEM GOTT",
   "meter": "8.7.8.7.8.7.7.8.7.7",
   "key": "Am",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "Sollt ich meinem Gott nicht singen",
       "author": "Paul Gerhardt",
       "translator": null,
@@ -27,5 +27,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

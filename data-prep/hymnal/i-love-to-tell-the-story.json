@@ -4,8 +4,9 @@
   "tune": "HANKEY",
   "meter": "7.6.7.6 D with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "I Love to Tell the Story",
       "author": "A. Katherine Hankey",
       "translator": null,
@@ -17,7 +18,6 @@
         "I love to tell the story,\nFor those who know it best\nSeem hungering and thirsting\nTo hear it like the rest.\nAnd when, in scenes of glory,\nI sing the new, new song,\n'Twill be the old, old story\nThat I have loved so long."
       ],
       "chorus": "[G]I [D]love to tell the [G]story,\n'Twill [C]be my theme in [G]glory,\nTo tell the old, [D7]old [G]story\n[C]Of Jesus and [D7]His [G]love."
-    },
-    "de": null
-  }
+    }
+  ]
 }

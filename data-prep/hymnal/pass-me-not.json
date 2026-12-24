@@ -4,8 +4,9 @@
   "tune": "PASS ME NOT",
   "meter": "8.5.8.5 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Pass Me Not, O Gentle Savior",
       "author": "Fanny J. Crosby",
       "translator": null,
@@ -17,7 +18,6 @@
         "Thou the spring of all my comfort,\nMore than life to me,\nWhom have I on earth beside Thee,\nWhom in Heav'n but Thee."
       ],
       "chorus": "[G]Savior, [C]Savior,\n[G]Hear my humble [D7]cry;\n[G]While on others Thou art [C]calling,\nDo not [D7]pass me [G]by."
-    },
-    "de": null
-  }
+    }
+  ]
 }

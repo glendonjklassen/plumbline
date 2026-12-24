@@ -4,8 +4,9 @@
   "tune": "CHRIST AROSE",
   "meter": "11.10 with refrain",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Low in the Grave He Lay",
       "author": "Robert Lowry",
       "translator": null,
@@ -16,7 +17,6 @@
         "Death cannot keep its prey, Jesus my Savior;\nhe tore the bars away, Jesus my Lord!"
       ],
       "chorus": "[A]Up from the grave he a[E7]rose;\n[A]with a mighty [D]triumph o'er his [A]foes;\n[A]he arose a victor from the [D]dark do[A]main,\nand he [A]lives for[B7]ever, with his [E7]saints to reign.\nHe a[A]rose! He a[D]rose! Halle[A]lujah! [E7]Christ a[A]rose!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

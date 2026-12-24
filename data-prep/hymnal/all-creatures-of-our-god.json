@@ -4,8 +4,9 @@
   "tune": "LASST UNS ERFREUEN",
   "meter": "8.8.4.4.8.8 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "All Creatures of Our God and King",
       "author": "Francis of Assisi",
       "translator": "William H. Draper",
@@ -20,7 +21,6 @@
         "Let all things their creator bless,\nAnd worship Him in humbleness,\nO praise Him! Alleluia!\nPraise, praise the Father, praise the Son,\nAnd praise the Spirit, Three in One!"
       ],
       "chorus": "O [G]praise Him! O [D]praise Him!\n[Bm]Alle[A]luia! [G]Alle[D]luia! [G]Alle[A7]lu[D]ia!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

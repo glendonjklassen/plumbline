@@ -2294,11 +2294,13 @@ fn hymnal_round_trip_via_abi() {
         assert_eq!(hymns[1]["number"], 14);
         assert_eq!(
             hymns[0].as_object().unwrap().keys().collect::<Vec<_>>(),
-            ["firstLines", "id", "meter", "number", "titles", "tune"]
+            ["id", "meter", "number", "texts", "tune"]
         );
-        assert_eq!(hymns[0]["titles"]["de"], "Ein feste Burg ist unser Gott");
-        assert_eq!(hymns[0]["titles"]["en"], "A Mighty Fortress Is Our God");
-        assert_eq!(hymns[1]["firstLines"]["en"], "Amazing grace! how sweet the sound,");
+        assert_eq!(hymns[0]["texts"][0]["lang"], "de");
+        assert_eq!(hymns[0]["texts"][0]["title"], "Ein feste Burg ist unser Gott");
+        assert_eq!(hymns[0]["texts"][1]["lang"], "en");
+        assert_eq!(hymns[0]["texts"][1]["title"], "A Mighty Fortress Is Our God");
+        assert_eq!(hymns[1]["texts"][0]["firstLine"], "Amazing grace! how sweet the sound,");
 
         let g: Value =
             serde_json::from_str(&take(plumbline_engine_hymn_json(e, c"amazing-grace".as_ptr(), 0)).unwrap()).unwrap();
@@ -2307,7 +2309,7 @@ fn hymnal_round_trip_via_abi() {
             ["id", "key", "meter", "number", "texts", "transpose", "transposedKey", "tune"]
         );
         assert_eq!((g["key"].as_str(), g["transposedKey"].as_str()), (Some("G"), Some("G")));
-        let line0 = &g["texts"]["en"]["stanzas"][0]["lines"][0]["parts"];
+        let line0 = &g["texts"][0]["stanzas"][0]["lines"][0]["parts"];
         assert_eq!(line0[0]["chord"], Value::Null);
         assert_eq!(line0[0]["text"], "A");
         assert_eq!(line0[1]["chord"], "G");
@@ -2316,17 +2318,19 @@ fn hymnal_round_trip_via_abi() {
         let up: Value =
             serde_json::from_str(&take(plumbline_engine_hymn_json(e, c"amazing-grace".as_ptr(), 3)).unwrap()).unwrap();
         assert_eq!((up["transpose"].as_i64(), up["transposedKey"].as_str()), (Some(3), Some("Bb")));
-        let uline = &up["texts"]["en"]["stanzas"][0]["lines"][0]["parts"];
+        let uline = &up["texts"][0]["stanzas"][0]["lines"][0]["parts"];
         assert_eq!(uline[1]["chord"], "Bb");
         assert_eq!(uline[2]["chord"], "Eb");
-        let uline2 = &up["texts"]["en"]["stanzas"][0]["lines"][1]["parts"];
+        let uline2 = &up["texts"][0]["stanzas"][0]["lines"][1]["parts"];
         assert_eq!(uline2[2]["chord"], "Gm");
 
         let burg: Value =
             serde_json::from_str(&take(plumbline_engine_hymn_json(e, c"ein-feste-burg".as_ptr(), 0)).unwrap()).unwrap();
-        assert_eq!(burg["texts"]["en"]["translator"], "Frederick H. Hedge");
-        assert_eq!(burg["texts"]["de"]["translator"], Value::Null);
-        assert_eq!(burg["texts"]["de"]["chorus"]["lines"][0]["parts"][0]["chord"], "F");
+        assert_eq!(burg["texts"][1]["lang"], "en");
+        assert_eq!(burg["texts"][1]["translator"], "Frederick H. Hedge");
+        assert_eq!(burg["texts"][0]["lang"], "de");
+        assert_eq!(burg["texts"][0]["translator"], Value::Null);
+        assert_eq!(burg["texts"][0]["chorus"]["lines"][0]["parts"][0]["chord"], "F");
 
         assert!(plumbline_engine_hymn_json(e, c"no-such-hymn".as_ptr(), 0).is_null());
         let far: Value =

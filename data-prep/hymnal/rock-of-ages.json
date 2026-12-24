@@ -4,8 +4,9 @@
   "tune": "TOPLADY",
   "meter": "7.7.7.7.7.7",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Rock of Ages, Cleft for Me",
       "author": "Augustus M. Toplady",
       "translator": null,
@@ -17,7 +18,6 @@
         "While I draw this fleeting breath,\nWhen my eyes shall close in death,\nWhen I rise to worlds unknown,\nAnd behold Thee on Thy throne,\nRock of Ages, cleft for me,\nLet me hide myself in Thee."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

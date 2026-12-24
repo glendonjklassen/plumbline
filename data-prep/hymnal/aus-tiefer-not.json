@@ -4,8 +4,9 @@
   "tune": "AUS TIEFER NOT",
   "meter": "8.7.8.7.8.8.7",
   "key": "Em",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "From Depths of Woe I Cry to Thee",
       "author": "Martin Luther",
       "translator": "Catherine Winkworth",
@@ -19,7 +20,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Aus tiefer Not schrei ich zu dir",
       "author": "Martin Luther",
       "translator": null,
@@ -33,5 +35,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

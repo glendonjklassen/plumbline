@@ -4,8 +4,9 @@
   "tune": "CWM RHONDDA",
   "meter": "8.7.8.7.8.7.7",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Guide Me, O Thou Great Jehovah",
       "author": "William Williams",
       "translator": "Peter Williams",
@@ -17,7 +18,6 @@
         "When I tread the verge of Jordan,\nBid my anxious fears subside;\nDeath of death and hell's Destruction,\nLand me safe on Canaan's side.\nSongs of praises, songs of praises,\nI will ever give to Thee;\nI will ever give to Thee."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "VILLE DU HAVRE",
   "meter": "11.8.11.9 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "It Is Well with My Soul",
       "author": "Horatio G. Spafford",
       "translator": null,
@@ -19,7 +20,6 @@
         "And Lord, haste the day when the faith shall be sight,\nThe clouds be rolled back as a scroll;\nThe trump shall resound, and the Lord shall descend,\nEven so, it is well with my soul."
       ],
       "chorus": "It is [D]well [D7]with my [G]soul,\nIt is [D]well, it is [A7]well with my [D]soul."
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,9 +4,9 @@
   "tune": "ST. PETERSBURG",
   "meter": "9.8.9.8.9.9",
   "key": "D",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "Ich bete an die Macht der Liebe",
       "author": "Gerhard Tersteegen",
       "translator": null,
@@ -23,5 +23,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

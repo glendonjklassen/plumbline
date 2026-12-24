@@ -4,9 +4,9 @@
   "tune": "HARRE, MEINE SEELE",
   "meter": "Irregular",
   "key": "D",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "Harre, meine Seele",
       "author": "Johann Friedrich Räder",
       "translator": null,
@@ -18,5 +18,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

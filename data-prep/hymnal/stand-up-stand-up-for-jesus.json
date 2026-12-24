@@ -4,8 +4,9 @@
   "tune": "WEBB",
   "meter": "7.6.7.6 D",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Stand Up, Stand Up for Jesus",
       "author": "George Duffield",
       "translator": null,
@@ -17,7 +18,6 @@
         "Stand up, stand up for Jesus,\nthe strife will not be long;\nthis day the noise of battle,\nthe next the victor's song.\nTo him who over-cometh\na crown of life shall be;\nthey with the King of Glory\nshall reign eternally."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

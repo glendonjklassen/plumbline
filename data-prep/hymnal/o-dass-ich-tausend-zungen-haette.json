@@ -4,8 +4,9 @@
   "tune": "O DASS ICH TAUSEND ZUNGEN HÄTTE",
   "meter": "9.8.9.8.8.8",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Oh, That I Had a Thousand Voices",
       "author": "Johann Mentzer",
       "translator": "composite",
@@ -29,7 +30,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "O dass ich tausend Zungen hätte",
       "author": "Johann Mentzer",
       "translator": null,
@@ -51,5 +53,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

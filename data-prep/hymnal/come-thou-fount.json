@@ -4,8 +4,9 @@
   "tune": "NETTLETON",
   "meter": "8.7.8.7 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Come, Thou Fount of Every Blessing",
       "author": "Robert Robinson",
       "translator": null,
@@ -16,7 +17,6 @@
         "O to grace how great a debtor\ndaily I'm constrained to be!\nLet that grace now, like a fetter,\nbind my wandering heart to thee.\nProne to wander, Lord, I feel it,\nprone to leave the God I love;\nhere's my heart; O take and seal it;\nseal it for thy courts above."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "OLD HUNDREDTH",
   "meter": "8.8.8.8",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Praise God, from Whom All Blessings Flow",
       "author": "Thomas Ken",
       "translator": null,
@@ -14,7 +15,6 @@
         "[G]Praise God, [D]from [Em]Whom [Bm]all [Em]bless[D]ings [G]flow;\n[G]Praise Him, all [D]crea[Em]tures [Am]here [G]be[D]low;\n[Em]Praise [D]Him [G]a[D]bove, [G/B]ye [C]heav'n[D]ly [G]host;\n[G]Praise Fa[Em]ther, [D]Son, [Am]and [G/B]Ho[D]ly [G]Ghost."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

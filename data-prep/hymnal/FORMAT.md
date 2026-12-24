@@ -2,7 +2,7 @@
 
 One JSON file per hymn, `data-prep/hymnal/<id>.json`. These are the SOURCE OF
 TRUTH for the shipped hymnal; `scripts/build-hymnal.mjs` assembles them into
-`data/hymnal.json` (format tag `hymnal-v1`). Texts are public domain.
+`data/hymnal.json` (format tag `hymnal-v2`). Texts are public domain.
 
 ## Shape
 
@@ -13,8 +13,9 @@ TRUTH for the shipped hymnal; `scripts/build-hymnal.mjs` assembles them into
   "tune": "NEW BRITAIN",
   "meter": "8.6.8.6",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Amazing Grace",
       "author": "John Newton",
       "translator": null,
@@ -24,9 +25,8 @@ TRUTH for the shipped hymnal; `scripts/build-hymnal.mjs` assembles them into
         "..."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }
 ```
 
@@ -37,7 +37,9 @@ TRUTH for the shipped hymnal; `scripts/build-hymnal.mjs` assembles them into
 - `key` — the key the chords are written in. Chosen for guitars: take the
   common hymnal key and move it to whichever of G, D, A, E, C (in that order
   of preference) is nearest. One key per hymn; both languages share it.
-- `texts.en` / `texts.de` / `texts.af` — either an object or null; `af` is left out of a hymn with no Afrikaans text. A translation carries
+- `texts` is a list with one entry per language the hymn has, each naming its
+  `lang` (`en`, `de`, `af`). A language appears once, and a language the hymn
+  lacks has no entry. English comes first where there is one. A translation carries
   `translator` (and `year` of the translation where known); an original
   carries `translator: null`.
 - `stanzas` — one string per stanza, lines joined with `\n`. All the
