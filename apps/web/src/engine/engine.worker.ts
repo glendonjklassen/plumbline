@@ -8,10 +8,10 @@ import {
   fetchPackEntries,
   fetchStage2Pack,
   fetchSuggestedWeaves,
-  fetchLangCorpus,
+  fetchCorpus,
   isCorpusRole,
   otherCorpora,
-  langCorpusEntry,
+  corpusEntry,
   packFileUrl,
   setAssetBase,
   suggestedWeavesEntry,
@@ -90,6 +90,15 @@ const turnCache = new Map<string, LaidOut>();
 let akjvOn = false;
 
 const altEngines = new Map<string, StudyEngine>();
+
+let corpusRoles: Map<string, string> | null = null;
+
+function corpusRoleOf(code: string): string | undefined {
+  corpusRoles ??= new Map(
+    (i18nCatalog(booted!.wasm, "", "")?.languages ?? []).filter((l) => !l.menusOnly).map((l) => [l.code, l.corpusRole]),
+  );
+  return corpusRoles.get(code);
+}
 
 function engineFor(lang?: string | null): StudyEngine {
   if (!lang) return booted!.engine;
@@ -706,11 +715,11 @@ self.onmessage = async (ev: MessageEvent) => {
         break;
       }
       case "langPackState": {
-        let entry = langCorpusEntry(booted!.manifest, m.code as string);
+        let entry = corpusEntry(booted!.manifest, corpusRoleOf(m.code as string));
         if (!entry) {
           try {
             booted!.manifest = await fetchManifest();
-            entry = langCorpusEntry(booted!.manifest, m.code as string);
+            entry = corpusEntry(booted!.manifest, corpusRoleOf(m.code as string));
           } catch {
           }
         }
@@ -728,13 +737,13 @@ self.onmessage = async (ev: MessageEvent) => {
           reply({ ready: true });
           break;
         }
-        const entry = langCorpusEntry(booted!.manifest, code);
+        const entry = corpusEntry(booted!.manifest, corpusRoleOf(code));
         if (!entry) {
           fail(`this build has no ${code} corpus`);
           break;
         }
         const supply = async (): Promise<boolean> => {
-          const cache = await fetchLangCorpus(booted!.manifest, code, (p) =>
+          const cache = await fetchCorpus(booted!.manifest, corpusRoleOf(code), (p) =>
             self.postMessage({ type: "paneLangProgress", code, fraction: p.fraction }),
           );
           if (!cache) return false;
@@ -762,24 +771,22 @@ self.onmessage = async (ev: MessageEvent) => {
           }
         }
         altEngines.set(code, opened);
-        const freed = booted!.home.evict(
-          booted!.manifest.files.filter((f) => f.role === `corpus:${code}`).map((f) => f.path),
-        );
+        const freed = booted!.home.evict([entry.path]);
         if (freed) booted!.trace.push([`home evict after opening ${code} (KB)`, Math.round(freed / 1024)]);
         reply({ ready: true });
         break;
       }
       case "installLangPack": {
         const code = m.code as string;
-        let entry = langCorpusEntry(booted!.manifest, code);
+        let entry = corpusEntry(booted!.manifest, corpusRoleOf(code));
         if (!entry) {
           try {
             booted!.manifest = await fetchManifest();
-            entry = langCorpusEntry(booted!.manifest, code);
+            entry = corpusEntry(booted!.manifest, corpusRoleOf(code));
           } catch {
           }
         }
-        const cache = await fetchLangCorpus(booted!.manifest, code, (p) =>
+        const cache = await fetchCorpus(booted!.manifest, corpusRoleOf(code), (p) =>
           self.postMessage({ type: "langPackProgress", fraction: p.fraction }),
         );
         if (!cache || !entry) {

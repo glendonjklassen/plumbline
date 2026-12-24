@@ -281,16 +281,16 @@ export function suggestedWeavesEntry(manifest: PackManifest): PackFile | null {
   return manifest.files.find((f) => f.role === "suggestedWeaves") ?? null;
 }
 
-export function langCorpusEntry(manifest: PackManifest, code: string): PackFile | null {
-  return manifest.files.find((f) => f.role === `corpus:${code}`) ?? null;
+export function corpusEntry(manifest: PackManifest, role: string | undefined): PackFile | null {
+  return role ? (manifest.files.find((f) => f.role === role) ?? null) : null;
 }
 
-export async function fetchLangCorpus(
+export async function fetchCorpus(
   manifest: PackManifest,
-  code: string,
+  role: string | undefined,
   onProgress?: (p: PackProgress) => void,
 ): Promise<Uint8Array | null> {
-  const entry = langCorpusEntry(manifest, code);
+  const entry = corpusEntry(manifest, role);
   if (!entry) return null;
   const got = await fetchFiles(manifest.version, [entry], onProgress);
   return got.get(entry.path) ?? null;
