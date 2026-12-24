@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 const PHONE = { width: 390, height: 844 };
 
@@ -7,6 +8,7 @@ const INSET = { top: 44, right: 48, bottom: 34, left: 47 };
 async function boot(page: Page): Promise<void> {
   await page.setViewportSize(PHONE);
   await page.goto("/");
+  await topBar(page);
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
 }
 

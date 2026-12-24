@@ -283,6 +283,19 @@ guidance lives.
   have no rows of their own there.
 - Settings is five pages: Language, Appearance, Reading, Downloads, Report a
   problem. A new setting goes on one of them.
+- **The top bar can be hidden** (`config.hideTopBar`, Settings › Appearance).
+  One bar at the foot of the screen then holds the chapter name between the
+  two chapter arrows, the destinations as icons, search and the menu. The
+  chapter name opens the navigator, and a second press on it or on any icon
+  closes what the first press opened. Each screen's own bar becomes its title
+  with a close mark at the top right. A single pane's bar is hidden with it,
+  the menu offers Split pane in its place, and the service mark is not drawn.
+- The Bible map under the text can be switched off (`config.canonStrip`,
+  Settings › Appearance).
+- Both follow the device until the reader chooses: a window 700px wide or
+  less opens with the top bar hidden and the map off
+  (`Session.topBarHidden`, `Session.canonStripShown`). An absent key means the
+  reader has not chosen.
 - A verse's own actions are one row: add note, tag verse, add to thread.
 - The tag picker is a text box first: typing narrows, Enter takes or makes
   the tag of that name, and the eight most recent tags are chips once there

@@ -997,6 +997,10 @@ pub struct WireConfigState {
     pub page_turn: bool,
     #[serde(default)]
     pub continuous_scroll: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hide_top_bar: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub canon_strip: Option<bool>,
     #[serde(default)]
     pub verse_numbers_sunday: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1179,6 +1183,8 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         verse_per_line: cfg.verse_per_line,
         page_turn: cfg.page_turn,
         continuous_scroll: cfg.continuous_scroll,
+        hide_top_bar: cfg.hide_top_bar,
+        canon_strip: cfg.canon_strip,
         verse_numbers_sunday: cfg.verse_numbers_sunday,
         service_detection_off: cfg.service_detection_off,
         glow_themes: cfg.glow_themes.clone(),
@@ -1265,6 +1271,8 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         verse_per_line: w.verse_per_line,
         page_turn: w.page_turn,
         continuous_scroll: w.continuous_scroll,
+        hide_top_bar: w.hide_top_bar,
+        canon_strip: w.canon_strip,
         verse_numbers_sunday: w.verse_numbers_sunday,
         service_detection_off: w.service_detection_off,
         glow_themes: w.glow_themes.clone(),

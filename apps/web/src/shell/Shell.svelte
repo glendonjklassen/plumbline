@@ -118,6 +118,20 @@
   });
   const passageChapter = $derived(s.panes[s.activePane]?.chapter ?? "");
 
+  const bottomBar = $derived(s.topBarHidden);
+  const reading = $derived(s.screen === "read" && !s.showPresent);
+  const searching = $derived(s.screen === "search");
+  function toggleSearch(): void {
+    const wasSearching = searching;
+    s.goRead();
+    if (wasSearching) s.clearSearch();
+    else openSearch();
+  }
+  const SEARCH_ICON =
+    "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79" +
+    "l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
+  const MENU_ICON = "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z";
+
   const sweepProgress = $derived.by(() => {
     if (!s.inConceptStudy) return null;
     const run = ((s.q("plans", "")?.running ?? [])).find((p) => p.id === s.conceptStudyId);
@@ -308,8 +322,9 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="frame" data-screen={dest}>
+<div class="frame" data-screen={dest} data-bar={bottomBar ? "bottom" : undefined}>
   <div class="rem-probe" aria-hidden="true" use:uiScale={readerScale}></div>
+  {#if !bottomBar}
   <header>
     <div class="chapter-nav">
       <button onclick={() => s.stepChapter(s.activePane, -1)} aria-label={t("common.previousChapter")}>‹</button>
@@ -342,6 +357,7 @@
     <button class="glass" onclick={openSearch} aria-label={t("common.openSearch")}>⌕</button>
     <button class="menu-btn" onclick={() => (s.menuOpen = !s.menuOpen)} aria-label={t("common.menu")}>≡</button>
   </header>
+  {/if}
 
   <div class="body">
     {#if s.screen === "explore"}
@@ -390,30 +406,80 @@
           {/if}
         </div>
         <PlanChip />
-        <CanonStrip />
+        {#if s.canonStripShown}
+          <CanonStrip />
+        {/if}
       </div>
     {/if}
     <StudyPanel />
   </div>
 
-  <nav class="bottom-nav" aria-label={t("nav.destinations")} bind:this={navEl}>
-    {#each NAV as item (item.key)}
+  <nav class="bottom-nav" class:bar={bottomBar} aria-label={t("nav.destinations")} bind:this={navEl}>
+    {#if bottomBar}
+      {#if reading}
+        <button class="step" onclick={() => s.stepChapter(s.activePane, -1)} aria-label={t("common.previousChapter")}>‹</button>
+      {/if}
+      <button
+        class="passage"
+        class:on={reading}
+        aria-current={reading ? "page" : undefined}
+        title={reading ? t("pane.goTo") : t("bar.backToReading")}
+        aria-expanded={reading ? s.bookNavFor !== null : undefined}
+        onclick={reading
+          ? () => (s.bookNavFor = s.bookNavFor === null ? s.activePane : null)
+          : go(() => s.goRead())}
+      >
+        <span class="pbook">{passageBook}</span>
+        <span class="pchap">{passageChapter}</span>
+      </button>
+      {#if reading}
+        <button class="step" onclick={() => s.stepChapter(s.activePane, 1)} aria-label={t("common.nextChapter")}>›</button>
+      {/if}
+      <span class="gap"></span>
+    {/if}
+    {#each bottomBar ? NAV.slice(1) : NAV as item (item.key)}
       <button
         class:on={dest === item.key}
         aria-current={dest === item.key ? "page" : undefined}
-        onclick={go(item.go)}
+        title={bottomBar ? t(`nav.${item.key}`) : undefined}
+        aria-pressed={bottomBar ? dest === item.key : undefined}
+        onclick={bottomBar && dest === item.key ? () => s.goRead() : go(item.go)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.path} /></svg>
-        <span>{t(`nav.${item.key}`)}</span>
+        <span class="label">{t(`nav.${item.key}`)}</span>
       </button>
     {/each}
+    {#if bottomBar}
+      <button
+        class="glass"
+        class:on={searching}
+        aria-pressed={searching}
+        onclick={toggleSearch}
+        aria-label={t("common.openSearch")}
+        title={t("common.openSearch")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SEARCH_ICON} /></svg>
+      </button>
+      <button
+        class="menu-btn"
+        onclick={() => (s.menuOpen = !s.menuOpen)}
+        aria-label={t("common.menu")}
+        title={t("common.menu")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MENU_ICON} /></svg>
+      </button>
+    {/if}
   </nav>
 </div>
 
 {#if s.menuOpen}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="backdrop" onclick={() => (s.menuOpen = false)}></div>
-  <div class="menu" role="menu" aria-label={t("common.menu")}>
+  <div class="menu" class:low={bottomBar} role="menu" aria-label={t("common.menu")}>
+    {#if bottomBar && s.screen === "read" && s.panes.length < s.maxPanes}
+      <button onclick={go(() => s.addPane(s.activePane))}>{t("pane.split")}</button>
+      <hr />
+    {/if}
     <button onclick={go(() => (s.showSettings = true))}>{t("shell.settings")}</button>
     <button onclick={go(() => (s.showHistory = true))}>{t("shell.history")}</button>
     <button onclick={go(() => (s.showBackup = true))}>{t("shell.backup")}</button>
@@ -673,6 +739,102 @@
     header .spacer {
       flex: 0 0 0;
     }
+  }
+  .frame[data-bar="bottom"][data-screen="read"] {
+    padding-top: var(--safeTop);
+  }
+  .frame[data-bar="bottom"]:not([data-screen="read"]) {
+    --screenBarTop: var(--safeTop);
+  }
+  .frame[data-bar="bottom"]::after {
+    display: none;
+  }
+  .frame[data-bar="bottom"] .panes > :global(.pane:only-child) {
+    border-top-color: transparent;
+  }
+  .frame[data-bar="bottom"] .panes > :global(.pane:only-child > .nav) {
+    display: none;
+  }
+  .bottom-nav.bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px var(--safeBottom);
+    background: var(--paneNavBg, #efeae1);
+    border-top: 1px solid var(--rule, #d8cba8);
+    position: relative;
+    z-index: 46;
+  }
+  .bottom-nav.bar button {
+    flex: none;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 36px;
+    padding: 0;
+    border-radius: 6px;
+    color: var(--faded, #8a8276);
+    font-size: inherit;
+  }
+  .bottom-nav.bar .step {
+    min-width: 28px;
+    font-size: calc(19px * var(--uiScale, 1));
+    line-height: 1;
+    color: var(--gold, #9e7d38);
+  }
+  .bottom-nav.bar .gap {
+    flex: 1;
+  }
+  .bottom-nav.bar button.on {
+    color: var(--gold, #9e7d38);
+  }
+  .bottom-nav.bar svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+    border-radius: 999px;
+    padding: 3px 6px;
+    box-sizing: content-box;
+  }
+  .bottom-nav.bar button.on svg {
+    background: color-mix(in srgb, var(--gold, #9e7d38) 14%, transparent);
+  }
+  .bottom-nav.bar button:hover svg {
+    background: color-mix(in srgb, var(--gold, #9e7d38) 12%, transparent);
+  }
+  .bottom-nav.bar .label {
+    display: none;
+  }
+  .bottom-nav.bar .passage {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+    gap: 0.3em;
+    color: var(--ink, #211f1a);
+    font-size: calc(16px * var(--uiScale, 1));
+  }
+  .bottom-nav.bar .passage.on {
+    color: var(--ink, #211f1a);
+    font-weight: 600;
+  }
+  .bottom-nav.bar .passage span {
+    font-size: inherit;
+    letter-spacing: normal;
+    white-space: nowrap;
+  }
+  .bottom-nav.bar .pbook {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .bottom-nav.bar .pchap {
+    flex: none;
+  }
+  .menu.low {
+    top: auto;
+    bottom: calc(var(--bottomNavH, 0px) + 8px);
   }
   .spacer {
     flex: 1;

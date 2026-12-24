@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 async function boot(page: Page): Promise<void> {
   await page.goto("/");
+  await topBar(page);
   await expect(page).toHaveTitle("Plumbline Bible");
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 }

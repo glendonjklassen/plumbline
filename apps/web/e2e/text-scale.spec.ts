@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 const DESKTOP = { width: 1100, height: 800 };
 
 async function boot(page: Page, vp = DESKTOP): Promise<void> {
   await page.setViewportSize(vp);
   await page.goto("/");
+  await topBar(page);
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "./i18n.svelte";
+  import { getSession } from "../state/session.svelte";
 
   interface Props {
     title: string;
@@ -10,14 +11,20 @@
     top?: boolean;
   }
   const { title, onBack, backLabel, actions, onMenu, top = false }: Props = $props();
+  const s = getSession();
+  const bare = $derived(s.topBarHidden);
 </script>
 
-<div class="bar" class:top>
-  <button class="back" onclick={onBack} aria-label={backLabel ?? t("bar.backToReading")}>‹</button>
+<div class="bar" class:top class:bare>
+  {#if !bare}
+    <button class="back" onclick={onBack} aria-label={backLabel ?? t("bar.backToReading")}>‹</button>
+  {/if}
   <h2>{title}</h2>
   <span class="spacer"></span>
   {#if actions}{@render actions()}{/if}
-  {#if onMenu}
+  {#if bare}
+    <button class="back shut" onclick={onBack} aria-label={backLabel ?? t("bar.backToReading")}>✕</button>
+  {:else if onMenu}
     <button class="menu" onclick={onMenu} aria-label={t("common.menu")}>≡</button>
   {/if}
 </div>
@@ -38,6 +45,27 @@
     background: var(--paneNavBg, #efeae1);
     border-bottom: 1px solid var(--rule, #d8cba8);
     flex-wrap: wrap;
+  }
+  .bar.bare {
+    display: flex;
+    min-height: 0;
+    padding: 4px 8px 0 16px;
+    padding-top: calc(4px + var(--screenBarTop, 0px));
+    background: var(--paper, #fcf9f4);
+    border-bottom: none;
+  }
+  .bar.bare h2 {
+    font-size: calc(14px * var(--uiScale, 1));
+    color: var(--faded, #8a8276);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .bar.bare .shut {
+    font-size: calc(16px * var(--uiScale, 1));
+    padding: 10px 12px;
+    color: var(--faded, #8a8276);
   }
   .back {
     font-size: calc(22px * var(--uiScale, 1));

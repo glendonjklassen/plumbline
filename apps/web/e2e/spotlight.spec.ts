@@ -20,7 +20,7 @@ test("the week's feature chip appears on a fresh install, opens its card, and Do
   const card = page.locator('[data-surface="spotlight"]');
   await expect(card).toBeVisible();
   await expect(card).toContainText("Word study");
-  await expect(card).toContainText("Double-click a word");
+  await expect(card).toContainText("Click or tap a word");
   await expect(card).toContainText("Any word in the text.");
 
   await page.keyboard.press("Escape");

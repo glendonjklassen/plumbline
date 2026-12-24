@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { settleBackground } from "./settle";
+import { topBar } from "./chrome-helpers";
 
 async function boot(page: Page): Promise<void> {
   await page.goto("/");
+  await topBar(page);
   await expect(page).toHaveTitle("Plumbline Bible");
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 }
@@ -281,6 +283,7 @@ test("phones clamp a restored multi-pane session to one pane", async ({ page }) 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
+  await topBar(page);
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
   const panes = await page.evaluate(() => (window as any).__plumbline.panes.length);
   expect(panes).toBe(1);

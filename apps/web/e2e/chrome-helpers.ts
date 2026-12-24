@@ -1,10 +1,22 @@
 import { expect, type Page } from "@playwright/test";
 
+export async function topBar(page: Page): Promise<void> {
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  if ((await page.locator(".frame > header").count()) > 0) return;
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.config.hideTopBar = false;
+    s.config.canonStrip = true;
+    s.flushConfig();
+  });
+  await expect(page.locator(".frame > header")).toBeVisible();
+}
+
 export async function bootDark(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await topBar(page);
   await page.evaluate(() => ((window as any).__plumbline.config.theme = "nord"));
   await settled(page);
 }

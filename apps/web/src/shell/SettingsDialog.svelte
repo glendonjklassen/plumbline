@@ -776,6 +776,37 @@
           />
         </label>
       <hr />
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.hideTopBar")}</span>
+          <span class="desc">{t("settings.hideTopBarDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-setting="hideTopBar"
+          checked={s.topBarHidden}
+          onchange={() => {
+            s.config.hideTopBar = !s.topBarHidden;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.canonStrip")}</span>
+          <span class="desc">{t("settings.canonStripDesc")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-setting="canonStrip"
+          checked={s.canonStripShown}
+          onchange={() => {
+            s.config.canonStrip = !s.canonStripShown;
+            s.saveConfig();
+          }}
+        />
+      </label>
+      <hr />
       <div class="row">
         <button class="action" disabled={fontBusy} onclick={() => void defaultStyle()}>{t("settings.defaultStyle")}</button>
       </div>
