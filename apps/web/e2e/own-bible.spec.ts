@@ -202,6 +202,48 @@ test.describe("a reader bringing their own Bible", () => {
     await expect(after.locator("[data-own-stored]")).toHaveCount(0);
   });
 
+  test("reads the King James Bible in a pane beside it", async ({ page }) => {
+    await reader(page);
+    const dialog = await languagePage(page, EN);
+    await dialog.locator("[data-own-start]").click();
+    await dialog.locator('[data-own-language="en"]').click();
+    await dialog.locator("[data-own-file]").setInputFiles({
+      name: "TestNT.zip",
+      mimeType: "application/zip",
+      buffer: swordModule("nt"),
+    });
+    await expect(dialog.locator("[data-own-found]")).toHaveText("A Test New Testament", { timeout: 60_000 });
+    await reloaded(page, () => dialog.locator("[data-own-use]").click());
+    expect(await page.evaluate(() => (window as any).__plumbline.config.language)).toBe("own:en");
+
+    await page.evaluate(() => {
+      const s = (window as any).__plumbline;
+      if (s.panes.length < 2) s.addPane(0);
+    });
+    const panes = page.locator(".pane");
+    await expect(panes).toHaveCount(2);
+    const text = async (i: number) => ((await panes.nth(i).locator(".mirror").textContent()) ?? "").replace(/\s+/g, " ");
+    await expect.poll(() => text(0), { timeout: 30_000 }).toContain("Quillfeather writes verse 2");
+
+    await panes.nth(1).locator("button.lang").click();
+    await panes.nth(1).getByRole("menuitem").filter({ hasText: "KJV" }).click();
+    await expect.poll(() => text(1), { timeout: 120_000 }).toContain("Abraham begat Isaac");
+    await expect(panes.nth(1).locator(".lang-status.error")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__plumbline.panes[1]?.lang ?? "")).toBe("en");
+    expect(await text(0), "the first pane still reads the reader's own Bible").toContain("Quillfeather writes verse 2");
+
+    await page.evaluate(async () => {
+      const s = (window as any).__plumbline;
+      s.flushConfig();
+      await s.rpc.flush();
+    });
+    await page.goto("about:blank");
+    await reader(page);
+    await expect(page.locator(".pane")).toHaveCount(2);
+    await expect.poll(() => text(1), { timeout: 120_000 }).toContain("Abraham begat Isaac");
+    await expect.poll(() => text(0), { timeout: 30_000 }).toContain("Quillfeather writes verse 2");
+  });
+
   test("is asked for when they choose a language that has menus only", async ({ page }) => {
     await reader(page);
     const dialog = await languagePage(page, EN);
