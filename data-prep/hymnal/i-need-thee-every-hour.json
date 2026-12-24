@@ -4,8 +4,9 @@
   "tune": "NEED",
   "meter": "6.4.6.4 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "I Need Thee Every Hour",
       "author": "Annie S. Hawks",
       "translator": null,
@@ -18,7 +19,6 @@
         "I need Thee ev'ry hour,\nmost Holy One;\nO make me Thine indeed,\nThou blessed Son."
       ],
       "chorus": "[G]I need Thee, [C]O I [G]need Thee;\n[G]ev'ry [A7]hour I [D]need Thee;\nO [G]bless me [G7]now, my [C]Savior,\nI [Am]come [D7]to [G]Thee."
-    },
-    "de": null
-  }
+    }
+  ]
 }

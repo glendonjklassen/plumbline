@@ -4,8 +4,9 @@
   "tune": "TO GOD BE THE GLORY",
   "meter": "11.11.11.11 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "To God Be the Glory",
       "author": "Fanny J. Crosby",
       "translator": null,
@@ -16,7 +17,6 @@
         "Great things He hath taught us, great things He hath done,\nAnd great our rejoicing through Jesus the Son;\nBut purer, and higher, and greater will be\nOur wonder, our transport, when Jesus we see."
       ],
       "chorus": "[G]Praise the Lord, [D7]praise the Lord, let the [G]earth hear His voice!\n[G]Praise the Lord, [D7]praise the Lord, let the [G]people rejoice!\nOh, [C]come to the Father, through [G]Jesus the Son,\nAnd [G]give Him the glory, great [D7]things He hath [G]done."
-    },
-    "de": null
-  }
+    }
+  ]
 }

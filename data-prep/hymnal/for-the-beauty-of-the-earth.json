@@ -4,8 +4,9 @@
   "tune": "DIX",
   "meter": "7.7.7.7.7.7",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "For the Beauty of the Earth",
       "author": "Folliott S. Pierpoint",
       "translator": null,
@@ -19,7 +20,6 @@
         "For Thy church that evermore\nLifteth holy hands above,\nOff'ring up on every shore\nHer pure sacrifice of love—"
       ],
       "chorus": "[G]Lord [D]of [G]all, to [D]Thee we [G]raise,\n[C]This [D7]our [G]hymn [C]of [G]grate[D]ful [G]praise."
-    },
-    "de": null
-  }
+    }
+  ]
 }

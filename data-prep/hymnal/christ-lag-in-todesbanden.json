@@ -4,8 +4,9 @@
   "tune": "CHRIST LAG IN TODESBANDEN",
   "meter": "8.7.8.7.7.8.7.4",
   "key": "Em",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Christ Jesus Lay in Death's Strong Bands",
       "author": "Martin Luther",
       "translator": "Richard Massie",
@@ -21,7 +22,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Christ lag in Todesbanden",
       "author": "Martin Luther",
       "translator": null,
@@ -37,5 +39,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

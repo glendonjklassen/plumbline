@@ -4,8 +4,9 @@
   "tune": "NUN FREUT EUCH",
   "meter": "8.7.8.7.8.8.7",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Dear Christians, One and All, Rejoice",
       "author": "Martin Luther",
       "translator": "Richard Massie",
@@ -24,7 +25,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Nun freut euch, lieben Christen g'mein",
       "author": "Martin Luther",
       "translator": null,
@@ -43,5 +45,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

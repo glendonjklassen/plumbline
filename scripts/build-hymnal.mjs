@@ -75,9 +75,18 @@ for (const name of names) {
   if (!isChord(doc.key) && !/^[A-G](#|b)?m?$/.test(doc.key ?? ""))
     problems.push(`${where}: key "${doc.key}" is not a key`);
 
-  const texts = {};
-  for (const [lang, t] of Object.entries(doc.texts ?? {})) {
-    if (t === null) continue;
+  const texts = [];
+  if (!Array.isArray(doc.texts)) problems.push(`${where}: "texts" is not a list`);
+  for (const t of Array.isArray(doc.texts) ? doc.texts : []) {
+    const lang = t?.lang;
+    if (typeof lang !== "string" || !lang) {
+      problems.push(`${where}: a text has no "lang"`);
+      continue;
+    }
+    if (texts.some((x) => x.lang === lang)) {
+      problems.push(`${where}: ${lang} appears twice`);
+      continue;
+    }
     if (!t.title) problems.push(`${where}: ${lang} has no title`);
     if (!t.author) problems.push(`${where}: ${lang} has no author`);
     if (!Array.isArray(t.stanzas) || t.stanzas.length === 0) {
@@ -101,16 +110,17 @@ for (const name of names) {
     if (anyChords && !/\[/.test(t.stanzas[0])) warnings.push(`${where}: ${lang} stanza 1 has no chords`);
     if (!anyChords) warnings.push(`${where}: ${lang} has no chords at all`);
 
-    texts[lang] = {
+    texts.push({
+      lang,
       title: t.title,
       author: t.author,
       translator: t.translator ?? null,
       year: t.year ?? null,
       stanzas: t.stanzas,
       chorus: t.chorus ?? null,
-    };
+    });
   }
-  if (Object.keys(texts).length === 0) problems.push(`${where}: no language ships`);
+  if (texts.length === 0) problems.push(`${where}: no language ships`);
 
   hymns.push({
     id: doc.id,
@@ -140,8 +150,8 @@ if (existsSync(worklistPath)) {
 }
 
 const langs = {};
-for (const h of hymns) for (const l of Object.keys(h.texts)) langs[l] = (langs[l] ?? 0) + 1;
-const body = JSON.stringify({ format: "hymnal-v1", hymns });
+for (const h of hymns) for (const t of h.texts) langs[t.lang] = (langs[t.lang] ?? 0) + 1;
+const body = JSON.stringify({ format: "hymnal-v2", hymns });
 const summary = `${hymns.length} hymns (${Object.entries(langs).map(([l, n]) => `${l} ${n}`).join(", ")}), ${(body.length / 1024).toFixed(0)} KB`;
 
 if (checkOnly) {

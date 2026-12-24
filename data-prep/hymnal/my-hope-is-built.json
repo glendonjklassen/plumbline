@@ -4,8 +4,9 @@
   "tune": "SOLID ROCK",
   "meter": "8.8.8.8.8.8.8",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "My Hope Is Built on Nothing Less",
       "author": "Edward Mote",
       "translator": null,
@@ -17,7 +18,6 @@
         "When He shall come with trumpet sound,\nOh, may I then in Him be found;\nDressed in His righteousness alone,\nFaultless to stand before the throne."
       ],
       "chorus": "On [E]Christ, the solid [A]Rock, I [E]stand;\nAll other ground is [B7]sinking sand,\n[E]All other [B7]ground is [E]sinking sand."
-    },
-    "de": null
-  }
+    }
+  ]
 }

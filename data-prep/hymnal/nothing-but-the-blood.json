@@ -4,8 +4,9 @@
   "tune": "PLAINFIELD",
   "meter": "7.8.7.8 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Nothing but the Blood",
       "author": "Robert Lowry",
       "translator": null,
@@ -19,7 +20,6 @@
         "Glory! Glory! This I sing—\nNothing but the blood of Jesus,\nAll my praise for this I bring—\nNothing but the blood of Jesus."
       ],
       "chorus": "[G]Oh! precious [C]is the [G]flow\nThat makes me [D7]white as [G]snow;\n[G]No other [C]fount I [G]know,\n[D7]Nothing but the blood of [G]Jesus."
-    },
-    "de": null
-  }
+    }
+  ]
 }

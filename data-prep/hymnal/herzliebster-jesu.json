@@ -4,8 +4,9 @@
   "tune": "HERZLIEBSTER JESU",
   "meter": "11.11.11.5",
   "key": "Am",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Ah, Holy Jesus",
       "author": "Johann Heermann",
       "translator": "Robert S. Bridges",
@@ -19,7 +20,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Herzliebster Jesu, was hast du verbrochen",
       "author": "Johann Heermann",
       "translator": null,
@@ -43,5 +45,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "REVIVE US AGAIN",
   "meter": "11.11 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Revive Us Again",
       "author": "William P. Mackay",
       "translator": null,
@@ -18,7 +19,6 @@
         "Revive us again;\nFill each heart with Thy love;\nMay each soul be rekindled\nWith fire from above."
       ],
       "chorus": "[G]Halle[C]lu[G]jah! Thine the glory.\nHalle[C]lu[G]jah! A[D]men.\nHalle[C]lu[G]jah! Thine the glory.\nRe[C]vive [G]us [D7]a[G]gain."
-    },
-    "de": null
-  }
+    }
+  ]
 }

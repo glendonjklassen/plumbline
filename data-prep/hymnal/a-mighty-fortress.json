@@ -4,8 +4,9 @@
   "tune": "EIN FESTE BURG",
   "meter": "8.7.8.7.6.6.6.6.7",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "A Mighty Fortress Is Our God",
       "author": "Martin Luther",
       "translator": "Frederick H. Hedge",
@@ -18,7 +19,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Ein feste Burg ist unser Gott",
       "author": "Martin Luther",
       "translator": null,
@@ -31,5 +33,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

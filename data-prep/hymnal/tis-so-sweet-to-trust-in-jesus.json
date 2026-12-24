@@ -4,8 +4,9 @@
   "tune": "TRUST IN JESUS",
   "meter": "8.7.8.7 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "'Tis So Sweet to Trust in Jesus",
       "author": "Louisa M. R. Stead",
       "translator": null,
@@ -17,7 +18,6 @@
         "I'm so glad I learned to trust Thee,\nPrecious Jesus, Savior, Friend;\nAnd I know that Thou art with me,\nWilt be with me to the end."
       ],
       "chorus": "[G]Jesus, Jesus, [D7]how I [G]trust [D]Him!\n[G]How I've proved Him [D]o'er and o'er;\n[G]Jesus, Jesus, [C]precious [G]Jesus!\nOh, for [C]grace to [D]trust Him [G]more!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

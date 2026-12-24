@@ -4,8 +4,9 @@
   "tune": "LOBE DEN HERREN",
   "meter": "14.14.4.7.8",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Praise to the Lord, the Almighty",
       "author": "Joachim Neander",
       "translator": "Catherine Winkworth",
@@ -19,7 +20,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Lobe den Herren, den mächtigen König der Ehren",
       "author": "Joachim Neander",
       "translator": null,
@@ -33,5 +35,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

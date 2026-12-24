@@ -4,8 +4,9 @@
   "tune": "HAMBURG",
   "meter": "8.8.8.8",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "When I Survey the Wondrous Cross",
       "author": "Isaac Watts",
       "translator": null,
@@ -17,7 +18,6 @@
         "Were the whole realm of nature mine,\nThat were a present far too small;\nLove so amazing, so divine,\nDemands my soul, my life, my all."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

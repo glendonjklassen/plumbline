@@ -4,8 +4,9 @@
   "tune": "ARNSBERG",
   "meter": "6.6.8.6.6.8.3.3.6.6",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "God Himself Is Present",
       "author": "Gerhard Tersteegen",
       "translator": "Frederick W. Foster",
@@ -17,7 +18,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Gott ist gegenwärtig",
       "author": "Gerhard Tersteegen",
       "translator": null,
@@ -34,5 +36,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

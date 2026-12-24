@@ -4,8 +4,9 @@
   "tune": "MCDANIEL",
   "meter": "12.8.12.8 with refrain",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Since Jesus Came into My Heart",
       "author": "Rufus H. McDaniel",
       "translator": null,
@@ -18,7 +19,6 @@
         "I shall go there to dwell in that City I know,\nSince Jesus came into my heart;\nAnd I'm happy, so happy as onward I go,\nSince Jesus came into my heart."
       ],
       "chorus": "Since [A]Jesus came into my heart,\nSince [D]Jesus came into my [A]heart;\nFloods of joy o'er my soul like the sea billows roll,\n[D]Since [E7]Jesus came into my [A]heart."
-    },
-    "de": null
-  }
+    }
+  ]
 }

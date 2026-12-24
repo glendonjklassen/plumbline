@@ -4,8 +4,9 @@
   "tune": "WIE SCHÖN LEUCHTET",
   "meter": "8.8.7.8.8.7.4.8.4.8",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Morning Star, How Fair and Bright",
       "author": "Philipp Nicolai",
       "translator": "Catherine Winkworth",
@@ -18,7 +19,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Wie schön leuchtet der Morgenstern",
       "author": "Philipp Nicolai",
       "translator": null,
@@ -34,5 +36,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

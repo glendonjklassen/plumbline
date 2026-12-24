@@ -4,8 +4,9 @@
   "tune": "OLD HUNDREDTH",
   "meter": "8.8.8.8",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "All People That on Earth Do Dwell",
       "author": "William Kethe",
       "translator": null,
@@ -17,7 +18,6 @@
         "For why? The Lord our God is good;\nHis mercy is forever sure;\nHis truth at all times firmly stood,\nAnd shall from age to age endure."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

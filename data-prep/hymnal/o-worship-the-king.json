@@ -4,8 +4,9 @@
   "tune": "LYONS",
   "meter": "10.10.11.11",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Worship the King",
       "author": "Robert Grant",
       "translator": null,
@@ -19,7 +20,6 @@
         "O measureless might! Ineffable love!\nWhile angels delight to worship Thee above,\nThe humbler creation, though feeble their lays,\nWith true adoration shall all sing Thy praise."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

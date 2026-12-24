@@ -4,8 +4,9 @@
   "tune": "JESUS LOVES ME",
   "meter": "7.7.7.7 with refrain",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Jesus Loves Me",
       "author": "Anna B. Warner",
       "translator": null,
@@ -16,7 +17,6 @@
         "Jesus loves me! He will stay\nClose beside me all the way;\nThou hast bled and died for me,\nI will henceforth live for Thee."
       ],
       "chorus": "[C]Yes, Jesus [F]loves me!\n[C]Yes, Jesus [G]loves me!\n[C]Yes, Jesus [F]loves me!\nThe [C]Bible tells [G7]me [C]so."
-    },
-    "de": null
-  }
+    }
+  ]
 }

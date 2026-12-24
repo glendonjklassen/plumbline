@@ -4,8 +4,9 @@
   "tune": "FINLANDIA",
   "meter": "10.10.10.10.10.10",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Be Still, My Soul",
       "author": "Katharina von Schlegel",
       "translator": "Jane L. Borthwick",
@@ -18,7 +19,6 @@
         "Be still, my soul: begin the song of praise\nOn earth, believing, to Thy Lord on high;\nAcknowledge Him in all thy words and ways,\nSo shall He view thee with a well-pleased eye.\nBe still, my soul: the Sun of life divine\nThrough passing clouds shall but more brightly shine."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

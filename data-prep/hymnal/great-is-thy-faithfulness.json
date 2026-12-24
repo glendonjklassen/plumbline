@@ -4,8 +4,9 @@
   "tune": "FAITHFULNESS",
   "meter": "11.10.11.10 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Great Is Thy Faithfulness",
       "author": "Thomas O. Chisholm",
       "translator": null,
@@ -16,7 +17,6 @@
         "Pardon for sin and a peace that endureth,\nThine own dear presence to cheer and to guide,\nStrength for today and bright hope for tomorrow—\nBlessings all mine, with ten thousand beside!"
       ],
       "chorus": "[A7]Great is Thy [D]faithfulness!\n[B7]Great is Thy [Em]faithfulness!\n[A7]Morning by [D]morning new [E7]mercies I [A]see:\n[A7]All I have [D]needed Thy hand [Em]hath pro[G]vided—\n[G#dim7]Great is Thy [D/A]faithfulness, Lord, [A7]unto [D]me!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

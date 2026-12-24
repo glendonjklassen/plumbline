@@ -4,8 +4,9 @@
   "tune": "SWEET HOUR",
   "meter": "8.8.8.8 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Sweet Hour of Prayer",
       "author": "William W. Walford",
       "translator": null,
@@ -17,7 +18,6 @@
         "Sweet hour of prayer! sweet hour of prayer!\nMay I thy consolation share,\nTill, from Mount Pisgah's lofty height,\nI view my home and take my flight.\nThis robe of flesh I'll drop, and rise\nTo seize the everlasting prize,\nAnd shout, while passing through the air,\n\"Farewell, farewell, sweet hour of prayer!\""
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

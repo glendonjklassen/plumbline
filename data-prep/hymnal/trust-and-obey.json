@@ -4,8 +4,9 @@
   "tune": "TRUST AND OBEY",
   "meter": "6.6.9 D with refrain",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Trust and Obey",
       "author": "John H. Sammis",
       "translator": null,
@@ -18,7 +19,6 @@
         "Then in fellowship sweet we will sit at His feet,\nOr we'll walk by His side in the way;\nWhat He says we will do, where He sends we will go;\nNever fear, only trust and obey."
       ],
       "chorus": "[E]Trust and o[A]bey, for there's [E]no other [B7]way\nTo be [E]happy in [A]Jesus, but to [B7]trust and o[E]bey."
-    },
-    "de": null
-  }
+    }
+  ]
 }

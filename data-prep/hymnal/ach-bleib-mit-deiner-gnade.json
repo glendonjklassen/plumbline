@@ -4,8 +4,9 @@
   "tune": "CHRISTUS, DER IST MEIN LEBEN",
   "meter": "7.6.7.6",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Abide, O Dearest Jesus",
       "author": "Josua Stegmann",
       "translator": "August Crull",
@@ -20,7 +21,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Ach bleib mit deiner Gnade",
       "author": "Josua Stegmann",
       "translator": null,
@@ -35,5 +37,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

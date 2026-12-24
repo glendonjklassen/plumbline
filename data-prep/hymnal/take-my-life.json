@@ -4,8 +4,9 @@
   "tune": "HENDON",
   "meter": "7.7.7.7.7",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Take My Life, and Let It Be",
       "author": "Frances R. Havergal",
       "translator": null,
@@ -20,8 +21,8 @@
       ],
       "chorus": null
     },
-    "de": null,
-    "af": {
+    {
+      "lang": "af",
       "title": "Neem my lewe, laat dit, Heer",
       "author": "Frances R. Havergal",
       "translator": "G.B.A. Gerdener",
@@ -36,5 +37,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

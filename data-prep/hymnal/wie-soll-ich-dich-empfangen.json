@@ -4,8 +4,9 @@
   "tune": "WIE SOLL ICH DICH EMPFANGEN",
   "meter": "7.6.7.6 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Lord, How Shall I Meet Thee",
       "author": "Paul Gerhardt",
       "translator": "composite",
@@ -23,7 +24,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Wie soll ich dich empfangen",
       "author": "Paul Gerhardt",
       "translator": null,
@@ -42,5 +44,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

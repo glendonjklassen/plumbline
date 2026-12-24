@@ -4,8 +4,9 @@
   "tune": "WOODWORTH",
   "meter": "8.8.8.8",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Just As I Am",
       "author": "Charlotte Elliott",
       "translator": null,
@@ -19,7 +20,6 @@
         "Just as I am—Thy love unknown\nHath broken every barrier down;\nNow, to be Thine, yea, Thine alone—\nO Lamb of God, I come, I come."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "LEMMEL",
   "meter": "9.8.9.8 with refrain",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Turn Your Eyes upon Jesus",
       "author": "Helen H. Lemmel",
       "translator": null,
@@ -16,7 +17,6 @@
         "His Word shall not fail you—He promised;\nBelieve Him, and all will be well:\nThen go to a world that is dying,\nHis perfect salvation to tell!"
       ],
       "chorus": "[E]Turn your [B7]eyes upon [C#m]Jesus,\n[E7]Look [A]full in His wonderful [B7]face,\n[E]And the things of earth will grow [C#m]strangely [A]dim,\nIn the [E/B]light of His [B7]glory and [E]grace."
-    },
-    "de": null
-  }
+    }
+  ]
 }

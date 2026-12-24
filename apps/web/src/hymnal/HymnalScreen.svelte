@@ -19,7 +19,7 @@
 
   const bookLangs = $derived.by(() => {
     const have = new Set<string>();
-    for (const h of index) for (const l of Object.keys(h.titles ?? {})) have.add(l);
+    for (const h of index) for (const x of h.texts) have.add(x.lang);
     const known = languages().map((l) => l.code).filter((c) => have.has(c));
     const rest = [...have].filter((c) => !known.includes(c)).sort();
     return [...known, ...rest];
@@ -42,7 +42,7 @@
     const q = filter.trim().toLowerCase();
     const base = index.filter(
       (h) =>
-        (!favesOnly || favourites.has(h.id)) && (!langFilter || Object.keys(h.titles ?? {}).includes(langFilter)),
+        (!favesOnly || favourites.has(h.id)) && (!langFilter || h.texts.some((x) => x.lang === langFilter)),
     );
     if (!q) return base;
     const langCodes: string[] = [];
@@ -54,23 +54,20 @@
     }
     const textQ = textTokens.join(" ");
     return base.filter((h) => {
-      const have = Object.keys(h.titles ?? {});
-      if (!langCodes.every((c) => have.includes(c))) return false;
+      if (!langCodes.every((c) => h.texts.some((x) => x.lang === c))) return false;
       if (!textQ) return true;
       if (String(h.number) === textQ) return true;
-      const texts = [...Object.values(h.titles ?? {}), ...Object.values(h.firstLines ?? {})];
-      return texts.some((t) => String(t).toLowerCase().includes(textQ));
+      return h.texts.some((x) => x.title.toLowerCase().includes(textQ) || x.firstLine.toLowerCase().includes(textQ));
     });
   });
 
-  function pick(langs: string[], want: string): string {
-    if (langs.includes(want)) return want;
-    return langs.includes("en") ? "en" : (langs[0] ?? "en");
+  function pick<T extends { lang: string }>(texts: T[], want: string): T | null {
+    return texts.find((x) => x.lang === want) ?? texts.find((x) => x.lang === "en") ?? texts[0] ?? null;
   }
 
-  const langs = $derived(hymn ? Object.keys(hymn.texts) : []);
-  const lang = $derived(pick(langs, s.hymnLang));
-  const text = $derived(hymn ? hymn.texts[lang] : null);
+  const langs = $derived(hymn ? hymn.texts.map((x) => x.lang) : []);
+  const text = $derived(hymn ? pick(hymn.texts, s.hymnLang) : null);
+  const lang = $derived(text?.lang ?? "en");
 
   function endonym(code: string): string {
     return languages().find((l) => l.code === code)?.endonym ?? code.toUpperCase();
@@ -187,12 +184,12 @@
         <p class="empty">{t("hymnal.noMatch", { query: filter })}</p>
       {:else}
         {#each shown as h (h.id)}
-          {@const l = pick(Object.keys(h.titles ?? {}), s.hymnLang)}
+          {@const row = pick(h.texts, s.hymnLang)}
           <button class="row" onclick={() => openHymn(h.id)}>
             <span class="num">{h.number}</span>
             <span class="rt">
-              <span class="rtitle">{h.titles[l]}</span>
-              <span class="rsub">{h.firstLines?.[l] ?? ""}</span>
+              <span class="rtitle">{row?.title ?? ""}</span>
+              <span class="rsub">{row?.firstLine ?? ""}</span>
             </span>
             {#if favourites.has(h.id)}<span class="rstar" aria-label={t("hymnal.favourites")}>★</span>{/if}
           </button>

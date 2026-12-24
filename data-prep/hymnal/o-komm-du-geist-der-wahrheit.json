@@ -4,9 +4,9 @@
   "tune": "BEFIEHL DU DEINE WEGE",
   "meter": "7.6.7.6 D",
   "key": "Dm",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "O komm, du Geist der Wahrheit",
       "author": "Philipp Spitta",
       "translator": null,
@@ -22,5 +22,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

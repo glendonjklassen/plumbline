@@ -4,8 +4,9 @@
   "tune": "LOBT GOTT IHR CHRISTEN",
   "meter": "8.6.8.6.6",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Praise God the Lord, Ye Sons of Men",
       "author": "Nikolaus Herman",
       "translator": "August Crull",
@@ -22,7 +23,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Lobt Gott, ihr Christen alle gleich",
       "author": "Nikolaus Herman",
       "translator": null,
@@ -37,5 +39,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

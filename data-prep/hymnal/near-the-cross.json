@@ -4,8 +4,9 @@
   "tune": "NEAR THE CROSS",
   "meter": "7.6.7.6 with refrain",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Near the Cross",
       "author": "Fanny J. Crosby",
       "translator": null,
@@ -17,7 +18,6 @@
         "Near the cross I'll watch and wait\nHoping, trusting ever,\nTill I reach the golden strand,\nJust beyond the river."
       ],
       "chorus": "[E]In the cross, [A]in the cross,\n[E]Be my glory [B]ever;\n[E]Till my raptured [C#m]soul shall [A]find\n[B7]Rest beyond the [E]river."
-    },
-    "de": null
-  }
+    }
+  ]
 }

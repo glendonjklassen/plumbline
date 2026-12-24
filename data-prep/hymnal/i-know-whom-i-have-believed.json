@@ -4,8 +4,9 @@
   "tune": "EL NATHAN",
   "meter": "8.6.8.6 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "I Know Whom I Have Believed",
       "author": "Daniel W. Whittle",
       "translator": null,
@@ -18,7 +19,6 @@
         "I know not when my Lord may come,\nAt night or noonday fair,\nNor if I walk the vale with Him,\nOr meet Him in the air."
       ],
       "chorus": "But \"I [G]know Whom I have be[D]lieved,\nAnd am per[A7]suaded that He is [D]able\nTo [G]keep that which I've com[D]mitted\nUnto [A7]Him against that [D]day.\""
-    },
-    "de": null
-  }
+    }
+  ]
 }

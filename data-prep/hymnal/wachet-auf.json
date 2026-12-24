@@ -4,8 +4,9 @@
   "tune": "WACHET AUF",
   "meter": "8.9.8.8.9.8.6.6.4.8.8",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Wake, Awake, for Night Is Flying",
       "author": "Philipp Nicolai",
       "translator": "Catherine Winkworth",
@@ -17,7 +18,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Wachet auf, ruft uns die Stimme",
       "author": "Philipp Nicolai",
       "translator": null,
@@ -29,5 +31,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "SEELENBRÄUTIGAM",
   "meter": "5.5.8.8.5.5",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Jesus, Still Lead On",
       "author": "Nikolaus Ludwig von Zinzendorf",
       "translator": "Jane L. Borthwick",
@@ -18,7 +19,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Jesus, geh voran",
       "author": "Nikolaus Ludwig von Zinzendorf",
       "translator": null,
@@ -31,5 +33,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

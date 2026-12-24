@@ -5,10 +5,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-pub const FORMAT: &str = "hymnal-v1";
+pub const FORMAT: &str = "hymnal-v2";
+pub const FORMAT_KEYED: &str = "hymnal-v1";
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct HymnText {
+    #[serde(default)]
+    pub lang: String,
     pub title: String,
     pub author: String,
     #[serde(default)]
@@ -27,7 +30,28 @@ pub struct Hymn {
     pub tune: String,
     pub meter: String,
     pub key: String,
-    pub texts: BTreeMap<String, HymnText>,
+    #[serde(deserialize_with = "texts_listed_or_keyed")]
+    pub texts: Vec<HymnText>,
+}
+
+impl Hymn {
+    pub fn text(&self, lang: &str) -> Option<&HymnText> {
+        self.texts.iter().find(|t| t.lang == lang)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TextsOnFile {
+    Listed(Vec<HymnText>),
+    Keyed(BTreeMap<String, HymnText>),
+}
+
+fn texts_listed_or_keyed<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<HymnText>, D::Error> {
+    Ok(match TextsOnFile::deserialize(d)? {
+        TextsOnFile::Listed(texts) => texts,
+        TextsOnFile::Keyed(by_lang) => by_lang.into_iter().map(|(lang, text)| HymnText { lang, ..text }).collect(),
+    })
 }
 
 #[derive(Deserialize)]
@@ -58,7 +82,7 @@ pub fn load(path: impl AsRef<Path>) -> Result<Hymnal, Error> {
 
 pub fn from_str(raw: &str) -> Result<Hymnal, Error> {
     let doc: HymnalDoc = serde_json::from_str(raw).map_err(|e| Error::Parse(format!("hymnal: {e}")))?;
-    if doc.format != FORMAT {
+    if doc.format != FORMAT && doc.format != FORMAT_KEYED {
         return Err(Error::Parse(format!("hymnal: format {:?}, expected {FORMAT:?}", doc.format)));
     }
     let mut hymns = doc.hymns;
@@ -361,13 +385,32 @@ mod tests {
         assert_eq!(h.get("amazing-grace").unwrap().number, 14);
         let burg = h.get("ein-feste-burg").unwrap();
         assert_eq!(burg.texts.len(), 2);
-        assert_eq!(burg.texts["en"].translator.as_deref(), Some("Frederick H. Hedge"));
+        assert_eq!(burg.text("en").unwrap().translator.as_deref(), Some("Frederick H. Hedge"));
+    }
+
+    #[test]
+    fn texts_are_read_as_a_list_in_the_order_written_and_as_the_older_keyed_object() {
+        let listed = from_str(
+            r##"{"format":"hymnal-v2","hymns":[{"id":"x","number":1,"tune":"T","meter":"8.6.8.6","key":"G","texts":[
+              {"lang":"en","title":"English","author":"A","stanzas":["one"],"chorus":null},
+              {"lang":"af","title":"Afrikaans","author":"A","stanzas":["een"],"chorus":null}]}]}"##,
+        )
+        .unwrap();
+        let langs: Vec<&str> = listed.hymns[0].texts.iter().map(|t| t.lang.as_str()).collect();
+        assert_eq!(langs, ["en", "af"]);
+        assert_eq!(listed.hymns[0].text("af").unwrap().title, "Afrikaans");
+
+        let keyed = from_str(SAMPLE).unwrap();
+        let burg = keyed.get("ein-feste-burg").unwrap();
+        let langs: Vec<&str> = burg.texts.iter().map(|t| t.lang.as_str()).collect();
+        assert_eq!(langs, ["de", "en"]);
+        assert_eq!(burg.text("de").unwrap().title, "Ein feste Burg ist unser Gott");
     }
 
     #[test]
     fn wrong_format_tag_refused() {
-        let err = from_str(r#"{"format":"hymnal-v2","hymns":[]}"#).unwrap_err();
-        assert!(err.to_string().contains("hymnal-v2"));
+        let err = from_str(r#"{"format":"hymnal-v9","hymns":[]}"#).unwrap_err();
+        assert!(err.to_string().contains("hymnal-v9"));
     }
 
     #[test]

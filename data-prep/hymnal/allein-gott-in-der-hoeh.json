@@ -4,8 +4,9 @@
   "tune": "ALLEIN GOTT IN DER HÖH",
   "meter": "8.7.8.7.8.8.7",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "All Glory Be to God on High",
       "author": "Nikolaus Decius",
       "translator": "Catherine Winkworth",
@@ -18,7 +19,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Allein Gott in der Höh sei Ehr",
       "author": "Nikolaus Decius",
       "translator": null,
@@ -31,5 +33,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "AURELIA",
   "meter": "7.6.7.6 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "The Church's One Foundation",
       "author": "Samuel J. Stone",
       "translator": null,
@@ -18,7 +19,6 @@
         "Yet she on earth hath union\nwith God the Three in One,\nand mystic sweet communion\nwith those whose rest is won.\nO happy ones and holy!\nLord, give us grace that we\nlike them, the meek and lowly,\non high may dwell with thee."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

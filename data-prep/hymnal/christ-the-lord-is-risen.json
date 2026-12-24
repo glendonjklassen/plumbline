@@ -4,8 +4,9 @@
   "tune": "EASTER HYMN",
   "meter": "7.7.7.7 with alleluias",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Christ the Lord Is Risen Today",
       "author": "Charles Wesley",
       "translator": null,
@@ -19,7 +20,6 @@
         "King of glory, soul of bliss, Alleluia!\nEverlasting life is this, Alleluia!\nThee to know, thy power to prove, Alleluia!\nThus to sing, and thus to love, Alleluia!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

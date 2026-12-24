@@ -4,8 +4,9 @@
   "tune": "ROLL CALL",
   "meter": "15.11.15.11 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "When the Roll Is Called Up Yonder",
       "author": "James M. Black",
       "translator": null,
@@ -16,7 +17,6 @@
         "Let us labor for the Master from the dawn till setting sun,\nLet us talk of all His wondrous love and care;\nThen when all of life is over, and our work on earth is done,\nAnd the roll is called up yonder, I'll be there."
       ],
       "chorus": "When the [G]roll is called up yonder,\nWhen the [D7]roll is called up yonder,\nWhen the [G]roll is called up [C]yonder,\nWhen the [G]roll is called up [D7]yonder, I'll be [G]there."
-    },
-    "de": null
-  }
+    }
+  ]
 }

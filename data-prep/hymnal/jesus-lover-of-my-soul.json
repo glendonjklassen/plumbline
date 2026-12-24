@@ -4,8 +4,9 @@
   "tune": "MARTYN",
   "meter": "7.7.7.7 D",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Jesus, Lover of My Soul",
       "author": "Charles Wesley",
       "translator": null,
@@ -17,7 +18,6 @@
         "Plenteous grace with Thee is found,\nGrace to cover all my sin;\nLet the healing streams abound;\nMake and keep me pure within.\nThou of life the fountain art,\nFreely let me take of Thee;\nSpring Thou up within my heart;\nRise to all eternity."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

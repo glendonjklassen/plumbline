@@ -4,8 +4,9 @@
   "tune": "MOODY",
   "meter": "9.9.9.9 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Grace Greater than Our Sin",
       "author": "Julia H. Johnston",
       "translator": null,
@@ -17,7 +18,6 @@
         "Marvelous, infinite, matchless grace,\nFreely bestowed on all who believe!\nYou that are longing to see His face,\nWill you this moment His grace receive?"
       ],
       "chorus": "[G]Grace, grace, [C]God's [G]grace,\n[A7]Grace that will pardon and cleanse with[D7]in;\n[G]Grace, grace, [C]God's [G]grace,\n[C]Grace that is [G]greater than [D7]all our [G]sin."
-    },
-    "de": null
-  }
+    }
+  ]
 }

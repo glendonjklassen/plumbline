@@ -1533,10 +1533,18 @@ pub struct WireHymnal {
 pub struct WireHymnalEntry {
     pub id: String,
     pub number: u32,
-    pub titles: std::collections::BTreeMap<String, String>,
-    pub first_lines: std::collections::BTreeMap<String, String>,
+    pub texts: Vec<WireHymnalText>,
     pub tune: String,
     pub meter: String,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireHymnalText {
+    pub lang: String,
+    pub title: String,
+    pub first_line: String,
 }
 
 #[derive(Serialize)]
@@ -1550,13 +1558,14 @@ pub struct WireHymn {
     pub key: String,
     pub transpose: i32,
     pub transposed_key: String,
-    pub texts: std::collections::BTreeMap<String, WireHymnText>,
+    pub texts: Vec<WireHymnText>,
 }
 
 #[derive(Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WireHymnText {
+    pub lang: String,
     pub title: String,
     pub author: String,
     pub translator: Option<String>,
@@ -1597,11 +1606,14 @@ pub fn hymnal_to_wire(book: &hymnal::Hymnal) -> WireHymnal {
             .map(|h| WireHymnalEntry {
                 id: h.id.clone(),
                 number: h.number,
-                titles: h.texts.iter().map(|(lang, t)| (lang.clone(), t.title.clone())).collect(),
-                first_lines: h
+                texts: h
                     .texts
                     .iter()
-                    .filter_map(|(lang, t)| Some((lang.clone(), first_line_plain(t.stanzas.first()?))))
+                    .map(|t| WireHymnalText {
+                        lang: t.lang.clone(),
+                        title: t.title.clone(),
+                        first_line: t.stanzas.first().map(|s| first_line_plain(s)).unwrap_or_default(),
+                    })
                     .collect(),
                 tune: h.tune.clone(),
                 meter: h.meter.clone(),
@@ -1635,18 +1647,14 @@ pub fn hymn_to_wire(h: &hymnal::Hymn, semis: i32) -> WireHymn {
         texts: h
             .texts
             .iter()
-            .map(|(lang, t)| {
-                (
-                    lang.clone(),
-                    WireHymnText {
-                        title: t.title.clone(),
-                        author: t.author.clone(),
-                        translator: t.translator.clone(),
-                        year: t.year,
-                        stanzas: t.stanzas.iter().map(|s| stanza_to_wire(s, semis, flats)).collect(),
-                        chorus: t.chorus.as_ref().map(|c| stanza_to_wire(c, semis, flats)),
-                    },
-                )
+            .map(|t| WireHymnText {
+                lang: t.lang.clone(),
+                title: t.title.clone(),
+                author: t.author.clone(),
+                translator: t.translator.clone(),
+                year: t.year,
+                stanzas: t.stanzas.iter().map(|s| stanza_to_wire(s, semis, flats)).collect(),
+                chorus: t.chorus.as_ref().map(|c| stanza_to_wire(c, semis, flats)),
             })
             .collect(),
     }

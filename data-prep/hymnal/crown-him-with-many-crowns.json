@@ -4,8 +4,9 @@
   "tune": "DIADEMATA",
   "meter": "6.6.8.6 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Crown Him with Many Crowns",
       "author": "Matthew Bridges and Godfrey Thring",
       "translator": null,
@@ -18,7 +19,6 @@
         "Crown Him the Lord of years,\nThe Potentate of time,\nCreator of the rolling spheres,\nIneffably sublime.\nAll hail, Redeemer, hail!\nFor Thou hast died for me;\nThy praise and glory shall not fail\nThroughout eternity."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

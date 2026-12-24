@@ -4,8 +4,9 @@
   "tune": "STUTTGART",
   "meter": "8.7.8.7",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Come, Thou Long-Expected Jesus",
       "author": "Charles Wesley",
       "translator": null,
@@ -17,7 +18,6 @@
         "By thine own eternal spirit\nrule in all our hearts alone;\nby thine all sufficient merit,\nraise us to thy glorious throne."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

@@ -4,8 +4,9 @@
   "tune": "SLANE",
   "meter": "10.10.10.10",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Be Thou My Vision",
       "author": "Irish, 8th century; attr. Dallan Forgaill",
       "translator": "Mary E. Byrne and Eleanor H. Hull",
@@ -18,7 +19,6 @@
         "High King of Heaven, my victory won,\nMay I reach Heaven's joys, O bright Heav'n's Sun!\nHeart of my own heart, whatever befall,\nStill be my Vision, O Ruler of all."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

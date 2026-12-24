@@ -4,8 +4,9 @@
   "tune": "ASSURANCE",
   "meter": "9.10.9.9 with refrain",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Blessed Assurance",
       "author": "Fanny J. Crosby",
       "translator": null,
@@ -16,7 +17,6 @@
         "Perfect submission, all is at rest,\nI in my Savior am happy and blest,\nWatching and waiting, looking above,\nFilled with His goodness, lost in His love."
       ],
       "chorus": "[D]This is my [G]story, [D]this is my song,\nPraising my Savior [E7]all the day [A]long;\n[D]This is my [G]story, [D]this is my song,\n[G]Praising my [D]Savior [A7]all the day [D]long."
-    },
-    "de": null
-  }
+    }
+  ]
 }

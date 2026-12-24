@@ -4,8 +4,9 @@
   "tune": "ADELAIDE",
   "meter": "5.4.5.4 D",
   "key": "D",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Have Thine Own Way, Lord",
       "author": "Adelaide A. Pollard",
       "translator": null,
@@ -17,7 +18,6 @@
         "Have Thine own way, Lord! Have Thine own way!\nHold o'er my being absolute sway!\nFill with Thy Spirit till all shall see\nChrist only, always, living in me."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

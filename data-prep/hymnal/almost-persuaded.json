@@ -4,8 +4,9 @@
   "tune": "ALMOST PERSUADED",
   "meter": "9.9.6.6.6.4",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Almost Persuaded",
       "author": "Philip P. Bliss",
       "translator": null,
@@ -16,7 +17,6 @@
         "\"Almost persuaded,\" harvest is past!\n\"Almost persuaded,\" doom comes at last!\n\"Almost\" cannot avail;\n\"Almost\" is but to fail!\nSad, sad, that bitter wail—\n\"Almost,\" but lost!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

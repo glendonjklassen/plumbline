@@ -4,8 +4,9 @@
   "tune": "ST. LOUIS",
   "meter": "8.6.8.6 D",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Little Town of Bethlehem",
       "author": "Phillips Brooks",
       "translator": null,
@@ -17,7 +18,6 @@
         "O holy Child of Bethlehem,\ndescend to us, we pray;\ncast out our sin and enter in;\nbe born in us today.\nWe hear the Christmas angels,\nthe great glad tidings tell;\nO come to us, abide with us,\nour Lord Emmanuel!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

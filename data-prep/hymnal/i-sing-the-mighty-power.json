@@ -4,8 +4,9 @@
   "tune": "ELLACOMBE",
   "meter": "8.6.8.6 D",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "I Sing the Mighty Power of God",
       "author": "Isaac Watts",
       "translator": null,
@@ -16,7 +17,6 @@
         "There's not a plant or flow'r below,\nbut makes Thy glories known,\nAnd clouds arise, and tempests blow,\nby order from Thy throne;\nWhile all that borrows life from Thee\nis ever in Thy care;\nAnd everywhere that we can be,\nThou, God, art present there."
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

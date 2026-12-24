@@ -4,8 +4,9 @@
   "tune": "OLD RUGGED CROSS",
   "meter": "12.8.12.8 with refrain",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "The Old Rugged Cross",
       "author": "George Bennard",
       "translator": null,
@@ -17,7 +18,6 @@
         "To the old rugged cross I will ever be true;\nIts shame and reproach gladly bear;\nThen He'll call me someday to my home far away,\nWhere His glory forever I'll share."
       ],
       "chorus": "[E7]So I'll cherish the old rugged [A]cross,\nTill my [D]trophies at last I lay [A]down;\n[A]I will cling to the old rugged [D]cross,\nAnd ex[E7]change it someday for a [A]crown."
-    },
-    "de": null
-  }
+    }
+  ]
 }

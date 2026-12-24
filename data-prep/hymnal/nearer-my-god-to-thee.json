@@ -4,8 +4,9 @@
   "tune": "BETHANY",
   "meter": "6.4.6.4.6.6.6.4",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Nearer, My God, to Thee",
       "author": "Sarah Flower Adams",
       "translator": null,
@@ -20,8 +21,8 @@
       ],
       "chorus": "[E]Nearer, my [A]God, to [E]Thee, [B7]nearer to [E]Thee!"
     },
-    "de": null,
-    "af": {
+    {
+      "lang": "af",
       "title": "Nader, my God, by U",
       "author": "Sarah F. Adams",
       "translator": "Onbekend",
@@ -35,5 +36,5 @@
       ],
       "chorus": "[E]Nader, my [A]God, by [E]U—\n[B7]Nog nader[E]by!"
     }
-  }
+  ]
 }

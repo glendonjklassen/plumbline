@@ -106,7 +106,7 @@ export type WireFavourites = { ids: Array<string>, };
 
 export type WireHit = { verse: string, display: string, tokenIndex: number, strongs: Array<string>, };
 
-export type WireHymn = { id: string, number: number, tune: string, meter: string, key: string, transpose: number, transposedKey: string, texts: { [key in string]: WireHymnText }, };
+export type WireHymn = { id: string, number: number, tune: string, meter: string, key: string, transpose: number, transposedKey: string, texts: Array<WireHymnText>, };
 
 export type WireHymnLine = { parts: Array<WireHymnPart>, };
 
@@ -114,11 +114,13 @@ export type WireHymnPart = { chord: string | null, text: string, };
 
 export type WireHymnStanza = { lines: Array<WireHymnLine>, };
 
-export type WireHymnText = { title: string, author: string, translator: string | null, year: number | null, stanzas: Array<WireHymnStanza>, chorus: WireHymnStanza | null, };
+export type WireHymnText = { lang: string, title: string, author: string, translator: string | null, year: number | null, stanzas: Array<WireHymnStanza>, chorus: WireHymnStanza | null, };
 
 export type WireHymnal = { hymns: Array<WireHymnalEntry>, };
 
-export type WireHymnalEntry = { id: string, number: number, titles: { [key in string]: string }, firstLines: { [key in string]: string }, tune: string, meter: string, };
+export type WireHymnalEntry = { id: string, number: number, texts: Array<WireHymnalText>, tune: string, meter: string, };
+
+export type WireHymnalText = { lang: string, title: string, firstLine: string, };
 
 export type WireItem = { x: number, y: number, w: number, h: number, text: string, kind: string, verse: string | null, verseDisplay: string | null, tokenIndex: number | null, verseNumber: number | null, flags: number, strongs: Array<string>, };
 

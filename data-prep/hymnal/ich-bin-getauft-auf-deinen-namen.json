@@ -4,9 +4,9 @@
   "tune": "O DASS ICH TAUSEND ZUNGEN HÄTTE",
   "meter": "9.8.9.8.8.8",
   "key": "G",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "Ich bin getauft auf deinen Namen",
       "author": "Johann Jakob Rambach",
       "translator": null,
@@ -22,5 +22,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

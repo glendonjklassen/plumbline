@@ -4,9 +4,9 @@
   "tune": "NUN DANKET ALL",
   "meter": "8.6.8.6",
   "key": "E",
-  "texts": {
-    "en": null,
-    "de": {
+  "texts": [
+    {
+      "lang": "de",
       "title": "Ich singe dir mit Herz und Mund",
       "author": "Paul Gerhardt",
       "translator": null,
@@ -33,5 +33,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

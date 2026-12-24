@@ -4,8 +4,9 @@
   "tune": "ADESTE FIDELES",
   "meter": "Irregular with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Come, All Ye Faithful",
       "author": "Latin, attr. John Francis Wade",
       "translator": "Frederick Oakeley",
@@ -20,7 +21,6 @@
         "Yea, Lord, we greet Thee,\nBorn this happy morning;\nJesus, to Thee be all glory given;\nWord of the Father,\nNow in flesh appearing."
       ],
       "chorus": "[G]O come, let us a[D]dore [G]Him,\n[G]O come, let [C]us a[G]dore [D]Him,\nO [C]come, let [A7]us a[D]dore [C]Him,\n[D7]Christ the [G]Lord."
-    },
-    "de": null
-  }
+    }
+  ]
 }

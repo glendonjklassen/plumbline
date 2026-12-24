@@ -4,8 +4,9 @@
   "tune": "REDEEMED",
   "meter": "9.8.9.8 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Redeemed, How I Love to Proclaim It",
       "author": "Fanny J. Crosby",
       "translator": null,
@@ -18,7 +19,6 @@
         "I know there's a crown that is waiting\nIn yonder bright mansion for me,\nAnd soon, with the spirits made perfect,\nAt home with the Lord I shall be."
       ],
       "chorus": "Re[C]deemed, re[G]deemed,\nRe[D]deemed by the blood of the [G]Lamb;\nRe[C]deemed, re[G]deemed,\nHis [D7]child and forever I [G]am."
-    },
-    "de": null
-  }
+    }
+  ]
 }

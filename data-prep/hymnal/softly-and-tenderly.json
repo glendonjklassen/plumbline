@@ -4,8 +4,9 @@
   "tune": "THOMPSON",
   "meter": "11.7.11.7 with refrain",
   "key": "G",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Softly and Tenderly Jesus Is Calling",
       "author": "Will L. Thompson",
       "translator": null,
@@ -17,7 +18,6 @@
         "Oh, for the wonderful love He has promised,\nPromised for you and for me!\nThough we have sinned, He has mercy and pardon,\nPardon for you and for me."
       ],
       "chorus": "[G]Come home, come [C]home,\n[G]You who are weary, come [D7]home;\n[G]Earnestly, tenderly, [C]Jesus is [G]calling,\nCalling, O [D7]sinner, come [G]home!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

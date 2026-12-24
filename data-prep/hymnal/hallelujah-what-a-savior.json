@@ -4,8 +4,9 @@
   "tune": "HALLELUJAH! WHAT A SAVIOR",
   "meter": "7.7.7.8",
   "key": "A",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "Hallelujah! What a Savior",
       "author": "Philip P. Bliss",
       "translator": null,
@@ -18,7 +19,6 @@
         "When He comes, our glorious king,\nAll His ransomed home to bring,\nThen anew His song we'll sing:\nHallelujah! What a Savior!"
       ],
       "chorus": null
-    },
-    "de": null
-  }
+    }
+  ]
 }

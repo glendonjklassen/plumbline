@@ -4,8 +4,9 @@
   "tune": "SO NIMM DENN MEINE HÄNDE",
   "meter": "7.4.7.4 D",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "O Take My Hand, Dear Father",
       "author": "Julie Hausmann",
       "translator": "Herman H. Brueckner",
@@ -17,7 +18,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "So nimm denn meine Hände",
       "author": "Julie Hausmann",
       "translator": null,
@@ -29,5 +31,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }

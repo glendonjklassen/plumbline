@@ -4,8 +4,9 @@
   "tune": "HEAVEN",
   "meter": "8.7.8.7 with refrain",
   "key": "C",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "When We All Get to Heaven",
       "author": "Eliza E. Hewitt",
       "translator": null,
@@ -17,7 +18,6 @@
         "Onward to the prize before us!\nSoon His beauty we'll behold;\nSoon the pearly gates will open;\nWe shall tread the streets of gold."
       ],
       "chorus": "[C]When we all get to heaven,\nWhat a day of re[D7]joicing that will [G7]be!\n[C]When we all see [F]Jesus,\n[C]We'll sing and [G7]shout the victo[C]ry!"
-    },
-    "de": null
-  }
+    }
+  ]
 }

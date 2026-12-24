@@ -4,8 +4,9 @@
   "tune": "CONVERSE",
   "meter": "8.7.8.7 D",
   "key": "E",
-  "texts": {
-    "en": {
+  "texts": [
+    {
+      "lang": "en",
       "title": "What a Friend We Have in Jesus",
       "author": "Joseph M. Scriven",
       "translator": null,
@@ -17,7 +18,8 @@
       ],
       "chorus": null
     },
-    "de": {
+    {
+      "lang": "de",
       "title": "Welch ein Freund ist unser Jesus",
       "author": "Joseph M. Scriven",
       "translator": "Ernst Gebhardt",
@@ -29,7 +31,8 @@
       ],
       "chorus": null
     },
-    "af": {
+    {
+      "lang": "af",
       "title": "Wat 'n vriend het ons in Jesus",
       "author": "Joseph M. Scriven",
       "translator": "Onbekend",
@@ -41,5 +44,5 @@
       ],
       "chorus": null
     }
-  }
+  ]
 }
