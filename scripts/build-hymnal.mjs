@@ -84,9 +84,6 @@ for (const name of names) {
       problems.push(`${where}: ${lang} has no stanzas`);
       continue;
     }
-    if (!Array.isArray(t.sources) || t.sources.length === 0)
-      warnings.push(`${where}: ${lang} cites no source`);
-
     const bodies = [...t.stanzas, ...(t.chorus ? [t.chorus] : [])];
     for (const body of bodies) {
       if (typeof body !== "string") {

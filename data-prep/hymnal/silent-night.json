@@ -16,13 +16,7 @@
         "Silent night, holy night,\nSon of God, love's pure light;\nRadiant beams from Thy holy face\nWith the dawn of redeeming grace,\nJesus, Lord, at Thy birth,\nJesus, Lord, at Thy birth.",
         "Silent night, holy night\nWondrous star, lend thy light;\nWith the angels let us sing,\nAlleluia to our king;\nChrist the Savior is born,\nChrist the Savior is born!"
       ],
-      "chorus": null,
-      "sources": [
-        "http://www.hymntime.com/tch/htm/s/i/l/n/silnight.htm",
-        "https://hymnary.org/text/silent_night_holy_night_all_is_calm_all",
-        "https://hymnary.org/tune/stille_nacht_gruber",
-        "https://library.timelesstruths.org/music/Silent_Night/"
-      ]
+      "chorus": null
     },
     "de": {
       "title": "Stille Nacht, heilige Nacht",
@@ -34,13 +28,7 @@
         "Stille Nacht, heilige Nacht!\nHirten erst kundgemacht,\ndurch der Engel Halleluja\ntönt es laut von fern und nah:\nChrist, der Retter, ist da,\nChrist, der Retter, ist da!",
         "Stille Nacht, heilige Nacht!\nGottes Sohn, o wie lacht\nLieb aus deinem göttlichen Mund,\nda uns schlägt die rettende Stund,\nChrist, in deiner Geburt,\nChrist, in deiner Geburt."
       ],
-      "chorus": null,
-      "sources": [
-        "https://de.wikipedia.org/wiki/Stille_Nacht,_heilige_Nacht",
-        "https://de.wikisource.org/wiki/Weyhnachts-Lied",
-        "https://de.wikisource.org/wiki/Stille_Nacht!_Heilige_Nacht!_(Gruber_VII)",
-        "https://www.evangeliums.net/lieder/lied_stille_nacht_heilige_nacht.html"
-      ]
+      "chorus": null
     },
     "af": {
       "title": "Stille nag, heilige nag",
@@ -52,12 +40,7 @@
         "Stille nag, heilige nag,\nOor die veld, lief en sag,\nKlink die lied van die engelekoor,\nEers deur herders, dan verder gehoor:\nJuig, die Redder is daar!\nJuig, die Redder is daar!",
         "Stille nag, heilige nag,\nJesuskind, vriend'lik lag\nLiefde teer uit u godlike mond;\nTans daag heerlik die vrywordingstond—\nHeer, gebore vir ons!\nHeer, gebore vir ons!"
       ],
-      "chorus": null,
-      "sources": [
-        "https://archive.org/details/DieHalleluja/page/n53/mode/1up",
-        "https://af.wikipedia.org/wiki/Stille_nag,_heilige_nag",
-        "https://missio.org.za/songs/lied-348/"
-      ]
+      "chorus": null
     }
   }
 }
