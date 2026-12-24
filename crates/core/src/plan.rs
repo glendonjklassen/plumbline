@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::canon;
 use crate::reading::ChapterWords;
@@ -107,6 +108,9 @@ pub struct Plan {
     pub count_from: Option<String>,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub finished: u32,
+    #[serde(flatten)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub extra: Map<String, Value>,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -443,6 +447,7 @@ pub fn custom(
         name: None,
         count_from: None,
         finished: 0,
+        extra: Map::new(),
     })
 }
 
@@ -683,7 +688,31 @@ mod tests {
             name: None,
             count_from: None,
             finished: 0,
+            extra: Map::new(),
         }
+    }
+
+    #[test]
+    fn a_plan_file_keeps_a_key_this_build_does_not_know() {
+        let home = scratch("unknown-key");
+        let dir = home.join("plans");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("p1.json"),
+            r#"{"format":"plumbline-plan-v1","id":"p1","kind":"schedule","generator":{"scope":"canon","days":3},
+                "started":"2026-08-08T12:00:00Z","done":[1],"doneOn":{"1":"2026-08-08"},"aLaterBuildsKey":{"n":7}}"#,
+        )
+        .unwrap();
+        let (plans, skipped) = load_plans(&home);
+        assert!(skipped.is_empty(), "{skipped:?}");
+        assert_eq!(plans[0].done_on.get(&1).map(String::as_str), Some("2026-08-08"));
+        let mut plan = plans[0].clone();
+        plan.paused = true;
+        write_plan(&home, &plan).unwrap();
+        let back: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("p1.json")).unwrap()).unwrap();
+        assert_eq!(back["aLaterBuildsKey"]["n"], 7);
+        assert_eq!(back["paused"], true);
+        assert_eq!(back["doneOn"]["1"], "2026-08-08");
     }
 
     #[test]

@@ -1031,6 +1031,14 @@ fn config_round_trip_via_abi() {
         let loaded: Value = serde_json::from_str(&take(plumbline_config_load_json()).unwrap()).unwrap();
         assert_eq!(loaded["akjvOverlay"], true, "the shells' overlay switch did not survive a save");
 
+        let saved = r#"{"studyMode":"full","bodySize":21.0,"history":[{"book":"Rom","chapter":8,"day":"2026-12-24"},{"book":"Gen","chapter":1,"day":"yesterday"},{"book":"Ps","chapter":23}]}"#;
+        let sc = CString::new(saved).unwrap();
+        assert!(plumbline_config_save_json(sc.as_ptr()).is_null());
+        let loaded: Value = serde_json::from_str(&take(plumbline_config_load_json()).unwrap()).unwrap();
+        assert_eq!(loaded["history"][0]["day"], "2026-12-24", "the day a chapter was opened did not survive a save");
+        assert_eq!(loaded["history"][1]["day"], Value::Null, "a day that is not a date was kept");
+        assert_eq!(loaded["history"][2]["day"], Value::Null);
+
         let bad = CString::new("{nope").unwrap();
         assert!(take(plumbline_config_save_json(bad.as_ptr())).unwrap().contains("bad config json"));
 

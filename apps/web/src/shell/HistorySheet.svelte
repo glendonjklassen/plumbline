@@ -8,7 +8,7 @@
   import { localDay } from "../engine/StudyEngine";
 
   const s = getSession();
-  const history = $derived((s.config.history ?? []) as { book: string; chapter: number; slot?: string; day?: string }[]);
+  const history = $derived(s.config.history ?? []);
 
   function when(day: string): string {
     const today = localDay();

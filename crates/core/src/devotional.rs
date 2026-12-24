@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::store;
 use crate::Error;
@@ -137,6 +138,9 @@ pub struct Run {
     pub last_done: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub paused: bool,
+    #[serde(flatten)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub extra: Map<String, Value>,
 }
 
 impl Run {
@@ -149,6 +153,7 @@ impl Run {
             done: Vec::new(),
             last_done: None,
             paused: false,
+            extra: Map::new(),
         }
     }
 }
@@ -243,6 +248,27 @@ pub fn remove_run(home: impl AsRef<Path>, id: &str) -> Result<bool, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_file_keeps_a_key_this_build_does_not_know() {
+        let home = std::env::temp_dir().join(format!("plumbline-run-unknown-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(runs_dir(&home)).unwrap();
+        std::fs::write(
+            run_path(&home, "sample"),
+            format!(r#"{{"format":"{RUN_FORMAT}","id":"sample","started":"2026-08-08T12:00:00Z","done":[1],"aLaterBuildsKey":"kept"}}"#),
+        )
+        .unwrap();
+        let (runs, errs) = load_runs(&home);
+        assert!(errs.is_empty(), "{errs:?}");
+        let mut run = runs[0].clone();
+        run.paused = true;
+        write_run(&home, &run).unwrap();
+        let back: Value = serde_json::from_str(&std::fs::read_to_string(run_path(&home, "sample")).unwrap()).unwrap();
+        assert_eq!(back["aLaterBuildsKey"], "kept");
+        assert_eq!(back["paused"], true);
+        assert_eq!(back["done"][0], 1);
+    }
 
     const ONE: &str = r#"{"format":"devotional-v1","devotionals":[{
         "id":"sample","days":3,

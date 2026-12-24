@@ -1092,6 +1092,8 @@ pub struct WirePaneRef {
     pub lang: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub slot: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub day: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1159,6 +1161,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
                 verse: p.verse,
                 lang: p.lang.clone(),
                 slot: String::new(),
+                day: String::new(),
             })
             .collect(),
         active_pane: cfg.active,
@@ -1176,6 +1179,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
                         verse: p.verse,
                         lang: p.lang.clone(),
                         slot: String::new(),
+                        day: String::new(),
                     },
                 )
             })
@@ -1212,6 +1216,7 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
                 verse: None,
                 lang: String::new(),
                 slot: p.slot.clone(),
+                day: p.day.clone(),
             })
             .collect(),
         akjv_overlay: Some(cfg.akjv_overlay),
@@ -1247,6 +1252,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
                 verse: p.verse.filter(|v| *v >= 1),
                 lang: p.lang.clone(),
                 slot: String::new(),
+                day: String::new(),
             })
             .collect(),
         active: w.active_pane,
@@ -1264,6 +1270,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
                         verse: p.verse.filter(|v| *v >= 1),
                         lang: p.lang.clone(),
                         slot: String::new(),
+                        day: String::new(),
                     },
                 )
             })
@@ -1311,6 +1318,7 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
                 verse: None,
                 lang: String::new(),
                 slot: plumbline_core::config::named_slot(&p.slot),
+                day: plumbline_core::config::kept_day(&p.day),
             })
             .collect(),
         akjv_overlay: w.akjv_overlay.unwrap_or(false),

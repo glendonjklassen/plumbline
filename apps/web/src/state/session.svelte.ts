@@ -1017,9 +1017,9 @@ export class Session {
   async openSharedDevotional(id: string): Promise<boolean> {
     const wire = await this.fetchQ("devotionals", lang(), localDay()).catch(() => null);
     if (!(wire?.catalogue ?? []).some((b: { id: string }) => b.id === id)) return false;
-    const running = ((wire?.running ?? []) as { id: string; day?: number }[]).find((r) => r.id === id);
+    const running = (wire?.running ?? []).find((r) => r.id === id);
     if (!running) await this.author("devotionalStart", id, nowStamp());
-    this.openDevotional(id, typeof running?.day === "number" ? running.day : 1);
+    this.openDevotional(id, running?.today?.day ?? 1);
     return true;
   }
 
