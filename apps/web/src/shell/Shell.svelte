@@ -416,9 +416,7 @@
 
   <nav class="bottom-nav" class:bar={bottomBar} aria-label={t("nav.destinations")} bind:this={navEl}>
     {#if bottomBar}
-      {#if reading}
-        <button class="step" onclick={() => s.stepChapter(s.activePane, -1)} aria-label={t("common.previousChapter")}>‹</button>
-      {/if}
+      <button class="step" class:away={!reading} onclick={() => s.stepChapter(s.activePane, -1)} aria-label={t("common.previousChapter")}>‹</button>
       <button
         class="passage"
         class:on={reading}
@@ -432,9 +430,7 @@
         <span class="pbook">{passageBook}</span>
         <span class="pchap">{passageChapter}</span>
       </button>
-      {#if reading}
-        <button class="step" onclick={() => s.stepChapter(s.activePane, 1)} aria-label={t("common.nextChapter")}>›</button>
-      {/if}
+      <button class="step" class:away={!reading} onclick={() => s.stepChapter(s.activePane, 1)} aria-label={t("common.nextChapter")}>›</button>
       <span class="gap"></span>
     {/if}
     {#each bottomBar ? NAV.slice(1) : NAV as item (item.key)}
@@ -766,12 +762,12 @@
     z-index: 46;
   }
   .bottom-nav.bar button {
-    flex: none;
+    flex: 0 1 auto;
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
+    min-height: calc(44px * var(--uiScale, 1));
     min-width: 36px;
     padding: 0;
     border-radius: 6px;
@@ -779,10 +775,14 @@
     font-size: inherit;
   }
   .bottom-nav.bar .step {
+    flex-basis: calc(28px * var(--uiScale, 1));
     min-width: 28px;
-    font-size: calc(19px * var(--uiScale, 1));
+    font-size: calc(28px * var(--uiScale, 1));
     line-height: 1;
     color: var(--gold, #9e7d38);
+  }
+  .bottom-nav.bar .step.away {
+    visibility: hidden;
   }
   .bottom-nav.bar .gap {
     flex: 1;
@@ -791,12 +791,14 @@
     color: var(--gold, #9e7d38);
   }
   .bottom-nav.bar svg {
-    width: 22px;
-    height: 22px;
+    flex: 0 1 auto;
+    min-width: 0;
+    width: calc(44px * var(--uiScale, 1));
+    height: calc(44px * var(--uiScale, 1));
     fill: currentColor;
     border-radius: 999px;
-    padding: 3px 6px;
-    box-sizing: content-box;
+    padding: calc(4px * var(--uiScale, 1));
+    box-sizing: border-box;
   }
   .bottom-nav.bar button.on svg {
     background: color-mix(in srgb, var(--gold, #9e7d38) 14%, transparent);

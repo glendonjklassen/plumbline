@@ -1784,11 +1784,11 @@ export class Session {
   }
 
   get topBarHidden(): boolean {
-    return this.config.hideTopBar ?? this.narrow;
+    return this.config.hideTopBar ?? false;
   }
 
   get canonStripShown(): boolean {
-    return this.config.canonStrip ?? !this.narrow;
+    return this.config.canonStrip ?? true;
   }
 
   get maxPanes(): number {

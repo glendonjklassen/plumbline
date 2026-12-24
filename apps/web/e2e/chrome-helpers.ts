@@ -2,11 +2,11 @@ import { expect, type Page } from "@playwright/test";
 
 export async function topBar(page: Page): Promise<void> {
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
-  if ((await page.locator(".frame > header").count()) > 0) return;
   await page.evaluate(() => {
     const s = (window as any).__plumbline;
-    s.config.hideTopBar = false;
-    s.config.canonStrip = true;
+    if (!s.topBarHidden && s.canonStripShown) return;
+    if (s.topBarHidden) s.config.hideTopBar = false;
+    if (!s.canonStripShown) s.config.canonStrip = true;
     s.flushConfig();
   });
   await expect(page.locator(".frame > header")).toBeVisible();
