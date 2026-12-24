@@ -41,7 +41,24 @@
         "https://de.wikisource.org/wiki/Stille_Nacht!_Heilige_Nacht!_(Gruber_VII)",
         "https://www.evangeliums.net/lieder/lied_stille_nacht_heilige_nacht.html"
       ]
+    },
+    "af": {
+      "title": "Stille nag, heilige nag",
+      "author": "Joseph Mohr",
+      "translator": "G.B.A. Gerdener",
+      "year": 1931,
+      "stanzas": [
+        "[A]Stille nag, heilige nag,\n[E7]Alles rus; [A]eensaam wag\n[D]Slegs Maria, geseënde [A]vrou,\n[D]By haar Kindjie, met [A]Josef so trou:\n[E7]Soete, hemelse [A]rus!\nSoete, hemel[E7]se [A]rus!",
+        "Stille nag, heilige nag,\nOor die veld, lief en sag,\nKlink die lied van die engelekoor,\nEers deur herders, dan verder gehoor:\nJuig, die Redder is daar!\nJuig, die Redder is daar!",
+        "Stille nag, heilige nag,\nJesuskind, vriend'lik lag\nLiefde teer uit u godlike mond;\nTans daag heerlik die vrywordingstond—\nHeer, gebore vir ons!\nHeer, gebore vir ons!"
+      ],
+      "chorus": null,
+      "sources": [
+        "https://archive.org/details/DieHalleluja/page/n53/mode/1up",
+        "https://af.wikipedia.org/wiki/Stille_nag,_heilige_nag",
+        "https://missio.org.za/songs/lied-348/"
+      ]
     }
   },
-  "notes": "German: the 'gebräuchliche Fassung' — the three sung stanzas as cited on de.wikipedia from Evangelisches Gesangbuch (Bayern/Thüringen, 2. Aufl. München 1995, S. 101), in the modern printed order (Mohr's original stanzas 1, 6, 2). Mohr's full six-stanza autograph text of 1816 is on de.wikisource (Weyhnachts-Lied, and Gruber's Autograph VII) and reads 'Jesus' where the EG has 'Christ', 'lockigten' for 'lockigen' and 'Hirten erst kundgemacht ... bei Ferne und Nah'; those older forms are deliberately not used here per the EG-orthography rule. English: the Cyber Hymnal's four stanzas — stanzas 1 and 3 are John Freeman Young's 1863 translation, stanzas 2 and 4 are anonymous, and hymnary confirms that split; stanza 4 is the least commonly printed. Hymnary's representative English text also shows a widely printed variant of stanza 2 beginning 'Darkness flies, all is light'. Meter is hymnary's tune-page value; its text page says only 'Irregular'. Tune STILLE NACHT (Gruber, 1818) is printed in B-flat; A is the nearest preferred guitar key (one semitone down) and the two texts' charts agree bar for bar. Cross-checked 2026-08-02: English against Timeless Truths (independent; agrees word for word, variants case/punctuation only — 'holy night!', capital 'King' in st. 4 where the Cyber Hymnal source prints lowercase 'king', kept here); German against evangeliums.net (independent; identical wording, though it capitalizes 'Deinem/Deiner' where the EG style kept here has lowercase)."
+  "notes": "German: the 'gebräuchliche Fassung' — the three sung stanzas as cited on de.wikipedia from Evangelisches Gesangbuch (Bayern/Thüringen, 2. Aufl. München 1995, S. 101), in the modern printed order (Mohr's original stanzas 1, 6, 2). Mohr's full six-stanza autograph text of 1816 is on de.wikisource (Weyhnachts-Lied, and Gruber's Autograph VII) and reads 'Jesus' where the EG has 'Christ', 'lockigten' for 'lockigen' and 'Hirten erst kundgemacht ... bei Ferne und Nah'; those older forms are deliberately not used here per the EG-orthography rule. English: the Cyber Hymnal's four stanzas — stanzas 1 and 3 are John Freeman Young's 1863 translation, stanzas 2 and 4 are anonymous, and hymnary confirms that split; stanza 4 is the least commonly printed. Hymnary's representative English text also shows a widely printed variant of stanza 2 beginning 'Darkness flies, all is light'. Meter is hymnary's tune-page value; its text page says only 'Irregular'. Tune STILLE NACHT (Gruber, 1818) is printed in B-flat; A is the nearest preferred guitar key (one semitone down) and the two texts' charts agree bar for bar. Cross-checked 2026-08-02: English against Timeless Truths (independent; agrees word for word, variants case/punctuation only — 'holy night!', capital 'King' in st. 4 where the Cyber Hymnal source prints lowercase 'king', kept here); German against evangeliums.net (independent; identical wording, though it capitalizes 'Deinem/Deiner' where the EG style kept here has lowercase). Afrikaans: read from the page images of Die Halleluja (N.G. Kerk-Uitgewers, the 1949 revision, 8th printing 1972) on the Internet Archive, hymn 36. The maintainer decided on 2026-12-24 to treat this wording as the wording of Die Nuwe Halleluja (1931); no 1931 copy was seen, so that is an assumption, not a check. A 1931 text is free in the US from 2027-01-01, so this must not ship before then. Missio (Lied 348) credits the Afrikaans to G.B.A. Gerdener for Die Nuwe Halleluja (1931). Afrikaans Wikipedia prints the same three stanzas as 'the original Afrikaans translation'; it has \"god'like\" where the scan has 'godlike', and the scan is followed. The chart is the English chart moved syllable for syllable."
 }

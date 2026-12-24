@@ -41,7 +41,7 @@ wording question can be settled later.
 - `key` — the key the chords are written in. Chosen for guitars: take the
   common hymnal key and move it to whichever of G, D, A, E, C (in that order
   of preference) is nearest. One key per hymn; both languages share it.
-- `texts.en` / `texts.de` — either an object or null. A translation carries
+- `texts.en` / `texts.de` / `texts.af` — either an object or null; `af` is left out of a hymn with no Afrikaans text. A translation carries
   `translator` (and `year` of the translation where known); an original
   carries `translator: null`.
 - `stanzas` — one string per stanza, lines joined with `\n`. All the
