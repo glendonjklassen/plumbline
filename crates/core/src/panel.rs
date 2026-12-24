@@ -1404,16 +1404,26 @@ fn guide_section(out: &mut Vec<Block>, lang: i18n::Lang, title: &str, paras: &[&
     }
 }
 
-const GUIDE_LABELS: [(&str, &str); 33] = [
+const GUIDE_LABELS: [(&str, &str); 53] = [
     ("addThread", "menu.addThread"),
+    ("again", "plans.again"),
+    ("answered", "prayer.markAnswered"),
     ("appearance", "settings.pageAppearance"),
     ("backup", "shell.backup"),
+    ("bibleMap", "settings.canonStrip"),
     ("blankOut", "memorize.modeBlank"),
     ("browseWeaves", "weaves.browse"),
     ("classic", "settings.wordingClassic"),
+    ("conceptStudy", "explore.conceptStudy"),
+    ("continuousScroll", "settings.continuousScroll"),
+    ("favourite", "hymnal.favourite"),
+    ("favourites", "hymnal.favourites"),
     ("firstLetters", "memorize.modeFirst"),
     ("goTo", "booknav.goTo"),
+    ("hideTopBar", "settings.hideTopBar"),
+    ("history", "shell.history"),
     ("includeChurch", "share.includeChurch"),
+    ("language", "settings.language"),
     ("linkOptions", "share.options"),
     ("markBook", "booknav.markBook"),
     ("markRead", "booknav.markRead"),
@@ -1421,10 +1431,18 @@ const GUIDE_LABELS: [(&str, &str); 33] = [
     ("memorizePassage", "menu.memorizePassage"),
     ("memorizeVerse", "menu.memorizeVerse"),
     ("modernized", "settings.wordingModern"),
+    ("ongoing", "prayer.ongoing"),
     ("otherThreads", "share.presentOther"),
+    ("ownBible", "own.start"),
+    ("pageTurn", "settings.pageTurn"),
+    ("plans", "explore.plans"),
+    ("pray", "nav.pray"),
+    ("prayed", "prayer.prayed"),
+    ("prayersPerDay", "settings.prayersPerDay"),
     ("present", "nav.present"),
     ("read", "pane.chapterRead"),
     ("reading", "settings.pageReading"),
+    ("readingSpeed", "settings.readingSpeed"),
     ("reviewWeaves", "weaves.review"),
     ("sameRoot", "panel.familyOn"),
     ("scrollTogether", "pane.linkScroll"),
@@ -1432,10 +1450,12 @@ const GUIDE_LABELS: [(&str, &str); 33] = [
     ("share", "nav.share"),
     ("shareLink", "menu.shareLink"),
     ("showOutline", "present.showOutline"),
+    ("sing", "nav.sing"),
     ("study", "nav.study"),
     ("tag", "menu.tag"),
     ("theGospel", "share.presentGospel"),
     ("typeIt", "memorize.modeTyped"),
+    ("versePerLine", "settings.versePerLine"),
     ("wording", "settings.wording"),
     ("yourChurch", "settings.church"),
 ];
@@ -1495,29 +1515,45 @@ pub fn guide_blocks_in(lang: i18n::Lang) -> Vec<Block> {
     let g = Guide::new(lang);
     let mut out = vec![Block::para(vec![Run::new(g.text("guide.title"), sz::TITLE, Color::Ink).bold()])];
 
-    g.section(&mut out, "guide.read.title", &["guide.read.p1", "guide.read.p2", "guide.read.p3"]);
+    g.section(
+        &mut out,
+        "guide.read.title",
+        &["guide.read.p1", "guide.read.p2", "guide.read.p5", "guide.read.p3", "guide.read.p4"],
+    );
+    g.step(&mut out, "guide.options.title", &["guide.options.p1"]);
     if lang.spec().modernization.is_some() {
         g.step(&mut out, "guide.plain.title", &["guide.plain.p1"]);
     }
-    g.step(&mut out, "guide.map.title", &["guide.map.p1", "guide.map.p2", "guide.map.p3", "guide.map.p4"]);
+    g.step(
+        &mut out,
+        "guide.map.title",
+        &["guide.map.p1", "guide.map.p2", "guide.map.p5", "guide.map.p3", "guide.map.p4"],
+    );
+    g.step(&mut out, "guide.languages.title", &["guide.languages.p1", "guide.languages.p2"]);
 
-    g.section(&mut out, "guide.gospel.title", &["guide.gospel.p1"]);
-    g.step(&mut out, "guide.shareThread.title", &["guide.shareThread.p1", "guide.shareThread.p2"]);
-    g.step(&mut out, "guide.church.title", &["guide.church.p1"]);
-
-    g.section(&mut out, "guide.teach.title", &["guide.teach.p1", "guide.teach.p2"]);
-    g.step(&mut out, "guide.preach.title", &["guide.preach.p1"]);
-
-    g.section(&mut out, "guide.study.title", &["guide.study.p1", "guide.study.p2"]);
+    g.section(&mut out, "guide.study.title", &["guide.study.p1", "guide.study.p2", "guide.study.p3"]);
     g.step(&mut out, "guide.weaves.title", &["guide.weaves.p1", "guide.weaves.p2"]);
     g.step(&mut out, "guide.tags.title", &["guide.tags.p1"]);
 
     g.section(&mut out, "guide.memorize.title", &["guide.memorize.p1", "guide.memorize.p2"]);
+
+    g.section(&mut out, "guide.pray.title", &["guide.pray.p1", "guide.pray.p2", "guide.pray.p3"]);
     g.step(
         &mut out,
         "guide.activity.title",
         &["guide.activity.p1", "guide.activity.p2", "guide.activity.p3", "guide.activity.p4"],
     );
+
+    g.section(&mut out, "guide.plans.title", &["guide.plans.p1", "guide.plans.p2", "guide.plans.p3"]);
+
+    g.section(&mut out, "guide.sing.title", &["guide.sing.p1"]);
+
+    g.section(&mut out, "guide.teach.title", &["guide.teach.p1", "guide.teach.p2"]);
+    g.step(&mut out, "guide.preach.title", &["guide.preach.p1"]);
+
+    g.section(&mut out, "guide.gospel.title", &["guide.gospel.p1"]);
+    g.step(&mut out, "guide.shareThread.title", &["guide.shareThread.p1", "guide.shareThread.p2"]);
+    g.step(&mut out, "guide.church.title", &["guide.church.p1"]);
 
     g.section(&mut out, "guide.yours.title", &["guide.yours.p1", "guide.yours.p2", "guide.yours.p3"]);
 
@@ -1560,7 +1596,6 @@ fn about_body(out: &mut Vec<Block>, lang: i18n::Lang, verses: &[AboutVerse]) {
     } else {
         guide_section(out, lang, "about.text.title", &["about.text.p1"]);
     }
-    guide_section(out, lang, "about.provenance.title", &["about.provenance.p1"]);
     guide_section(out, lang, "about.covenant.title", &["about.covenant.p1"]);
 }
 

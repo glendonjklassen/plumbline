@@ -70,6 +70,8 @@ pub struct Config {
     pub verse_per_line: bool,
     pub page_turn: bool,
     pub continuous_scroll: bool,
+    pub hide_top_bar: Option<bool>,
+    pub canon_strip: Option<bool>,
     pub verse_numbers_sunday: bool,
     pub service_detection_off: bool,
     pub glow_themes: BTreeMap<String, bool>,
@@ -208,6 +210,8 @@ impl Default for Config {
             verse_per_line: false,
             page_turn: false,
             continuous_scroll: false,
+            hide_top_bar: None,
+            canon_strip: None,
             verse_numbers_sunday: false,
             service_detection_off: false,
             glow_themes: BTreeMap::new(),
@@ -269,6 +273,10 @@ struct ConfigWire {
     page_turn: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     continuous_scroll: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hide_top_bar: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    canon_strip: Option<bool>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     verse_numbers_sunday: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -486,6 +494,8 @@ impl Config {
             verse_per_line: w.verse_per_line,
             page_turn: w.page_turn,
             continuous_scroll: w.continuous_scroll,
+            hide_top_bar: w.hide_top_bar,
+            canon_strip: w.canon_strip,
             verse_numbers_sunday: w.verse_numbers_sunday,
             service_detection_off: w.service_detection_off,
             glow_themes: w.glow_themes,
@@ -579,6 +589,8 @@ impl Config {
             verse_per_line: self.verse_per_line,
             page_turn: self.page_turn,
             continuous_scroll: self.continuous_scroll,
+            hide_top_bar: self.hide_top_bar,
+            canon_strip: self.canon_strip,
             verse_numbers_sunday: self.verse_numbers_sunday,
             service_detection_off: self.service_detection_off,
             glow_themes: self.glow_themes.clone(),
@@ -783,6 +795,8 @@ mod tests {
             verse_per_line: true,
             page_turn: true,
             continuous_scroll: true,
+            hide_top_bar: Some(true),
+            canon_strip: Some(false),
             verse_numbers_sunday: true,
             service_detection_off: true,
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
@@ -1119,6 +1133,8 @@ mod tests {
         let cfg = Config {
             page_turn: true,
             continuous_scroll: true,
+            hide_top_bar: Some(true),
+            canon_strip: Some(false),
             verse_numbers_sunday: true,
             service_detection_off: true,
             glow_themes: BTreeMap::from([("nord".to_string(), true)]),
@@ -1136,6 +1152,10 @@ mod tests {
         assert!(text.contains("\"pageTurn\": true"));
         assert!(text.contains("\"continuousScroll\": true"));
         assert!(load_from(&path).0.continuous_scroll);
+        assert!(text.contains("\"hideTopBar\": true"));
+        assert_eq!(load_from(&path).0.hide_top_bar, Some(true));
+        assert!(text.contains("\"canonStrip\": false"));
+        assert_eq!(load_from(&path).0.canon_strip, Some(false));
         assert!(text.contains("\"verseNumbersSunday\": true"));
         assert!(load_from(&path).0.verse_numbers_sunday);
         assert!(text.contains("\"serviceDetectionOff\": true"));

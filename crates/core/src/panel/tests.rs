@@ -804,6 +804,16 @@ fn the_guide_is_readable_by_a_german_reader() {
 }
 
 #[test]
+fn the_guide_fills_every_label_in_every_language() {
+    for lang in crate::i18n::Lang::ALL {
+        for block in guide_blocks_in(lang) {
+            let text = text_of(&block);
+            assert!(!text.contains('{') && !text.contains('}'), "{lang:?} left a label unfilled: {text}");
+        }
+    }
+}
+
+#[test]
 fn an_empty_weave_library_says_what_to_do() {
     let f = Fake::default();
     let blocks = weaves_list(&f);

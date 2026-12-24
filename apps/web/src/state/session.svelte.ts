@@ -1783,6 +1783,14 @@ export class Session {
     void this.releaseUnusedLangs();
   }
 
+  get topBarHidden(): boolean {
+    return this.config.hideTopBar ?? this.narrow;
+  }
+
+  get canonStripShown(): boolean {
+    return this.config.canonStrip ?? !this.narrow;
+  }
+
   get maxPanes(): number {
     return this.narrow ? 1 : this.roomy ? 3 : 2;
   }
