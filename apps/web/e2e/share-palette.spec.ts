@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 const field = (card: Locator, label: string) =>
   card.locator(`label.row:has(> span:text-is("${label}"))`).locator("select");
@@ -133,6 +134,7 @@ test("a custom link carries the palette's choices and the recipient lands on the
 test("a shared language reaches BOTH the interface and the corpus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?lang=de");
+  await topBar(page);
 
   await expect(page.getByRole("navigation").getByRole("button", { name: "Lesen", exact: true })).toBeVisible({
     timeout: 90_000,

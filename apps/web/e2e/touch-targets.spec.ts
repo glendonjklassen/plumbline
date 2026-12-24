@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { settleBackground } from "./settle";
+import { topBar } from "./chrome-helpers";
 
 const PHONE = { width: 390, height: 844 };
 const FLOOR = 44;
@@ -7,6 +8,7 @@ const FLOOR = 44;
 async function boot(page: Page): Promise<void> {
   await page.setViewportSize(PHONE);
   await page.goto("/");
+  await topBar(page);
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
 }
 

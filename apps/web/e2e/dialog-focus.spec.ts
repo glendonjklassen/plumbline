@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 async function boot(page: Page): Promise<void> {
   await page.goto("/");
+  await topBar(page);
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
 }
 

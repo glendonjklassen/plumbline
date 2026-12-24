@@ -79,6 +79,24 @@ test("the bottom bar steps chapters, and a second press closes what the first op
   }
 });
 
+test("every control in the bottom bar is 44px tall, an icon 36px wide and an arrow 28px", async ({ page }) => {
+  await boot(page, PHONE);
+  const sizes = await page.locator(".bottom-nav.bar button").evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { step: el.classList.contains("step"), w: r.width, h: r.height };
+    }),
+  );
+  expect(sizes.length).toBe(9);
+  for (const b of sizes) {
+    expect(b.h).toBeGreaterThanOrEqual(43.5);
+    expect(b.w).toBeGreaterThanOrEqual(b.step ? 27.5 : 35.5);
+  }
+  const bar = await page.locator(".bottom-nav.bar").boundingBox();
+  const last = await page.locator(".bottom-nav.bar button").last().boundingBox();
+  expect(last!.x + last!.width).toBeLessThanOrEqual(bar!.x + bar!.width);
+});
+
 test("with the top bar hidden a screen carries a close mark and no bar of its own", async ({ page }) => {
   await boot(page, PHONE);
   await page.locator(".bottom-nav.bar").getByRole("button", { name: "Sing", exact: true }).click();

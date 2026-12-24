@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 async function boot(page: Page, size = { width: 1100, height: 800 }): Promise<void> {
   await page.setViewportSize(size);
   await page.goto("/");
+  await topBar(page);
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
 }
 

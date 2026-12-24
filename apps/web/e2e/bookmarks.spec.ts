@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { topBar } from "./chrome-helpers";
 
 async function boot(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1100, height: 800 });
@@ -25,6 +26,7 @@ test("a stored seating is not a chip: the bookmark is the seating itself", async
 test("several chips are visible at once, not one page at a time", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await topBar(page);
   await expect(page.locator(".subtitle")).toHaveText(/\w+ \d+/, { timeout: 90_000 });
   await page.evaluate(async () => {
     const s = (window as any).__plumbline;
