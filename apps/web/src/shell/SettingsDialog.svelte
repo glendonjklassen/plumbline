@@ -24,6 +24,8 @@
     t, rememberLangChosen, rememberOwn, dateLocale, lang } from "../lib/i18n.svelte";
 
   const s = getSession();
+  const shownRows = $derived<string[]>(s.rowsOn ? s.rowTokens : ["bible"]);
+  const rowShown = (row: string): boolean => shownRows.includes(row);
   const readingSpec = $derived(s.qs("readingSpec"));
   const nf = $derived(new Intl.NumberFormat(dateLocale()));
 
@@ -186,6 +188,10 @@
   }
   function setNum(key: "bodySize" | "sideMargin" | "lineSpacing", v: number): void {
     s.config[key] = v;
+    s.saveConfig();
+  }
+  function setRowSize(key: "greekSize" | "romanSize", percent: number): void {
+    s.config[key] = percent;
     s.saveConfig();
   }
   async function defaultStyle(): Promise<void> {
@@ -899,6 +905,81 @@
           }}
         />
       </label>
+      <hr />
+      <p class="label">{t("settings.rows")}</p>
+      <p class="desc-note">{t("settings.rowsDesc")}</p>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.rowBible")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-row="bible"
+          checked={rowShown("bible")}
+          disabled={rowShown("bible") && shownRows.length === 1}
+          onchange={() => s.setRow("bible", !rowShown("bible"))}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.rowGreek")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-row="greek"
+          checked={rowShown("greek")}
+          disabled={rowShown("greek") && shownRows.length === 1}
+          onchange={() => s.setRow("greek", !rowShown("greek"))}
+        />
+      </label>
+      <label class="toggle">
+        <span class="body">
+          <span class="name">{t("settings.rowRoman")}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-row="roman"
+          checked={rowShown("roman")}
+          disabled={rowShown("roman") && shownRows.length === 1}
+          onchange={() => s.setRow("roman", !rowShown("roman"))}
+        />
+      </label>
+      {#if rowShown("greek") && s.rowsOn}
+        <p class="label">{t("settings.rowGreekSize")}</p>
+        <input
+          type="range"
+          data-row-size="greek"
+          min={readingSpec?.smallestRowPercent ?? 100}
+          max="100"
+          step={readingSpec?.rowPercentStep ?? 1}
+          value={s.config.greekSize || (readingSpec?.defaultRowPercent ?? 100)}
+          oninput={(e) => setRowSize("greekSize", Number((e.target as HTMLInputElement).value))}
+        />
+      {/if}
+      {#if rowShown("roman") && s.rowsOn}
+        <p class="label">{t("settings.rowRomanSize")}</p>
+        <input
+          type="range"
+          data-row-size="roman"
+          min={readingSpec?.smallestRowPercent ?? 100}
+          max="100"
+          step={readingSpec?.rowPercentStep ?? 1}
+          value={s.config.romanSize || (readingSpec?.defaultRowPercent ?? 100)}
+          oninput={(e) => setRowSize("romanSize", Number((e.target as HTMLInputElement).value))}
+        />
+      {/if}
+      {#if s.rowsOn}
+        <p class="desc-note" data-rows-guide>
+          {t("settings.rowsGuide")}
+          <button
+            class="inline-link"
+            onclick={() => {
+              s.showSettings = false;
+              s.panel = { kind: "guide" };
+            }}>{t("settings.rowsGuideOpen")}</button>
+        </p>
+      {/if}
+      <hr />
       <label class="toggle">
         <span class="body">
           <span class="name">{t("settings.addedItalics")}</span>
@@ -1719,6 +1800,15 @@
       width: 100%;
       animation: none;
     }
+  }
+  .inline-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--gold, #7d632c);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .desc-note.err {
     color: var(--disputed, #9b3b2f);

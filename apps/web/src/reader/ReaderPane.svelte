@@ -24,9 +24,19 @@
   import { untrack } from "svelte";
   import { getSession } from "../state/session.svelte";
   import { dayStamp } from "../engine/StudyEngine";
-  import { hitTest, MARGIN, paintChapter, verseExtents, type LayoutItem, type PaintOverlays } from "./paint";
+  import {
+    hitTest,
+    MARGIN,
+    paintChapter,
+    verseExtents,
+    verseNumberAt,
+    type LayoutItem,
+    type PaintOverlays,
+    type WordMatch,
+  } from "./paint";
   import { languages, t } from "../lib/i18n.svelte";
   import { isOwnChoice } from "../engine/ownBible";
+  import { takeTapAgainHint } from "./tapAgainHint";
 
   const MAX_COLUMN = 720;
   const PAGE_TURN_MARGIN = 44;
@@ -34,9 +44,10 @@
   interface Props {
     paneIdx: number;
     onWordStudy?: (refKey: string, tokenIndex: number, lang?: string) => void;
+    onCodeStudy?: (code: string) => void;
     overlays?: PaintOverlays;
   }
-  let { paneIdx, onWordStudy, overlays = {} }: Props = $props();
+  let { paneIdx, onWordStudy, onCodeStudy, overlays = {} }: Props = $props();
 
   const s = getSession();
   const pane = $derived(s.panes[paneIdx]);
@@ -50,6 +61,9 @@
     items: LayoutItem[];
     height: number;
     rtl?: boolean;
+    markScale?: number;
+    greekScale?: number;
+    romanScale?: number;
   }
   interface Segment {
     readonly chapter: number;
@@ -57,11 +71,23 @@
     readonly height: number;
     readonly top: number;
     readonly lastLineTop: number;
+    readonly markScale?: number;
+    readonly greekScale?: number;
+    readonly romanScale?: number;
   }
   function segment(chapter: number, raw: Laid, top: number): Segment {
     let lastLineTop = 0;
     for (const it of raw.items) if (it.kind === "word" && it.y > lastLineTop) lastLineTop = it.y;
-    return { chapter, items: raw.items, height: raw.height, top, lastLineTop: lastLineTop || raw.height };
+    return {
+      chapter,
+      items: raw.items,
+      height: raw.height,
+      top,
+      lastLineTop: lastLineTop || raw.height,
+      markScale: raw.markScale,
+      greekScale: raw.greekScale,
+      romanScale: raw.romanScale,
+    };
   }
 
   let segs = $state.raw<readonly Segment[]>([]);
@@ -157,6 +183,21 @@
 
   const shownWeaveDots = $derived(s.config.weaveDotsOff === true ? undefined : weaveDots);
 
+  const rows = $derived(s.originalReady ? s.rowTokens.join(",") : "");
+  const bibleRow = $derived(!rows || s.rowTokens.includes("bible"));
+  let marked = $state<{ chapter: number; verse: number } | null>(null);
+  let match = $state.raw<(WordMatch & { chapter: number; word: string }) | null>(null);
+  $effect(() => {
+    if (s.rowsOn) s.ensureOriginal();
+  });
+  $effect(() => {
+    void pane.book;
+    void pane.lang;
+    void rows;
+    marked = null;
+    match = null;
+  });
+
   const layoutCfg = $derived({
     font: fontPx,
     width: columnWidth,
@@ -165,7 +206,14 @@
     verseNumbers,
     chapterLabel: continuous,
     lang: pane.lang,
+    rows,
+    greekSize: rows ? (s.config.greekSize ?? 0) : 0,
+    romanSize: rows ? (s.config.romanSize ?? 0) : 0,
   });
+  type LayoutAsk = typeof layoutCfg & { marked: number };
+  function askFor(cfg: typeof layoutCfg, chapter: number): LayoutAsk {
+    return { ...cfg, marked: marked?.chapter === chapter ? marked.verse : 0 };
+  }
 
   const SCROLL_IDLE_MS = 140;
   let gen = 0;
@@ -185,7 +233,7 @@
     if (!pane || cssW <= 0) return;
     if (pane.lang && (pane.langLoading || pane.langError)) return;
     const cfg = layoutCfg;
-    const cfgKey = `${s.layoutEpoch}|${Object.values(cfg).join("|")}`;
+    const cfgKey = `${s.layoutEpoch}|${Object.values(cfg).join("|")}|${marked?.chapter ?? 0}:${marked?.verse ?? 0}`;
     const place = `${pane.book} ${pane.lang ?? ""}`;
     const nav = continuous ? (pane.nav ?? 0) : 0;
     const { book, chapter } = pane;
@@ -211,7 +259,7 @@
       resizeProbe.requests++;
       if (resizeProbe.firstRequestTimerFires === null)
         resizeProbe.firstRequestTimerFires = resizeProbe.timerFires;
-      void s.rpc.layout(book, chapter, cfg).then((raw: Laid | null) => {
+      void s.rpc.layout(book, chapter, askFor(cfg, chapter)).then((raw: Laid | null) => {
         if (seq !== gen) return;
         anchorPending = false;
         if (!raw) return;
@@ -251,7 +299,7 @@
 
   function fetchNeighbour(chapter: number, dir: -1 | 1): void {
     const seq = gen;
-    void s.rpc.layout(pane.book, chapter, layoutCfg).then((raw: Laid | null) => {
+    void s.rpc.layout(pane.book, chapter, askFor(layoutCfg, chapter)).then((raw: Laid | null) => {
       if (seq !== gen) return;
       if (dir > 0) {
         loadingNext = false;
@@ -301,6 +349,7 @@
     const verses: { n: number; text: string }[] = [];
     let cur: { n: number; text: string } | null = null;
     for (const it of items) {
+      if (it.kind === "mark" || it.row === "roman" || (it.row && bibleRow)) continue;
       if (it.kind === "verseNumber") {
         if (it.verseNumber === null) continue;
         cur = { n: it.verseNumber, text: "" };
@@ -320,7 +369,7 @@
     const count = s.chapterCount(book);
     prefetchTimer = setTimeout(() => {
       for (const c of [chapter + 1, chapter - 1])
-        if (c >= 1 && (count === 0 || c <= count)) void s.rpc.prefetch(book, c, cfg);
+        if (c >= 1 && (count === 0 || c <= count)) void s.rpc.prefetch(book, c, askFor(cfg, c));
     }, 400);
   }
 
@@ -407,7 +456,7 @@
       let first = 0;
       let last = 0;
       for (const it of g.items) {
-        if (it.kind !== "word" || g.top + it.y + it.h > bottom) continue;
+        if (it.kind !== "word" || (it.row && bibleRow) || g.top + it.y + it.h > bottom) continue;
         const v = it.verse ? Number(it.verse.slice(it.verse.lastIndexOf(":") + 1)) : 0;
         if (v > deepest) deepest = v;
         if (!v || g.top + it.y < top) continue;
@@ -474,6 +523,7 @@
     void pane.targetVerse;
     void targetChapter;
     void addedItalics;
+    void match;
     untrack(clampScroll);
     cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(draw);
@@ -507,8 +557,9 @@
       paintChapter(
         ctx,
         g.items,
-        { ...opts, scrollY: pane.scrollY - g.top, keepPaper: i > 0 },
+        { ...opts, scrollY: pane.scrollY - g.top, keepPaper: i > 0, markScale: g.markScale, greekScale: g.greekScale, romanScale: g.romanScale },
         {
+          match: match?.chapter === g.chapter ? match : null,
           bandVerse: g.chapter === targetChapter ? pane.targetVerse : null,
           weaveDotVerses: shownWeaveDots?.get(g.chapter),
           noteVerses: noteVerses.get(g.chapter),
@@ -693,8 +744,28 @@
       if (refKey) void s.conceptStudyTagVerse(refKey);
       return;
     }
-    const hit = hitAt(e);
-    if (hit?.tokenIndex != null) onWordStudy?.(hit.verse, hit.tokenIndex, pane.lang);
+    const { x, y, seg } = pointIn(e);
+    const hit = seg ? hitTest(seg.items, x, y) : null;
+    if (!rows || !seg) {
+      if (hit?.tokenIndex != null) onWordStudy?.(hit.verse, hit.tokenIndex, pane.lang);
+      return;
+    }
+    if (!hit) {
+      match = null;
+      const verse = verseNumberAt(seg.items, x, y, fontPx * 0.6);
+      if (verse !== null)
+        marked = marked?.chapter === seg.chapter && marked.verse === verse ? null : { chapter: seg.chapter, verse };
+      return;
+    }
+    const word = `${hit.verse}|${hit.row ?? ""}|${hit.tokenIndex}`;
+    if (hit.links.length && match?.word !== word) {
+      const verse = Number(hit.verse.slice(hit.verse.lastIndexOf(":") + 1));
+      match = { chapter: seg.chapter, verse, links: new Set(hit.links), word };
+      if (takeTapAgainHint()) s.showToast(t("reader.tapAgain"));
+      return;
+    }
+    if (!hit.row) onWordStudy?.(hit.verse, hit.tokenIndex, pane.lang);
+    else if (hit.strongs.length) onCodeStudy?.(hit.strongs[0]);
   }
   function onClick(e: MouseEvent): void {
     if (suppressClick) {

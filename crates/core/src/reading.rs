@@ -59,6 +59,12 @@ pub struct Spec {
     pub tick_seconds: f32,
     #[serde(rename = "idleSeconds")]
     pub idle_seconds: f32,
+    #[serde(rename = "smallestRowPercent")]
+    pub smallest_row_percent: u32,
+    #[serde(rename = "rowPercentStep")]
+    pub row_percent_step: u32,
+    #[serde(rename = "defaultRowPercent")]
+    pub default_row_percent: u32,
 }
 
 pub fn spec(words_per_minute: f32) -> Spec {
@@ -73,6 +79,9 @@ pub fn spec(words_per_minute: f32) -> Spec {
         grace_seconds: GRACE_SECONDS,
         tick_seconds: TICK_SECONDS,
         idle_seconds: IDLE_SECONDS,
+        smallest_row_percent: crate::rows::SMALLEST_ROW_PERCENT,
+        row_percent_step: crate::rows::ROW_PERCENT_STEP,
+        default_row_percent: crate::rows::DEFAULT_ROW_PERCENT,
     }
 }
 

@@ -77,15 +77,56 @@ guidance lives.
   (`notesSource: "hand"`) is.
 - The plain-English overlay (AKJV) is a delta over the KJV's tokens, a reading
   aid only: it never reaches a memory card, Present, or copied text.
-- A language without the stock gospel thread in its own language is a
-  preview (`i18n::Lang::is_preview`): its picker row ends "· Preview", and one
-  line under the list says what that means.
+- A language is a preview (`i18n::Lang::is_preview`) when it lacks the stock
+  gospel thread in its own language, or when its Bible carries no Strong's
+  numbers (`LangSpec.tagged`, held to the shipped text by a test). Its picker
+  row ends "· Preview", and one line under the list says what that means.
 - A language with no Bible of its own is menus only
   (`i18n::Lang::is_menus_only`, a row with no corpus): its picker row ends
   "· Menus only" instead. Choosing it asks the reader to add their own Bible,
   with the steps in that language, and offers the King James Bible as the
   other way on. It is never offered as a pane's Bible or as the language of a
   shared link, and it asks for no pack of its own.
+
+### The Greek New Testament
+
+- The reader can show the Greek New Testament with each verse
+  (`config.rows`, Settings › Reading, off until the reader turns it on). The
+  rows are the pane's Bible, the Greek and the Greek in Latin letters, in any
+  combination with at least one on (`rows::RowSet`). An absent or Bible-only
+  `rows` is the plain page.
+- The Greek is Scrivener's 1894 Textus Receptus, as printed: its own words,
+  accents and word order. No critical text and no other edition is shipped.
+  Nothing in either text is reordered to match the other.
+- Each verse is a block (`layout::rows`): the Greek, each word's Latin
+  letters directly under it, then the Bible as its own paragraph. A chapter
+  the Greek does not hold is the plain page, and a verse it does not hold
+  shows its Bible alone.
+- The Latin letters give the sound of Greek as it is spoken today
+  (`greek::romanise`), never the Erasmian sound a seminary teaches. A word
+  card keeps the spelling its dictionary entry has, and the two may differ.
+- Words are matched by Strong's number when the page is laid out
+  (`rows::pair`), so any tagged Bible is matched, the reader's own included.
+  A form's own number and its lemma's number are treated as one
+  (`rows::FORMS`). A Bible without Strong's numbers shows the rows with no
+  matching.
+- The Greek and its Latin letters each have a size (`config.greekSize`,
+  `config.romanSize`), a percentage of the Bible's size from 50 to 100
+  (`rows::row_percent`). Absent is 75. Each slider is shown only while
+  its row is on.
+- The match is shown only when asked for. A tap on a word marks its partners;
+  a second tap on that word opens its card. A tap on a verse number numbers
+  that verse's Greek words, and each Bible word carries its partner's number.
+  No colour or line is drawn until then. The first two matches after each
+  open of the app say "Tap again for word study" in a toast
+  (`reader/tapAgainHint.ts`). The count is not stored.
+- The Guide gains a section on the Greek alphabet while the rows are on, and
+  Settings says so beside the switches. That section is English in every
+  language (`i18n::ENGLISH_ONLY`).
+- Reading time counts the words of the pane's Bible, with or without the
+  rows.
+- The Greek is its own corpus file in the pack, role `corpus:grc`
+  (`original::ORIGINALS`), opened as an engine of its own beside the pane's.
 
 ### The reader's own Bible
 
@@ -473,6 +514,9 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
 - **own Bible**: `own.json` is `plumbline-own-bible-v1`, the module's name,
   books, versification and the verses printed under another number; its text
   is a corpus cache stamped `own-tok1`.
+- **`tr1894.jsonl`** is the Greek New Testament in the corpus format, stamped
+  `tr1894-tok1`. A word carries its Strong's number, and its form's own number
+  after it where the King James tagging uses one.
 - Every shipped corpus sits at the KJV's verse addresses, so `refKey` means
   one verse in all of them. A tradition's own numbering is only annotated
   (`core::versification`).

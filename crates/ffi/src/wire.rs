@@ -16,7 +16,7 @@ use plumbline_core::tag::{LoadedTag, TagTarget};
 use plumbline_core::theme::ThemeChoice;
 use plumbline_core::thread::LoadedThread;
 use plumbline_core::weave::LoadedWeave;
-use plumbline_layout::{DisplayList, Hit, ItemKind};
+use plumbline_layout::{DisplayList, Hit, ItemKind, Row};
 
 #[derive(Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -84,6 +84,15 @@ pub struct WireDisplayList {
     pub width: f32,
     pub height: f32,
     pub rtl: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub mark_scale: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub greek_scale: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub roman_scale: Option<f32>,
     pub items: Vec<WireItem>,
 }
 
@@ -103,6 +112,15 @@ pub struct WireItem {
     pub verse_number: Option<u16>,
     pub flags: u32,
     pub strongs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub row: Option<&'static str>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<u16>,
+}
+
+fn row_to_wire(row: Row) -> Option<&'static str> {
+    (row != Row::Bible).then(|| row.token())
 }
 
 pub fn display_list_to_wire(dl: &DisplayList) -> WireDisplayList {
@@ -115,6 +133,7 @@ pub fn display_list_to_wire(dl: &DisplayList) -> WireDisplayList {
                 ItemKind::Word { verse, token_index } => {
                     ("word", Some(verse.ref_key()), Some(verse.display()), Some(*token_index), None)
                 }
+                ItemKind::Mark { verse } => ("mark", Some(verse.ref_key()), None, None, None),
             };
             WireItem {
                 x: it.x,
@@ -129,10 +148,20 @@ pub fn display_list_to_wire(dl: &DisplayList) -> WireDisplayList {
                 verse_number,
                 flags: it.flags,
                 strongs: it.strongs.clone(),
+                row: row_to_wire(it.row),
+                links: it.links.clone(),
             }
         })
         .collect();
-    WireDisplayList { width: dl.width, height: dl.height, rtl: dl.rtl, items }
+    WireDisplayList {
+        width: dl.width,
+        height: dl.height,
+        rtl: dl.rtl,
+        mark_scale: (dl.mark_scale > 0.0).then_some(dl.mark_scale),
+        greek_scale: (dl.mark_scale > 0.0 && dl.original_scale != 1.0).then_some(dl.original_scale),
+        roman_scale: (dl.mark_scale > 0.0 && dl.roman_scale != 1.0).then_some(dl.roman_scale),
+        items,
+    }
 }
 
 #[derive(Serialize)]
@@ -143,6 +172,11 @@ pub struct WireHit {
     pub display: String,
     pub token_index: u32,
     pub strongs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub row: Option<&'static str>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<u16>,
 }
 
 pub fn hit_to_wire(h: &Hit) -> WireHit {
@@ -151,6 +185,8 @@ pub fn hit_to_wire(h: &Hit) -> WireHit {
         display: h.verse.display(),
         token_index: h.token_index,
         strongs: h.strongs.clone(),
+        row: row_to_wire(h.row),
+        links: h.links.clone(),
     }
 }
 
@@ -997,6 +1033,14 @@ pub struct WireConfigState {
     pub page_turn: bool,
     #[serde(default)]
     pub continuous_scroll: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub greek_size: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub roman_size: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide_top_bar: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1187,6 +1231,9 @@ pub fn config_to_wire(cfg: &Config, first_run: bool) -> WireConfigState {
         verse_per_line: cfg.verse_per_line,
         page_turn: cfg.page_turn,
         continuous_scroll: cfg.continuous_scroll,
+        rows: cfg.rows.clone(),
+        greek_size: Some(cfg.greek_size).filter(|n| *n > 0),
+        roman_size: Some(cfg.roman_size).filter(|n| *n > 0),
         hide_top_bar: cfg.hide_top_bar,
         canon_strip: cfg.canon_strip,
         verse_numbers_sunday: cfg.verse_numbers_sunday,
@@ -1278,6 +1325,9 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
         verse_per_line: w.verse_per_line,
         page_turn: w.page_turn,
         continuous_scroll: w.continuous_scroll,
+        rows: plumbline_core::config::clean_rows(&w.rows),
+        greek_size: plumbline_core::rows::stored_row_percent(w.greek_size.unwrap_or(0)),
+        roman_size: plumbline_core::rows::stored_row_percent(w.roman_size.unwrap_or(0)),
         hide_top_bar: w.hide_top_bar,
         canon_strip: w.canon_strip,
         verse_numbers_sunday: w.verse_numbers_sunday,

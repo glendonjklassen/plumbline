@@ -1,0 +1,96 @@
+import { expect, test, type Page } from "@playwright/test";
+
+interface Item {
+  kind: string;
+  text: string;
+  verse: string | null;
+  row?: string;
+  links?: number[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+async function boot(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 420, height: 860 });
+  await page.goto("/");
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.pane .mirror p[data-verse="16"]')).toHaveCount(1, { timeout: 90_000 });
+}
+
+function painted(page: Page): Promise<Item[]> {
+  return page.evaluate(() => [...((globalThis as any).__plumblinePaint?.items?.deref() ?? [])]);
+}
+
+async function openReading(page: Page) {
+  await page.getByLabel("Menu").click();
+  await page.locator(".menu").getByRole("button", { name: "Settings" }).click();
+  const dialog = page.locator('[data-surface="settings"]');
+  await dialog.locator('[data-settings-open="reading"]').click();
+  return dialog;
+}
+
+test("the Greek is off until it is switched on, then sits with each verse and matches on a tap", async ({ page }) => {
+  await boot(page);
+  expect((await painted(page)).some((it) => it.row)).toBe(false);
+
+  const dialog = await openReading(page);
+  await expect(dialog.locator("[data-row-size]")).toHaveCount(0);
+  await expect(dialog.locator("[data-rows-guide]")).toHaveCount(0);
+  await dialog.locator('[data-row="greek"]').check();
+  await dialog.locator('[data-row="roman"]').check();
+  await expect(dialog.locator("[data-row-size]")).toHaveCount(2);
+  await expect(dialog.locator('[data-row-size="greek"]')).toHaveValue("75");
+  await expect(dialog.locator("[data-rows-guide]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+  const items = await painted(page);
+  const of = (row: string | undefined, text: string) =>
+    items.find((it) => it.kind === "word" && it.row === row && it.verse === "John 3:16" && it.text === text);
+  const greek = of("greek", "ἠγάπησεν");
+  const said = of("roman", "ighápisen");
+  const loved = of(undefined, "loved");
+  expect(greek && said && loved).toBeTruthy();
+  expect(said!.x).toBe(greek!.x);
+  expect(said!.y).toBeGreaterThan(greek!.y);
+  expect(loved!.y).toBeGreaterThan(said!.y);
+  expect(loved!.links).toEqual(greek!.links);
+  expect(greek!.h).toBeLessThan(loved!.h);
+  expect(items.some((it) => it.kind === "mark")).toBe(false);
+  await expect(page.locator('.pane .mirror p[data-verse="16"]')).toContainText("For God so loved the world");
+  await expect(page.locator('.pane .mirror p[data-verse="16"]')).not.toContainText("ἠγάπησεν");
+
+  const first = items.find((it) => it.kind === "word" && it.row === "greek" && it.links?.length)!;
+  const box = (await page.locator(".pane canvas").first().boundingBox())!;
+  const origin = await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    return { scrollY: s.panes[0].scrollY as number };
+  });
+  const left = box.x + (await marginX(page)) + first.x;
+  await page.mouse.click(left + first.w / 2, box.y + 28 + first.y - origin.scrollY + first.h / 2);
+  await expect(page.getByText("Tap again for word study")).toBeVisible();
+});
+
+async function marginX(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    const canvas = document.querySelector(".pane canvas") as HTMLCanvasElement;
+    const width = canvas.clientWidth;
+    const side = Math.max(Number(s.config.sideMargin ?? 28), s.config.pageTurn ? 44 : 0);
+    const column = Math.max(120, Math.min(width - 2 * side, 720));
+    return Math.max(side, (width - column) / 2);
+  });
+}
+
+test("a chapter the Greek does not hold is the plain page", async ({ page }) => {
+  await boot(page);
+  const dialog = await openReading(page);
+  await dialog.locator('[data-row="greek"]').check();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+  await page.evaluate(() => (window as any).__plumbline.navigate(0, "Gen", 1));
+  await expect(page.locator('.pane .mirror p[data-verse="1"]')).toContainText("In the beginning", { timeout: 30_000 });
+  await expect.poll(async () => (await painted(page)).some((it) => it.row)).toBe(false);
+});

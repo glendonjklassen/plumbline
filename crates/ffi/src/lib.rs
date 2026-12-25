@@ -614,6 +614,40 @@ pub unsafe extern "C" fn plumbline_engine_open_lang(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_open_original(
+    home: *const c_char,
+    code: *const c_char,
+    out_err: *mut *mut c_char,
+) -> *mut PlumblineEngine {
+    guard(ptr::null_mut(), || {
+        if !out_err.is_null() {
+            *out_err = ptr::null_mut();
+        }
+        let (Some(home), Some(code)) = (opt_str(home), opt_str(code)) else {
+            set_err(out_err, "home path or code is null or not valid UTF-8".into());
+            return ptr::null_mut();
+        };
+        let Some(spec) = plumbline_core::original::original(code) else {
+            set_err(out_err, format!("this build does not ship the original text `{code}`"));
+            return ptr::null_mut();
+        };
+        match corpus::load_corpus(PathBuf::from(home).join("data").join(spec.corpus.file)) {
+            Ok(c) if c.tokenization_version() == spec.corpus.tokenization => {
+                Box::into_raw(Box::new(PlumblineEngine::new(c, None, Some(PathBuf::from(home)))))
+            }
+            Ok(_) => {
+                set_err(out_err, format!("the file for `{code}` holds another text"));
+                ptr::null_mut()
+            }
+            Err(e) => {
+                set_err(out_err, e.to_string());
+                ptr::null_mut()
+            }
+        }
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_open_from_bytes(
     kjv_ptr: *const u8,
     kjv_len: usize,
@@ -790,6 +824,67 @@ pub unsafe extern "C" fn plumbline_engine_akjv_token_json(
     })
 }
 
+struct LayoutAsk<'a> {
+    book: &'a str,
+    chapter: u32,
+    cfg: PlumblineLayoutConfig,
+    rows: plumbline_core::rows::RowSet,
+    marked: Option<u16>,
+    greek_percent: u32,
+    roman_percent: u32,
+}
+
+fn lay_out(
+    engine: &PlumblineEngine,
+    original: Option<&PlumblineEngine>,
+    ask: &LayoutAsk,
+    shell: &FfiMeasure,
+) -> *mut PlumblineDisplayList {
+    let Ok(chapter) = u16::try_from(ask.chapter) else {
+        return ptr::null_mut();
+    };
+    let verses = engine.corpus.chapter_verses(ask.book, chapter);
+    if verses.is_empty() {
+        return ptr::null_mut();
+    }
+    let overlaid: Vec<plumbline_core::corpus::Verse>;
+    let verses = match engine.akjv_view() {
+        Some(a) => {
+            overlaid = verses.iter().map(|v| a.overlay_verse(v).unwrap_or_else(|| v.clone())).collect();
+            &overlaid[..]
+        }
+        None => verses,
+    };
+    let m = Memoized::new(&engine.measure_memo, font_identity(&ask.cfg), shell);
+    let mut layout = LayoutConfig::from(ask.cfg);
+    let (rtl, unspaced) = engine.text_traits();
+    layout.rtl = rtl;
+    if unspaced {
+        layout.space_width = 0.0;
+    }
+    let theirs: &[plumbline_core::corpus::Verse] = match original {
+        Some(o) if !ask.rows.is_plain() => o.corpus.chapter_verses(ask.book, chapter),
+        _ => &[],
+    };
+    let dl = if theirs.is_empty() {
+        layout_chapter(verses, &m, &layout)
+    } else {
+        let stacked: Vec<plumbline_layout::RowVerse> = verses
+            .iter()
+            .map(|b| plumbline_layout::RowVerse { bible: b, original: theirs.iter().find(|o| o.verse == b.verse) })
+            .collect();
+        let rows = plumbline_layout::RowsConfig {
+            rows: ask.rows,
+            marked: ask.marked,
+            word_space: ask.cfg.space_width,
+            original_scale: plumbline_core::rows::row_scale(ask.greek_percent),
+            roman_scale: plumbline_core::rows::row_scale(ask.roman_percent),
+        };
+        plumbline_layout::layout_rows(&stacked, &m, &layout, &rows)
+    };
+    Box::into_raw(Box::new(PlumblineDisplayList { inner: dl }))
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_layout_chapter(
     engine: *const PlumblineEngine,
@@ -803,31 +898,47 @@ pub unsafe extern "C" fn plumbline_engine_layout_chapter(
         let (Some(engine), Some(book), Some(measure)) = (engine.as_ref(), opt_str(book), measure) else {
             return ptr::null_mut();
         };
-        let Ok(chapter) = u16::try_from(chapter) else {
+        let ask = LayoutAsk {
+            book,
+            chapter,
+            cfg,
+            rows: plumbline_core::rows::RowSet::PLAIN,
+            marked: None,
+            greek_percent: 0,
+            roman_percent: 0,
+        };
+        lay_out(engine, None, &ask, &FfiMeasure { f: measure, ctx: measure_ctx })
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_layout_rows(
+    engine: *const PlumblineEngine,
+    original: *const PlumblineEngine,
+    book: *const c_char,
+    chapter: u32,
+    cfg: PlumblineLayoutConfig,
+    rows: *const c_char,
+    marked_verse: u32,
+    measure: PlumblineMeasureFn,
+    measure_ctx: *mut c_void,
+    greek_percent: u32,
+    roman_percent: u32,
+) -> *mut PlumblineDisplayList {
+    guard(ptr::null_mut(), || {
+        let (Some(engine), Some(book), Some(measure)) = (engine.as_ref(), opt_str(book), measure) else {
             return ptr::null_mut();
         };
-        let verses = engine.corpus.chapter_verses(book, chapter);
-        if verses.is_empty() {
-            return ptr::null_mut();
-        }
-        let shell = FfiMeasure { f: measure, ctx: measure_ctx };
-        let overlaid: Vec<plumbline_core::corpus::Verse>;
-        let verses = match engine.akjv_view() {
-            Some(a) => {
-                overlaid = verses.iter().map(|v| a.overlay_verse(v).unwrap_or_else(|| v.clone())).collect();
-                &overlaid[..]
-            }
-            None => verses,
+        let ask = LayoutAsk {
+            book,
+            chapter,
+            cfg,
+            rows: plumbline_core::rows::RowSet::parse(opt_str(rows).unwrap_or("")),
+            marked: u16::try_from(marked_verse).ok().filter(|v| *v > 0),
+            greek_percent,
+            roman_percent,
         };
-        let m = Memoized::new(&engine.measure_memo, font_identity(&cfg), &shell);
-        let mut layout = LayoutConfig::from(cfg);
-        let (rtl, unspaced) = engine.text_traits();
-        layout.rtl = rtl;
-        if unspaced {
-            layout.space_width = 0.0;
-        }
-        let dl = layout_chapter(verses, &m, &layout);
-        Box::into_raw(Box::new(PlumblineDisplayList { inner: dl }))
+        lay_out(engine, original.as_ref(), &ask, &FfiMeasure { f: measure, ctx: measure_ctx })
     })
 }
 
@@ -2666,8 +2777,11 @@ pub unsafe extern "C" fn plumbline_engine_load_core_data(engine: *const Plumblin
 }
 
 #[no_mangle]
-pub extern "C" fn plumbline_panel_guide_blocks_json() -> *mut c_char {
-    guard(ptr::null_mut(), || out_json(&wire::blocks_to_wire(panel::guide_blocks())))
+pub unsafe extern "C" fn plumbline_panel_guide_blocks_json(rows: *const c_char) -> *mut c_char {
+    guard(ptr::null_mut(), || {
+        let rows = plumbline_core::rows::RowSet::parse(opt_str(rows).unwrap_or(""));
+        out_json(&wire::blocks_to_wire(panel::guide_blocks(rows)))
+    })
 }
 
 #[no_mangle]

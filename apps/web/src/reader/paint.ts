@@ -14,13 +14,26 @@ export interface LayoutItem {
   readonly w: number;
   readonly h: number;
   readonly text: string;
-  readonly kind: "verseNumber" | "word";
+  readonly kind: "verseNumber" | "word" | "mark";
   readonly verse: string | null;
   readonly verseDisplay: string | null;
   readonly tokenIndex: number | null;
   readonly verseNumber: number | null;
   readonly flags: number;
   readonly strongs: readonly string[];
+  readonly row?: "greek" | "roman";
+  readonly links?: readonly number[];
+}
+
+export interface WordMatch {
+  readonly verse: number;
+  readonly links: ReadonlySet<number>;
+}
+
+export function matches(it: LayoutItem, match: WordMatch | null | undefined): boolean {
+  if (!match || it.kind !== "word" || !it.links?.length) return false;
+  if (itemVerse(it) !== match.verse) return false;
+  return it.links.some((n) => match.links.has(n));
 }
 
 export interface PaintOverlays {
@@ -29,6 +42,7 @@ export interface PaintOverlays {
   weaveDotVerses?: Set<number>;
   noteVerses?: Set<number>;
   glowVerses?: Map<number, string | null>;
+  match?: WordMatch | null;
 }
 
 export interface PaintOpts {
@@ -43,6 +57,9 @@ export interface PaintOpts {
   glowStrong?: boolean;
   rtl?: boolean;
   keepPaper?: boolean;
+  markScale?: number;
+  greekScale?: number;
+  romanScale?: number;
 }
 
 export function itemVerse(it: LayoutItem): number | null {
@@ -58,11 +75,25 @@ export function hitTest(
   items: readonly LayoutItem[],
   x: number,
   y: number,
-): { verse: string; tokenIndex: number; strongs: readonly string[] } | null {
+): {
+  verse: string;
+  tokenIndex: number;
+  strongs: readonly string[];
+  row?: "greek" | "roman";
+  links: readonly number[];
+} | null {
   for (const it of items) {
     if (it.kind !== "word" || it.verse == null || it.tokenIndex == null) continue;
     if (x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h)
-      return { verse: it.verse, tokenIndex: it.tokenIndex, strongs: it.strongs ?? [] };
+      return { verse: it.verse, tokenIndex: it.tokenIndex, strongs: it.strongs ?? [], row: it.row, links: it.links ?? [] };
+  }
+  return null;
+}
+
+export function verseNumberAt(items: readonly LayoutItem[], x: number, y: number, reach: number): number | null {
+  for (const it of items) {
+    if (it.kind !== "verseNumber" || it.verseNumber === null) continue;
+    if (x >= it.x - reach && x <= it.x + it.w + reach && y >= it.y && y <= it.y + it.h) return it.verseNumber;
   }
   return null;
 }
@@ -195,6 +226,12 @@ export function paintChapter(
   const italicFont =
     readerFontHasItalic() && o.addedItalics !== false ? `italic ${fontPx}px ${family}` : bodyFont;
   const boldFont = `bold ${fontPx}px ${family}`;
+  const markFont = `${fontPx * (o.markScale ?? 1)}px ${family}`;
+  const baseDirection: CanvasDirection = o.rtl ? "rtl" : "ltr";
+  const rowFonts = {
+    greek: `${fontPx * (o.greekScale ?? 1)}px ${family}`,
+    roman: `${fontPx * (o.romanScale ?? 1)}px ${family}`,
+  };
   const themeGlow = p.glow === true;
   const litVerses = ov.glowVerses?.size ? ov.glowVerses : null;
   const anyGlow = themeGlow || litVerses !== null;
@@ -227,7 +264,28 @@ export function paintChapter(
       halo(false);
       continue;
     }
-    if (it.flags & FLAG_ADDED) {
+    if (it.kind === "mark") {
+      ctx.direction = "ltr";
+      ctx.font = markFont;
+      ctx.fillStyle = gold;
+      ctx.fillText(it.text, x, y);
+      ctx.direction = baseDirection;
+      continue;
+    }
+    ctx.direction = it.row ? "ltr" : baseDirection;
+    const matched = matches(it, ov.match);
+    if (matched) {
+      ctx.fillStyle = withAlpha(gold, 0.26);
+      const scale = it.row === "greek" ? (o.greekScale ?? 1) : it.row === "roman" ? (o.romanScale ?? 1) : 1;
+      ctx.fillRect(x - 2, y - 1, it.w + 4, fontPx * scale * 1.2 + 2);
+    }
+    if (it.row === "roman") {
+      ctx.font = rowFonts.roman;
+      ctx.fillStyle = p.added ?? "#6b6862";
+    } else if (it.row === "greek") {
+      ctx.font = rowFonts.greek;
+      ctx.fillStyle = p.ink ?? "#211f1a";
+    } else if (it.flags & FLAG_ADDED) {
       ctx.font = italicFont;
       ctx.fillStyle = p.added ?? "#6b6862";
     } else if (it.flags & FLAG_DIVINE) {

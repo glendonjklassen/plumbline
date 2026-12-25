@@ -4,7 +4,9 @@ use std::sync::OnceLock;
 pub const TOKENIZATION_VERSION: &str = "kjv1769-tok2";
 
 pub fn tokenization_is_ours(tok: &str) -> bool {
-    tok == crate::sword::OWN_TOKENIZATION || crate::i18n::Lang::ALL.iter().any(|l| l.corpus().tokenization == tok)
+    tok == crate::sword::OWN_TOKENIZATION
+        || crate::i18n::Lang::ALL.iter().any(|l| l.corpus().tokenization == tok)
+        || crate::original::ORIGINALS.iter().any(|o| o.corpus.tokenization == tok)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

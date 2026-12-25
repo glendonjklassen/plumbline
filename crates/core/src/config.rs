@@ -71,6 +71,9 @@ pub struct Config {
     pub verse_per_line: bool,
     pub page_turn: bool,
     pub continuous_scroll: bool,
+    pub rows: Vec<String>,
+    pub greek_size: u32,
+    pub roman_size: u32,
     pub hide_top_bar: Option<bool>,
     pub canon_strip: Option<bool>,
     pub verse_numbers_sunday: bool,
@@ -173,6 +176,15 @@ pub fn clean_presets(list: &[SharePreset]) -> Vec<SharePreset> {
     out
 }
 
+pub fn clean_rows(rows: &[String]) -> Vec<String> {
+    let set = crate::rows::RowSet::from_tokens(rows);
+    if set.is_plain() {
+        Vec::new()
+    } else {
+        set.tokens().into_iter().map(str::to_string).collect()
+    }
+}
+
 pub const COPY_STYLES: [&str; 3] = ["verse", "verseRef", "verseMarkdown"];
 
 pub const HISTORY_CAP: usize = 50;
@@ -219,6 +231,9 @@ impl Default for Config {
             verse_per_line: false,
             page_turn: false,
             continuous_scroll: false,
+            rows: Vec::new(),
+            greek_size: 0,
+            roman_size: 0,
             hide_top_bar: None,
             canon_strip: None,
             verse_numbers_sunday: false,
@@ -282,6 +297,12 @@ struct ConfigWire {
     page_turn: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     continuous_scroll: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    rows: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    greek_size: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    roman_size: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hide_top_bar: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -507,6 +528,9 @@ impl Config {
             verse_per_line: w.verse_per_line,
             page_turn: w.page_turn,
             continuous_scroll: w.continuous_scroll,
+            rows: clean_rows(&w.rows),
+            greek_size: crate::rows::stored_row_percent(w.greek_size.unwrap_or(0)),
+            roman_size: crate::rows::stored_row_percent(w.roman_size.unwrap_or(0)),
             hide_top_bar: w.hide_top_bar,
             canon_strip: w.canon_strip,
             verse_numbers_sunday: w.verse_numbers_sunday,
@@ -605,6 +629,9 @@ impl Config {
             verse_per_line: self.verse_per_line,
             page_turn: self.page_turn,
             continuous_scroll: self.continuous_scroll,
+            rows: clean_rows(&self.rows),
+            greek_size: Some(crate::rows::stored_row_percent(self.greek_size)).filter(|n| *n > 0),
+            roman_size: Some(crate::rows::stored_row_percent(self.roman_size)).filter(|n| *n > 0),
             hide_top_bar: self.hide_top_bar,
             canon_strip: self.canon_strip,
             verse_numbers_sunday: self.verse_numbers_sunday,
@@ -833,6 +860,9 @@ mod tests {
             verse_per_line: true,
             page_turn: true,
             continuous_scroll: true,
+            rows: vec!["bible".to_string(), "greek".to_string(), "roman".to_string()],
+            greek_size: 85,
+            roman_size: 70,
             hide_top_bar: Some(true),
             canon_strip: Some(false),
             verse_numbers_sunday: true,

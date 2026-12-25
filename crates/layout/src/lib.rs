@@ -2,8 +2,11 @@ use plumbline_core::corpus::{Verse, FLAG_PARA, FLAG_TITLE};
 use plumbline_core::VRef;
 
 pub mod memo;
+pub mod rows;
 
 pub use memo::{MeasureMemo, Memoized};
+pub use plumbline_core::rows::Row;
+pub use rows::{layout_rows, RowVerse, RowsConfig};
 
 pub trait Measure {
     fn text_width(&self, text: &str) -> f32;
@@ -44,6 +47,7 @@ impl Default for LayoutConfig {
 pub enum ItemKind {
     VerseNumber(u16),
     Word { verse: VRef, token_index: u32 },
+    Mark { verse: VRef },
 }
 
 #[derive(Debug, Clone)]
@@ -56,6 +60,8 @@ pub struct PlacedItem {
     pub kind: ItemKind,
     pub flags: u32,
     pub strongs: Vec<String>,
+    pub row: Row,
+    pub links: Vec<u16>,
 }
 
 impl PlacedItem {
@@ -66,7 +72,7 @@ impl PlacedItem {
     pub fn word(&self) -> Option<(&VRef, u32)> {
         match &self.kind {
             ItemKind::Word { verse, token_index } => Some((verse, *token_index)),
-            ItemKind::VerseNumber(_) => None,
+            ItemKind::VerseNumber(_) | ItemKind::Mark { .. } => None,
         }
     }
 }
@@ -77,6 +83,9 @@ pub struct DisplayList {
     pub height: f32,
     pub width: f32,
     pub rtl: bool,
+    pub mark_scale: f32,
+    pub original_scale: f32,
+    pub roman_scale: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,13 +93,21 @@ pub struct Hit {
     pub verse: VRef,
     pub token_index: u32,
     pub strongs: Vec<String>,
+    pub row: Row,
+    pub links: Vec<u16>,
 }
 
 impl DisplayList {
     pub fn hit_test(&self, px: f32, py: f32) -> Option<Hit> {
         self.items.iter().find_map(|it| {
             if it.contains(px, py) {
-                it.word().map(|(v, ti)| Hit { verse: v.clone(), token_index: ti, strongs: it.strongs.clone() })
+                it.word().map(|(v, ti)| Hit {
+                    verse: v.clone(),
+                    token_index: ti,
+                    strongs: it.strongs.clone(),
+                    row: it.row,
+                    links: it.links.clone(),
+                })
             } else {
                 None
             }
@@ -155,6 +172,8 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
                 kind: ItemKind::VerseNumber(verse.verse),
                 flags: 0,
                 strongs: Vec::new(),
+                row: Row::Bible,
+                links: Vec::new(),
             });
             pen.x += lead;
             pen.line_started = true;
@@ -193,6 +212,8 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
                 kind: ItemKind::Word { verse: vref.clone(), token_index: ti as u32 },
                 flags: token.flags,
                 strongs: token.strongs.clone(),
+                row: Row::Bible,
+                links: Vec::new(),
             });
             pen.x += w + cfg.space_width;
             pen.line_started = true;
@@ -206,7 +227,15 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
     }
 
     let height = if items.is_empty() { 0.0 } else { pen.y + cfg.line_height };
-    DisplayList { items, height, width: cfg.width, rtl: cfg.rtl }
+    DisplayList {
+        items,
+        height,
+        width: cfg.width,
+        rtl: cfg.rtl,
+        mark_scale: 0.0,
+        original_scale: 1.0,
+        roman_scale: 1.0,
+    }
 }
 
 pub fn is_title_flag(flags: u32) -> bool {

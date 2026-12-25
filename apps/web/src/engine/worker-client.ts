@@ -208,8 +208,12 @@ export class EngineRpc {
       verseNumbers: boolean;
       chapterLabel?: boolean;
       lang?: string | null;
+      rows?: string;
+      marked?: number;
+      greekSize?: number;
+      romanSize?: number;
     },
-  ): Promise<{ items: LayoutItem[]; height: number; rtl?: boolean } | null> {
+  ): Promise<{ items: LayoutItem[]; height: number; rtl?: boolean; markScale?: number; greekScale?: number; romanScale?: number } | null> {
     return this.#send({ op: "layout", book, chapter, ...o });
   }
   prefetch(
@@ -223,6 +227,10 @@ export class EngineRpc {
       verseNumbers: boolean;
       chapterLabel?: boolean;
       lang?: string | null;
+      rows?: string;
+      marked?: number;
+      greekSize?: number;
+      romanSize?: number;
     },
   ): Promise<void> {
     return this.#send({ op: "prefetch", book, chapter, ...o });
@@ -290,6 +298,9 @@ export class EngineRpc {
 
   openPaneLang(code: string): Promise<{ ready: boolean }> {
     return this.#send({ op: "openPaneLang", code });
+  }
+  openOriginal(code: string): Promise<{ ready: boolean }> {
+    return this.#send({ op: "openOriginal", code });
   }
   installLangPack(code: string): Promise<boolean> {
     return this.#send({ op: "installLangPack", code });

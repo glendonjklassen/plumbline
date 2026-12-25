@@ -13,6 +13,14 @@ export interface LayoutCfg {
   verseNumbers?: boolean;
 }
 
+export interface LayoutRows {
+  original: StudyEngine;
+  rows: string;
+  marked: number;
+  greekSize: number;
+  romanSize: number;
+}
+
 export type Grade = "again" | "hard" | "good" | "easy";
 
 export function nowStamp(): string {
@@ -97,8 +105,23 @@ export class StudyEngine {
     return new StudyEngine(w, engine);
   }
 
+  static openOriginal(w: WasmEngine, home: string, code: string): StudyEngine {
+    const homePtr = w.inStr(home);
+    const codePtr = w.inStr(code);
+    const [engine, err] = w.withErrSlot((slot) =>
+      (w.exports.plumbline_engine_open_original as Function)(homePtr, codePtr, slot) as number,
+    );
+    w.freeStr(homePtr);
+    w.freeStr(codePtr);
+    if (!engine) throw new Error(err ?? `no ${code} text on this device`);
+    return new StudyEngine(w, engine);
+  }
+
   get wasm(): WasmEngine {
     return this.#w;
+  }
+  get handle(): number {
+    return this.#engine;
   }
 
   #call<T>(f: (...ptrs: number[]) => T, args: (string | null)[]): T {
@@ -173,7 +196,7 @@ export class StudyEngine {
     return s === null ? null : JSON.parse(s);
   }
 
-  layoutChapter(book: string, chapter: number, cfg: LayoutCfg): DisplayList | null {
+  layoutChapter(book: string, chapter: number, cfg: LayoutCfg, rows?: LayoutRows): DisplayList | null {
     const CFG_BYTES = 36;
     const cfgPtr = (this.#w.exports.plumbline_web_alloc as Function)(CFG_BYTES) as number;
     const dv = new DataView(this.#w.exports.memory.buffer);
@@ -183,13 +206,22 @@ export class StudyEngine {
     dv.setUint32(cfgPtr + 24, cfg.versePerLine ? 1 : 0, true);
     dv.setUint32(cfgPtr + 28, cfg.verseNumbers === false ? 0 : 1, true);
     dv.setUint32(cfgPtr + 32, cfg.chapterLabel ? 1 : 0, true);
-    const dl = this.#call(
-      (b) =>
-        (this.#w.exports.plumbline_engine_layout_chapter as Function)(
-          this.#engine, b, chapter, cfgPtr, this.#w.measureFnptr, 0,
-        ) as number,
-      [book],
-    );
+    const dl = rows
+      ? this.#call(
+          (b, r) =>
+            (this.#w.exports.plumbline_engine_layout_rows as Function)(
+              this.#engine, rows.original.handle, b, chapter, cfgPtr, r, rows.marked, this.#w.measureFnptr, 0,
+              rows.greekSize, rows.romanSize,
+            ) as number,
+          [book, rows.rows],
+        )
+      : this.#call(
+          (b) =>
+            (this.#w.exports.plumbline_engine_layout_chapter as Function)(
+              this.#engine, b, chapter, cfgPtr, this.#w.measureFnptr, 0,
+            ) as number,
+          [book],
+        );
     (this.#w.exports.plumbline_web_free as Function)(cfgPtr, CFG_BYTES);
     return dl ? new DisplayList(this.#w, dl) : null;
   }
@@ -824,8 +856,10 @@ export function sessionSlotAt(w: WasmEngine, date: string, minute: number, sunda
   return s ?? "other";
 }
 
-export function guideBlocks(w: WasmEngine): W.WirePanel | null {
-  const s = w.takeStr((w.exports.plumbline_panel_guide_blocks_json as Function)() as number);
+export function guideBlocks(w: WasmEngine, rows: string): W.WirePanel | null {
+  const p = w.inStr(rows);
+  const s = w.takeStr((w.exports.plumbline_panel_guide_blocks_json as Function)(p) as number);
+  w.freeStr(p);
   return s === null ? null : JSON.parse(s);
 }
 

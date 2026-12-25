@@ -1837,6 +1837,36 @@ export class Session {
   akjvAvailable = $state(false);
   layoutEpoch = $state(0);
 
+  static readonly ROWS = ["bible", "greek", "roman"] as const;
+  static readonly ORIGINAL = "grc";
+  originalReady = $state(false);
+  #originalAsked = false;
+
+  get rowTokens(): string[] {
+    const on = this.config.rows ?? [];
+    return on.some((r) => r !== "bible") ? Session.ROWS.filter((r) => on.includes(r)) : [];
+  }
+  get rowsOn(): boolean {
+    return this.rowTokens.length > 0;
+  }
+  ensureOriginal(): void {
+    if (this.#originalAsked) return;
+    this.#originalAsked = true;
+    this.rpc
+      .openOriginal(Session.ORIGINAL)
+      .then(() => (this.originalReady = true))
+      .catch(() => (this.#originalAsked = false));
+  }
+  setRow(row: (typeof Session.ROWS)[number], on: boolean): void {
+    const now = new Set<string>(this.rowsOn ? this.rowTokens : ["bible"]);
+    if (on) now.add(row);
+    else now.delete(row);
+    if (now.size === 0) return;
+    const rows = Session.ROWS.filter((r) => now.has(r));
+    this.config.rows = rows.some((r) => r !== "bible") ? [...rows] : [];
+    this.saveConfig();
+  }
+
   async setAkjvOverlay(on: boolean): Promise<void> {
     this.config.akjvOverlay = on;
     this.saveConfig();

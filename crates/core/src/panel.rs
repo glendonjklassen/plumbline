@@ -1507,11 +1507,29 @@ impl Guide {
     }
 }
 
-pub fn guide_blocks() -> Vec<Block> {
-    guide_blocks_in(i18n::active())
+pub fn guide_blocks(rows: crate::rows::RowSet) -> Vec<Block> {
+    guide_blocks_in(i18n::active(), rows)
 }
 
-pub fn guide_blocks_in(lang: i18n::Lang) -> Vec<Block> {
+fn greek_guide(g: &Guide, out: &mut Vec<Block>) {
+    use crate::greek;
+    g.section(out, "guide.greek.title", &["guide.greek.p1"]);
+    for row in &greek::ALPHABET {
+        out.push(Block::Para {
+            runs: vec![
+                Run::new(format!("{} {}", row.upper, row.lower), sz::BODY, Color::Ink).bold(),
+                Run::new(format!("  {} · {}  ", row.name, greek::romanise(row.name)), sz::SMALL, Color::Faded),
+                Run::new(g.text(row.sound), sz::BODY, Color::Ink),
+            ],
+            indent: false,
+            top_gap: false,
+            drag: None,
+        });
+    }
+    g.paras(out, &greek::GUIDE_NOTES);
+}
+
+pub fn guide_blocks_in(lang: i18n::Lang, rows: crate::rows::RowSet) -> Vec<Block> {
     let g = Guide::new(lang);
     let mut out = vec![Block::para(vec![Run::new(g.text("guide.title"), sz::TITLE, Color::Ink).bold()])];
 
@@ -1530,6 +1548,9 @@ pub fn guide_blocks_in(lang: i18n::Lang) -> Vec<Block> {
         &["guide.map.p1", "guide.map.p2", "guide.map.p5", "guide.map.p3", "guide.map.p4"],
     );
     g.step(&mut out, "guide.languages.title", &["guide.languages.p1", "guide.languages.p2"]);
+    if !rows.is_plain() {
+        greek_guide(&g, &mut out);
+    }
 
     g.section(&mut out, "guide.study.title", &["guide.study.p1", "guide.study.p2", "guide.study.p3"]);
     g.step(&mut out, "guide.weaves.title", &["guide.weaves.p1", "guide.weaves.p2"]);
