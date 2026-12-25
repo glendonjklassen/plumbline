@@ -303,6 +303,38 @@ python3 data-prep/indic/build-indic.py pa pa.zip && python3 data-prep/indic/chec
 python3 data-prep/indic/build-indic.py hi hi.zip && python3 data-prep/indic/check-indic.py hi hi.zip
 ```
 
+## The Greek New Testament (`data/tr1894.jsonl`)
+
+The Greek shown beside a verse is Scrivener's 1894 Textus Receptus, the Greek
+that stands behind the King James New Testament. Two public domain sources
+are joined, because neither is enough alone. The eBible `grctr` text has the
+accents and breathings but prints Stephanus 1550 with Scrivener's readings in
+footnotes. The CrossWire `TR` module has Strong's numbers and marks
+Scrivener's readings, but its Greek is unaccented.
+
+`build-tr.py` reads the eBible USFM, replaces each word that a footnote marks
+`SCR` with Scrivener's reading, and then aligns each chapter with the
+CrossWire words to carry over the Strong's numbers and the King James verse
+numbers. The script holds three small reviewed tables: five words whose
+accented form is corrected, two words Scrivener does not print, and the form
+numbers the King James tagging uses for pronouns and for the verb "to be". It
+exits with an error unless every word is paired. The file has 7,957 verses
+and 140,651 words, and all but ten carry a Strong's number.
+
+`check-tr.py` proves the result against a third witness, Robinson's
+transcription of Scrivener 1894. It compares the letters of every chapter,
+ignoring accents and the movable ν and ς, and all 260 chapters agree. The
+comparison is by chapter because the Greek printing divides a few verses
+differently, and the shipped file follows the King James addresses.
+
+```sh
+curl -LO https://ebible.org/Scriptures/grctr_usfm.zip
+curl -LO https://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip/TR.zip
+curl -L -o scrivener.zip https://github.com/byztxt/greektext-scrivener/archive/refs/heads/master.zip
+python3 data-prep/tr/build-tr.py grctr_usfm.zip TR.zip --report
+python3 data-prep/tr/check-tr.py scrivener.zip
+```
+
 ## The French Bible (`data/ost1996.jsonl`)
 
 `data-prep/ostervald/build-ostervald.py` turns `fra-ostervald.osis.xml` (the

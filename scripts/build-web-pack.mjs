@@ -23,14 +23,15 @@ const AKJV_PACKED = "akjv.akjvb";
 
 const KJV_TEXT = "kjv.jsonl";
 
-const REGISTRY = JSON.parse(
+const TABLES = JSON.parse(
   execFileSync("cargo", ["run", "--release", "--locked", "-q", "-p", "plumbline-hydrate", "--", "languages"], {
     cwd: repo,
     encoding: "utf8",
   }),
-).languages;
+);
+const REGISTRY = TABLES.languages;
 const BASE_LANG = REGISTRY.find((l) => l.code === "en");
-const EXTRA_LANGS = REGISTRY.filter((l) => l.code !== BASE_LANG.code && l.corpus);
+const EXTRA_LANGS = [...REGISTRY.filter((l) => l.code !== BASE_LANG.code && l.corpus), ...(TABLES.originals ?? [])];
 const LANG_FILES = new Set(EXTRA_LANGS.map((l) => l.corpus));
 
 const DATA_EXTS = new Set(["json", "jsonl", "akjvb"]);

@@ -154,6 +154,126 @@ fn layout_then_hit_test_a_word() {
     }
 }
 
+const GREEK: &str = concat!(
+    r#"{"format":"x","tokenization":"tr1894-tok1","verses":1}"#,
+    "\n",
+    r#"{"b":"John","c":3,"t":[["","ἠγάπησεν","",["G25"],0],["","ὁ","",["G3588"],0],["","Θεὸς","",["G2316"],0]],"v":16}"#,
+);
+
+#[test]
+fn the_greek_is_laid_out_with_the_bible_and_each_word_names_its_partner() {
+    unsafe {
+        let home = std::env::temp_dir().join(format!("plumbline-ffi-rows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("data")).unwrap();
+        std::fs::write(home.join("data").join("tr1894.jsonl"), GREEK).unwrap();
+        let home_c = std::ffi::CString::new(home.to_str().unwrap()).unwrap();
+        let mut err: *mut c_char = ptr::null_mut();
+        assert!(plumbline_engine_open_original(home_c.as_ptr(), c"xx".as_ptr(), &mut err).is_null());
+        assert!(take(err).is_some(), "an original this build does not ship opens without saying why");
+        let greek = plumbline_engine_open_original(home_c.as_ptr(), c"grc".as_ptr(), &mut err);
+        assert!(!greek.is_null(), "{:?}", take(err));
+
+        let e = open();
+        let m: PlumblineMeasureFn = Some(mono_measure);
+        let lay = |rows: &std::ffi::CStr, marked: u32| {
+            let dl = plumbline_engine_layout_rows(
+                e,
+                greek,
+                c"John".as_ptr(),
+                3,
+                cfg(),
+                rows.as_ptr(),
+                marked,
+                m,
+                ptr::null_mut(),
+                100,
+                100,
+            );
+            assert!(!dl.is_null());
+            let list: Value = serde_json::from_str(&take(plumbline_layout_to_json(dl)).unwrap()).unwrap();
+            plumbline_layout_free(dl);
+            list
+        };
+
+        let list = lay(c"bible,greek,roman", 16);
+        let items = list["items"].as_array().unwrap();
+        let find = |row: &str, text: &str| {
+            items
+                .iter()
+                .find(|it| {
+                    it["kind"] == "word"
+                        && it["text"] == text
+                        && it.get("row").and_then(Value::as_str).unwrap_or("bible") == row
+                })
+                .unwrap_or_else(|| panic!("no {row} word {text}"))
+        };
+        assert_eq!(find("greek", "ἠγάπησεν")["links"], serde_json::json!([1]));
+        assert_eq!(find("roman", "ighápisen")["links"], serde_json::json!([1]));
+        assert_eq!(find("bible", "loved")["links"], serde_json::json!([1]));
+        assert_eq!(find("bible", "God")["links"], serde_json::json!([3]));
+        assert!(find("bible", "so").get("links").is_none(), "a word with no partner carries no links key");
+        assert!(find("bible", "loved").get("row").is_none(), "the Bible's row is the absent key");
+        assert!(list["markScale"].as_f64().unwrap() > 0.0);
+        let marks: Vec<&str> =
+            items.iter().filter(|it| it["kind"] == "mark").map(|it| it["text"].as_str().unwrap()).collect();
+        assert_eq!(marks, ["1", "2", "3", "3", "1"], "the marked verse numbers its Greek words and their partners");
+        assert!(
+            items.iter().any(|it| it["verse"] == "John 3:18" && it["text"] == "believeth"),
+            "a verse the Greek lacks still shows its Bible"
+        );
+
+        let sized = plumbline_engine_layout_rows(
+            e,
+            greek,
+            c"John".as_ptr(),
+            3,
+            cfg(),
+            c"bible,greek,roman".as_ptr(),
+            0,
+            m,
+            ptr::null_mut(),
+            80,
+            20,
+        );
+        let sized_list: Value = serde_json::from_str(&take(plumbline_layout_to_json(sized)).unwrap()).unwrap();
+        plumbline_layout_free(sized);
+        assert_eq!(sized_list["greekScale"].as_f64().unwrap() as f32, 0.8);
+        assert_eq!(sized_list["romanScale"].as_f64().unwrap() as f32, 0.5, "a size under the smallest is held to it");
+        assert!(list.get("greekScale").is_none(), "full size is the absent key");
+
+        let unmarked = lay(c"bible,greek", 0);
+        assert!(unmarked["items"].as_array().unwrap().iter().all(|it| it["kind"] != "mark"));
+
+        let plain = lay(c"bible", 16);
+        assert!(plain.get("markScale").is_none());
+        assert!(plain["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|it| it.get("row").is_none() && it.get("links").is_none()));
+        let no_greek = plumbline_engine_layout_rows(
+            e,
+            ptr::null(),
+            c"John".as_ptr(),
+            3,
+            cfg(),
+            c"greek".as_ptr(),
+            0,
+            m,
+            ptr::null_mut(),
+            100,
+            100,
+        );
+        assert!(!no_greek.is_null(), "rows asked for without the Greek open fall back to the plain page");
+        plumbline_layout_free(no_greek);
+
+        plumbline_engine_free(greek);
+        plumbline_engine_free(e);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
+
 #[test]
 fn layout_absent_or_out_of_range_chapter_is_null() {
     unsafe {
@@ -1208,8 +1328,16 @@ fn tier0_endpoints_via_abi() {
             serde_json::from_str(&take(plumbline_theme_palette_json(c("night").as_ptr())).unwrap()).unwrap();
         assert_eq!(palette["paper"], "#000000");
         assert_eq!(palette["dark"], true);
-        let guide: Value = serde_json::from_str(&take(plumbline_panel_guide_blocks_json()).unwrap()).unwrap();
-        assert!(!guide["blocks"].as_array().unwrap().is_empty());
+        let guide: Value =
+            serde_json::from_str(&take(plumbline_panel_guide_blocks_json(ptr::null())).unwrap()).unwrap();
+        let plain = guide["blocks"].as_array().unwrap().len();
+        assert!(plain > 0);
+        let greek: Value =
+            serde_json::from_str(&take(plumbline_panel_guide_blocks_json(c("bible,greek").as_ptr())).unwrap()).unwrap();
+        assert!(
+            greek["blocks"].as_array().unwrap().len() >= plain + 24,
+            "the guide has no alphabet section when the Greek is shown"
+        );
         assert!(!take(plumbline_panel_about_blocks_json(ptr::null())).unwrap().is_empty());
 
         let home = std::env::temp_dir().join(format!("plumbline-ffi-tier0-{}", std::process::id()));

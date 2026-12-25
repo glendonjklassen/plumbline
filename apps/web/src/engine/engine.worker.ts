@@ -90,6 +90,8 @@ const turnCache = new Map<string, LaidOut>();
 let akjvOn = false;
 
 const altEngines = new Map<string, StudyEngine>();
+const originals = new Map<string, StudyEngine>();
+const ORIGINAL_OF_ROWS = "grc";
 
 let corpusRoles: Map<string, string> | null = null;
 
@@ -121,12 +123,21 @@ interface LayoutReq {
   verseNumbers: boolean;
   chapterLabel?: boolean;
   lang?: string | null;
+  rows?: string;
+  marked?: number;
+  greekSize?: number;
+  romanSize?: number;
 }
 
 function layoutChapter(m: LayoutReq): LaidOut | null {
+  const original = m.rows ? originals.get(ORIGINAL_OF_ROWS) : undefined;
+  const rows = original
+    ? { original, rows: m.rows!, marked: m.marked ?? 0, greekSize: m.greekSize ?? 0, romanSize: m.romanSize ?? 0 }
+    : undefined;
   const key =
     `${m.book} ${m.chapter}|${m.lang ?? ""}|${readerFontToken()}|${m.font}|${m.width}|` +
-    `${m.lineSpacing}|${m.versePerLine}|${m.verseNumbers}|${m.chapterLabel === true}|${akjvOn}`;
+    `${m.lineSpacing}|${m.versePerLine}|${m.verseNumbers}|${m.chapterLabel === true}|${akjvOn}|` +
+    `${rows ? `${rows.rows}#${rows.marked}#${rows.greekSize}#${rows.romanSize}` : ""}`;
   const hit = turnCache.get(key);
   if (hit) {
     turnCache.delete(key);
@@ -154,7 +165,7 @@ function layoutChapter(m: LayoutReq): LaidOut | null {
   };
   const t1 = performance.now();
   const crossings0 = PERF ? booted!.wasm.measureCalls() : 0;
-  const dl = engineFor(m.lang).layoutChapter(m.book, m.chapter, cfg);
+  const dl = engineFor(m.lang).layoutChapter(m.book, m.chapter, cfg, rows);
   firstLayoutServed?.();
   firstLayoutServed = null;
   const t2 = performance.now();
@@ -447,7 +458,7 @@ export function statics() {
     themePalette: (theme: string) => themePalette(w, theme),
     i18nCatalog: (chosen: string, device: string) => i18nCatalog(w, chosen, device),
     i18nSetLanguage: (chosen: string, device: string) => i18nSetLanguage(w, chosen, device),
-    guideBlocks: () => guideBlocks(w),
+    guideBlocks: (rows: string) => guideBlocks(w, rows),
     engineVersion: () => engineVersion(w),
     shareLink: (request: unknown) => shareLink(w, request as Parameters<typeof shareLink>[1]),
     readingSpec: () => readingSpec(w),
@@ -731,19 +742,24 @@ self.onmessage = async (ev: MessageEvent) => {
         });
         break;
       }
-      case "openPaneLang": {
+      case "openPaneLang":
+      case "openOriginal": {
         const code = m.code as string;
-        if (altEngines.has(code)) {
+        const original = m.op === "openOriginal";
+        const held = original ? originals : altEngines;
+        if (held.has(code)) {
           reply({ ready: true });
           break;
         }
-        const entry = corpusEntry(booted!.manifest, corpusRoleOf(code));
+        const role = original ? `corpus:${code}` : corpusRoleOf(code);
+        const open = original ? StudyEngine.openOriginal : StudyEngine.openLang;
+        const entry = corpusEntry(booted!.manifest, role);
         if (!entry) {
           fail(`this build has no ${code} corpus`);
           break;
         }
         const supply = async (): Promise<boolean> => {
-          const cache = await fetchCorpus(booted!.manifest, corpusRoleOf(code), (p) =>
+          const cache = await fetchCorpus(booted!.manifest, role, (p) =>
             self.postMessage({ type: "paneLangProgress", code, fraction: p.fraction }),
           );
           if (!cache) return false;
@@ -757,20 +773,21 @@ self.onmessage = async (ev: MessageEvent) => {
         }
         let opened: StudyEngine;
         try {
-          opened = timedCall(`open ${code} engine`, () => StudyEngine.openLang(booted!.wasm, "/home", code));
+          opened = timedCall(`open ${code} engine`, () => open(booted!.wasm, "/home", code));
         } catch {
           if (!(await supply())) {
             fail(`the ${code} text could not be restored`);
             break;
           }
           try {
-            opened = timedCall(`reopen ${code} engine`, () => StudyEngine.openLang(booted!.wasm, "/home", code));
+            opened = timedCall(`reopen ${code} engine`, () => open(booted!.wasm, "/home", code));
           } catch (e) {
             fail(e);
             break;
           }
         }
-        altEngines.set(code, opened);
+        held.set(code, opened);
+        if (original) turnCache.clear();
         const freed = booted!.home.evict([entry.path]);
         if (freed) booted!.trace.push([`home evict after opening ${code} (KB)`, Math.round(freed / 1024)]);
         reply({ ready: true });

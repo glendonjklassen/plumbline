@@ -142,6 +142,10 @@
     s.panel = { kind: "wordUsage", word: "", refKey, tokenIndex, scope: "all", page: 0, lang };
   }
 
+  function openCodeStudy(code: string): void {
+    s.panel = { kind: "codeStudy", code, word: null };
+  }
+
   function openSearch(): void {
     s.searchScope = "all";
     s.searchMatch = Session.DEFAULT_SEARCH_MATCH;
@@ -399,7 +403,7 @@
         {/if}
         <div class="panes">
           {#each s.panes as _, i (i)}
-            <ReaderPane paneIdx={i} onWordStudy={openWordStudy} />
+            <ReaderPane paneIdx={i} onWordStudy={openWordStudy} onCodeStudy={openCodeStudy} />
           {/each}
           {#if s.panes.length > 1}
             <ConnectorsOverlay />

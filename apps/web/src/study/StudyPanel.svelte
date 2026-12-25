@@ -51,7 +51,7 @@
       case "compare":
         return s.q("compareBlocks", p.index)?.blocks;
       case "guide":
-        return s.qs("guideBlocks")?.blocks;
+        return s.qs("guideBlocks", s.rowTokens.join(","))?.blocks;
       case "about":
         return s.q("aboutBlocks")?.blocks;
       default:

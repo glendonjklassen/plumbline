@@ -613,7 +613,7 @@ mod tests {
         );
         for lang in crate::i18n::Lang::ALL {
             let shipped = flagged.iter().any(|(code, _)| code == lang.code());
-            assert_eq!(!lang.is_preview(), shipped, "{}: `gospel` in the language table", lang.code());
+            assert_eq!(lang.spec().gospel, shipped, "{}: `gospel` in the language table", lang.code());
         }
         assert_eq!(gospel_default(&threads, "de").unwrap().name, "Wie man gerettet wird");
         assert_eq!(gospel_default(&threads, "pa").unwrap().name, "ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ");

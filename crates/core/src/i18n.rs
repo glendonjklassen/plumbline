@@ -70,6 +70,7 @@ pub struct LangSpec {
     pub corpus: Option<CorpusSpec>,
     pub modernization: Option<&'static str>,
     pub gospel: bool,
+    pub tagged: bool,
     pub numbering: Option<NumberingSpec>,
 }
 
@@ -83,6 +84,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "kjv.jsonl", tokenization: crate::canon::TOKENIZATION_VERSION, label: "KJV" }),
         modernization: Some("akjv.jsonl"),
         gospel: true,
+        tagged: true,
         numbering: None,
     },
     LangSpec {
@@ -94,6 +96,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "luther1912.jsonl", tokenization: "luther1912-tok1", label: "Luther" }),
         modernization: None,
         gospel: true,
+        tagged: true,
         numbering: Some(NumberingSpec { table: include_str!("versification/luther-numbering.tsv"), label: "Luther" }),
     },
     LangSpec {
@@ -105,6 +108,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "rv1909.jsonl", tokenization: "rv1909-tok1", label: "Reina-Valera" }),
         modernization: None,
         gospel: false,
+        tagged: true,
         numbering: None,
     },
     LangSpec {
@@ -116,6 +120,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "svd1865.jsonl", tokenization: "svd1865-tok1", label: "Van Dyck" }),
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: None,
     },
     LangSpec {
@@ -129,6 +134,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         }),
         modernization: None,
         gospel: true,
+        tagged: false,
         numbering: None,
     },
     LangSpec {
@@ -142,6 +148,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         }),
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: None,
     },
     LangSpec {
@@ -153,6 +160,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "ost1996.jsonl", tokenization: "ost1996-tok1", label: "Ostervald" }),
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: Some(NumberingSpec {
             table: include_str!("versification/ostervald-numbering.tsv"),
             label: "Ostervald",
@@ -167,6 +175,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "cuv1919t.jsonl", tokenization: "cuv1919t-tok1", label: "和合本" }),
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: Some(NumberingSpec { table: include_str!("versification/cuv-numbering.tsv"), label: "和合本" }),
     },
     LangSpec {
@@ -178,6 +187,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: Some(CorpusSpec { file: "cuv1919s.jsonl", tokenization: "cuv1919s-tok1", label: "和合本" }),
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: Some(NumberingSpec { table: include_str!("versification/cuv-numbering.tsv"), label: "和合本" }),
     },
     LangSpec {
@@ -189,6 +199,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: None,
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: None,
     },
     LangSpec {
@@ -200,6 +211,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         corpus: None,
         modernization: None,
         gospel: false,
+        tagged: false,
         numbering: None,
     },
 ];
@@ -241,7 +253,7 @@ impl Lang {
     }
 
     pub fn is_preview(self) -> bool {
-        !self.spec().gospel
+        !self.spec().gospel || !self.spec().tagged
     }
 
     pub fn is_rtl(self) -> bool {
@@ -375,10 +387,24 @@ pub fn registry_json() -> String {
                 "menusOnly": l.is_menus_only(),
                 "modernization": s.modernization,
                 "corpusRole": l.corpus_role(),
+                "tagged": s.tagged,
             })
         })
         .collect();
-    serde_json::json!({ "languages": langs }).to_string()
+    let originals: Vec<serde_json::Value> = crate::original::ORIGINALS
+        .iter()
+        .map(|o| {
+            serde_json::json!({
+                "code": o.code,
+                "corpus": o.corpus.file,
+                "corpusCache": o.corpus.cache_file(),
+                "tokenization": o.corpus.tokenization,
+                "label": o.corpus.label,
+                "corpusRole": o.corpus_role(),
+            })
+        })
+        .collect();
+    serde_json::json!({ "languages": langs, "originals": originals }).to_string()
 }
 
 pub type Strings = BTreeMap<String, String>;
@@ -409,10 +435,15 @@ pub fn resolved(lang: Lang) -> Strings {
     merged(lang).clone()
 }
 
+pub const ENGLISH_ONLY: [&str; 1] = ["guide.greek."];
+
 pub fn missing(lang: Lang) -> Vec<String> {
     let en = catalog(Lang::En);
     let mine = catalog(lang);
-    en.keys().filter(|k| !mine.contains_key(*k)).cloned().collect()
+    en.keys()
+        .filter(|k| !mine.contains_key(*k) && !ENGLISH_ONLY.iter().any(|prefix| k.starts_with(prefix)))
+        .cloned()
+        .collect()
 }
 
 pub fn format(template: &str, args: &[(&str, &str)]) -> String {
@@ -504,6 +535,21 @@ mod tests {
         assert_eq!(Lang::ALL.len(), SPECS.len());
         for (i, lang) in Lang::ALL.into_iter().enumerate() {
             assert_eq!(lang as usize, i, "{} is out of place in Lang::ALL", lang.code());
+        }
+    }
+
+    #[test]
+    fn a_language_is_tagged_when_its_shipped_new_testament_carries_strongs_numbers() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        for lang in Lang::ALL {
+            let Some(corpus) = lang.spec().corpus.as_ref() else {
+                assert!(!lang.spec().tagged, "{} has no Bible to be tagged", lang.code());
+                continue;
+            };
+            let raw = std::fs::read_to_string(data.join(corpus.file)).unwrap();
+            let tagged = raw.lines().any(|l| l.contains(r#""b":"John""#) && l.contains(r#"["G"#));
+            assert_eq!(lang.spec().tagged, tagged, "{}: `tagged` in the language table", lang.code());
+            assert_eq!(lang.is_preview(), !(lang.spec().gospel && tagged), "{}", lang.code());
         }
     }
 

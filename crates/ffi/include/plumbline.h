@@ -56,6 +56,10 @@ struct PlumblineEngine *plumbline_engine_open_lang(const char *home,
                                                    const char *lang,
                                                    char **out_err);
 
+struct PlumblineEngine *plumbline_engine_open_original(const char *home,
+                                                       const char *code,
+                                                       char **out_err);
+
 struct PlumblineEngine *plumbline_engine_open_from_bytes(const uint8_t *kjv_ptr,
                                                          size_t kjv_len,
                                                          const uint8_t *strongs_ptr,
@@ -92,6 +96,18 @@ struct PlumblineDisplayList *plumbline_engine_layout_chapter(const struct Plumbl
                                                              struct PlumblineLayoutConfig cfg,
                                                              PlumblineMeasureFn measure,
                                                              void *measure_ctx);
+
+struct PlumblineDisplayList *plumbline_engine_layout_rows(const struct PlumblineEngine *engine,
+                                                          const struct PlumblineEngine *original,
+                                                          const char *book,
+                                                          uint32_t chapter,
+                                                          struct PlumblineLayoutConfig cfg,
+                                                          const char *rows,
+                                                          uint32_t marked_verse,
+                                                          PlumblineMeasureFn measure,
+                                                          void *measure_ctx,
+                                                          uint32_t greek_percent,
+                                                          uint32_t roman_percent);
 
 char *plumbline_layout_to_json(const struct PlumblineDisplayList *dl);
 
@@ -317,7 +333,7 @@ char *plumbline_engine_warm_indexes(const struct PlumblineEngine *engine);
 
 char *plumbline_engine_load_core_data(const struct PlumblineEngine *engine);
 
-char *plumbline_panel_guide_blocks_json(void);
+char *plumbline_panel_guide_blocks_json(const char *rows);
 
 char *plumbline_panel_about_blocks_json(const struct PlumblineEngine *engine);
 

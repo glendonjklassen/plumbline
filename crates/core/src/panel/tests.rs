@@ -749,7 +749,7 @@ fn word_study_shows_personal_note_and_edit_link_in_both_modes() {
 
 #[test]
 fn guide_and_about_are_two_cards_and_about_opens_with_its_verses() {
-    let guide = guide_blocks();
+    let guide = guide_blocks(crate::rows::RowSet::PLAIN);
     assert!(guide.iter().any(|b| text_of(b).contains("Using Plumbline")));
     assert!(!guide.iter().any(|b| text_of(b).contains("COVENANT")), "About is still inlined in the guide");
     let verses: Vec<AboutVerse> = ABOUT_VERSES
@@ -780,7 +780,7 @@ fn the_guide_is_readable_by_a_german_reader() {
         "THE COVENANT",
         "A weave is a connection you FIND",
     ];
-    let german = guide_blocks_in(crate::i18n::Lang::De)
+    let german = guide_blocks_in(crate::i18n::Lang::De, crate::rows::RowSet::PLAIN)
         .iter()
         .chain(&about_blocks_in(crate::i18n::Lang::De, &[]))
         .map(text_of)
@@ -806,7 +806,7 @@ fn the_guide_is_readable_by_a_german_reader() {
 #[test]
 fn the_guide_fills_every_label_in_every_language() {
     for lang in crate::i18n::Lang::ALL {
-        for block in guide_blocks_in(lang) {
+        for block in guide_blocks_in(lang, crate::rows::RowSet::parse("greek,roman,bible")) {
             let text = text_of(&block);
             assert!(!text.contains('{') && !text.contains('}'), "{lang:?} left a label unfilled: {text}");
         }
@@ -1351,7 +1351,7 @@ fn occurrence_lines_are_scripture_verbatim() {
 #[test]
 fn the_guide_names_real_labels_and_real_figures_in_every_language() {
     for lang in crate::i18n::Lang::ALL {
-        let text: Vec<String> = guide_blocks_in(lang).iter().map(text_of).collect();
+        let text: Vec<String> = guide_blocks_in(lang, crate::rows::RowSet::PLAIN).iter().map(text_of).collect();
         for line in &text {
             assert!(!line.contains('{') && !line.contains('}'), "{lang:?} leaves a name unfilled: {line}");
         }
