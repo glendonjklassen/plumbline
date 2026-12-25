@@ -114,8 +114,9 @@ guidance lives.
   `config.romanSize`), a percentage of the Bible's size from 50 to 100
   (`rows::row_percent`). Absent is 75. Each slider is shown only while
   its row is on.
-- The match is shown only when asked for. A tap on a word marks its partners;
-  a second tap on that word opens its card. A tap on a verse number numbers
+- The match is shown only when asked for. A tap on a word marks it and its
+  partners; a second tap on that word opens its card. A word with no partner
+  is outlined alone, and its card also waits for the second tap. A tap on a verse number numbers
   that verse's Greek words, and each Bible word carries its partner's number.
   No colour or line is drawn until then. The first two matches after each
   open of the app say "Tap again for word study" in a toast

@@ -758,9 +758,16 @@
       return;
     }
     const word = `${hit.verse}|${hit.row ?? ""}|${hit.tokenIndex}`;
-    if (hit.links.length && match?.word !== word) {
+    if (match?.word !== word) {
       const verse = Number(hit.verse.slice(hit.verse.lastIndexOf(":") + 1));
-      match = { chapter: seg.chapter, verse, links: new Set(hit.links), word };
+      match = {
+        chapter: seg.chapter,
+        verse,
+        links: new Set(hit.links),
+        word,
+        row: hit.row,
+        tokenIndex: hit.tokenIndex,
+      };
       if (takeTapAgainHint()) s.showToast(t("reader.tapAgain"));
       return;
     }
