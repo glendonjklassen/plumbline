@@ -671,6 +671,8 @@
   "plans.name": "Naam",
   "plans.noneFinished": "Geen voltooide planne nie.",
   "plans.nt90": "Nuwe Testament in 90 dae",
+  "plans.otNt4Half": "1:4 Ou Testament:Nuwe Testament in 180 dae",
+  "plans.otNt4Year": "1:4 Ou Testament:Nuwe Testament in 'n jaar",
   "plans.pause": "Pouseer",
   "plans.pausedBadge": "gepouseer",
   "plans.pausedToast": "“{name}” is gepouseer. Dit behou sy plek totdat jy dit hervat.",

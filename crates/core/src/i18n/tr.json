@@ -671,6 +671,8 @@
   "plans.name": "Ad",
   "plans.noneFinished": "Tamamlanan plan yok.",
   "plans.nt90": "90 günde Yeni Antlaşma",
+  "plans.otNt4Half": "180 günde 1:4 Eski Antlaşma:Yeni Antlaşma",
+  "plans.otNt4Year": "Bir yılda 1:4 Eski Antlaşma:Yeni Antlaşma",
   "plans.pause": "Duraklat",
   "plans.pausedBadge": "duraklatıldı",
   "plans.pausedToast": "“{name}” duraklatıldı. Sürdürene kadar yeriniz korunur.",

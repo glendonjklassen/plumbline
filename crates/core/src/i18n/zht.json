@@ -671,6 +671,8 @@
   "plans.name": "名稱",
   "plans.noneFinished": "沒有已完成的計畫。",
   "plans.nt90": "90 天讀完新約",
+  "plans.otNt4Half": "180 天 1:4 舊約:新約",
+  "plans.otNt4Year": "一年 1:4 舊約:新約",
   "plans.pause": "暫停",
   "plans.pausedBadge": "已暫停",
   "plans.pausedToast": "已暫停「{name}」。進度會保留，直到您繼續為止。",

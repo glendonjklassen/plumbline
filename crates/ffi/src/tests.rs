@@ -543,6 +543,70 @@ fn authoring_round_trip_via_abi() {
 }
 
 #[test]
+fn a_plan_that_reads_a_chapter_again_asks_for_a_reading_after_the_earlier_day() {
+    unsafe {
+        let home = std::env::temp_dir().join(format!("plumbline-ffi-plan-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("data")).unwrap();
+        std::fs::write(home.join("data").join("kjv.jsonl"), KJV).unwrap();
+        std::fs::write(home.join("data").join("strongs.json"), STRONGS).unwrap();
+        std::fs::write(
+            home.join("data").join("ot-nt4-365.json"),
+            r#"{"format":"plumbline-plan-table-v1","id":"ot-nt4-365","days":2,"segments":[["John",1,3]],"tracks":[{"segments":[["John",1,2]]},{"segments":[["John",3,3]],"times":2}]}"#,
+        )
+        .unwrap();
+
+        let home_c = CString::new(home.to_str().unwrap()).unwrap();
+        let e = plumbline_engine_open(home_c.as_ptr(), ptr::null_mut());
+        assert!(!e.is_null());
+        let c = |s: &str| CString::new(s).unwrap();
+        let plans = |at: &CString| -> Value {
+            serde_json::from_str(&take(plumbline_engine_plans_json(e, at.as_ptr())).unwrap()).unwrap()
+        };
+        let read = |chapter: u32, on: &str| {
+            assert!(plumbline_engine_reading_mark_read(e, c("John").as_ptr(), chapter, c(on).as_ptr()).is_null());
+        };
+        let reads = |v: &Value| -> Vec<(u64, bool)> {
+            v["running"][0]["today"]["chapters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|ch| (ch["chapter"].as_u64().unwrap(), ch["read"].as_bool().unwrap()))
+                .collect()
+        };
+
+        read(3, "2026-08-07");
+        let first = c("2026-08-08T12:00:00Z");
+        assert!(plumbline_engine_plan_start(e, c("ot-nt4-365").as_ptr(), first.as_ptr()).is_null());
+        let v = plans(&first);
+        assert_eq!(v["running"][0]["today"]["day"], 1);
+        assert_eq!(reads(&v), vec![(1, false), (3, false)], "a reading before the plan began is not counted");
+
+        read(1, "2026-08-08");
+        read(3, "2026-08-08");
+        let v = plans(&first);
+        assert_eq!(v["running"][0]["today"]["day"], 2);
+        assert_eq!(v["running"][0]["scheduleProgress"], serde_json::json!([1, 2]));
+        assert_eq!(reads(&v), vec![(2, false), (3, false)], "the chapter named again is unread again");
+
+        let second = c("2026-08-09T12:00:00Z");
+        read(2, "2026-08-09");
+        let v = plans(&second);
+        assert_eq!(v["running"][0]["today"]["day"], 2, "the day waits for the second reading");
+        assert_eq!(reads(&v), vec![(2, true), (3, false)]);
+
+        read(3, "2026-08-09");
+        let v = plans(&second);
+        assert!(v["running"][0]["today"].is_null(), "every day is read");
+        assert_eq!(v["running"][0]["scheduleProgress"], serde_json::json!([2, 2]));
+        assert_eq!(v["running"][0]["doneToday"], true);
+
+        plumbline_engine_free(e);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
+
+#[test]
 fn plans_and_concept_study_via_abi() {
     unsafe {
         let home = std::env::temp_dir().join(format!("plumbline-ffi-plans-{}", std::process::id()));
