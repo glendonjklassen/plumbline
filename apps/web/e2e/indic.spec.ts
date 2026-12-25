@@ -122,7 +122,7 @@ test("every picker names each language twice, in the reader's own words", async 
 
   await pick(page, EN, "hi");
   const hi = await options(HI);
-  for (const want of ["English (अंग्रेज़ी)", "Deutsch (जर्मन)", "ਪੰਜਾਬੀ (पंजाबी)", `العربية (अरबी) · ${HI["settings.languagePreview"]}`]) {
+  for (const want of ["English (अंग्रेज़ी)", "Deutsch (जर्मन)", `ਪੰਜਾਬੀ (पंजाबी) · ${HI["settings.languagePreview"]}`, `العربية (अरबी) · ${HI["settings.languagePreview"]}`]) {
     expect(hi, `the Hindi picker does not offer "${want}"`).toContain(want);
   }
   expect(hi).toContain(`हिन्दी · ${HI["settings.languagePreview"]}`);
