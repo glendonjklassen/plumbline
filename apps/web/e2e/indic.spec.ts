@@ -111,7 +111,7 @@ test("every picker names each language twice, in the reader's own words", async 
     "Deutsch (German)",
     `Español (Spanish) · ${EN["settings.languagePreview"]}`,
     `العربية (Arabic) · ${EN["settings.languagePreview"]}`,
-    "ਪੰਜਾਬੀ (Punjabi)",
+    `ਪੰਜਾਬੀ (Punjabi) · ${EN["settings.languagePreview"]}`,
     `हिन्दी (Hindi) · ${EN["settings.languagePreview"]}`,
   ]) {
     expect(en, `the English picker does not offer "${want}"`).toContain(want);
