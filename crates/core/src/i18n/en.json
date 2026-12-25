@@ -605,6 +605,8 @@
   "plans.name": "Name",
   "plans.noneFinished": "No finished plans.",
   "plans.nt90": "New Testament in 90 days",
+  "plans.otNt4Half": "1:4 Old Testament:New Testament in 180 days",
+  "plans.otNt4Year": "1:4 Old Testament:New Testament in a year",
   "plans.pause": "Pause",
   "plans.pausedBadge": "paused",
   "plans.pausedToast": "Paused “{name}”. It keeps its place until you resume.",

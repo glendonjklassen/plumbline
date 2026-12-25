@@ -204,6 +204,15 @@ guidance lives.
   read as written (`plan::table_schedule`). "Psalms & Proverbs in a month" is
   such a table: day N is Psalms N, N+30, N+60, N+90 and N+120 and Proverbs N,
   and day 30 also reads Proverbs 31.
+- A plan table may name tracks (`tracks`), each a walk read across the same
+  days, and a track may be read more than once (`times`). A day is one portion
+  of each track. "1:4 Old Testament:New Testament in a year" and its
+  180-day partner are such tables: the Old Testament is read once beside four readings
+  of the New, and both end on the last day.
+- A chapter a plan names again is read only by a reading after the day its
+  earlier naming was done (`plan::earlier_namings`, `plan::read_after`), so one
+  reading never closes two days. Such a plan counts from the day it is started
+  (`countFrom`).
 - A retired stock plan keeps its row (`Builtin.retired`) so a plan under way
   keeps its name, icon and schedule. It is not offered.
 - The Plans screen is three tabs: Current, Start a plan, Finished. It opens

@@ -671,6 +671,8 @@
   "plans.name": "नाम",
   "plans.noneFinished": "कोई पूर्ण योजना नहीं।",
   "plans.nt90": "नया नियम 90 दिनों में",
+  "plans.otNt4Half": "180 दिनों में 1:4 पुराना नियम:नया नियम",
+  "plans.otNt4Year": "एक वर्ष में 1:4 पुराना नियम:नया नियम",
   "plans.pause": "रोकें",
   "plans.pausedBadge": "रुकी हुई",
   "plans.pausedToast": "“{name}” रोकी गई। जब तक आप फिर शुरू न करें, यह अपना स्थान रखेगी।",

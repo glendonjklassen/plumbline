@@ -101,8 +101,8 @@ pub(crate) struct WireBuiltin {
     retired: bool,
 }
 
-fn chapter_read(plan: &Plan, store: &reading::Store, book: &str, chapter: u16) -> bool {
-    plan::counts(plan, last_read_day(store, book, chapter).as_deref())
+fn chapter_read(plan: &Plan, store: &reading::Store, book: &str, chapter: u16, after: Option<&str>) -> bool {
+    plan::read_after(plan, last_read_day(store, book, chapter).as_deref(), after)
 }
 
 fn last_read_day(store: &reading::Store, book: &str, chapter: u16) -> Option<String> {
@@ -166,8 +166,9 @@ fn running_state(
         plan::Kind::Schedule if held => {}
         plan::Kind::Schedule => {
             let sched = schedule_of(plan, words, home);
-            let is_read = |b: &str, c: u16| chapter_read(plan, store, b, c);
+            let is_read = |b: &str, c: u16, after: Option<&str>| chapter_read(plan, store, b, c, after);
             let today = plan::next_day(plan, &sched, is_read);
+            let earlier = plan::earlier_namings(&sched);
             let days_total = sched.len() as u32;
             let days_done = today.as_ref().map_or(days_total, |t| t.days_done);
             w.schedule_progress = Some([days_done, days_total]);
@@ -177,7 +178,8 @@ fn running_state(
                 chapters: t
                     .chapters
                     .iter()
-                    .map(|(b, c)| WireDayChapter {
+                    .zip(plan::day_reads(plan, &sched, &earlier, t.day, &is_read))
+                    .map(|((b, c), read)| WireDayChapter {
                         book: b.clone(),
                         chapter: *c,
                         display: i18n::t(
@@ -185,7 +187,7 @@ fn running_state(
                             "ref.chapter",
                             &[("book", &i18n::book_name(i18n::active(), b)), ("chapter", &c.to_string())],
                         ),
-                        read: chapter_read(plan, store, b, *c),
+                        read,
                     })
                     .collect(),
             });
@@ -217,7 +219,7 @@ impl PlumblineEngine {
             }
             let sched = schedule_of(&p, words, Some(home));
             let counted = p.clone();
-            let is_read = |b: &str, c: u16| chapter_read(&counted, &store, b, c);
+            let is_read = |b: &str, c: u16, after: Option<&str>| chapter_read(&counted, &store, b, c, after);
             if plan::note_first_read(&mut p, &sched, book, chapter, is_read, date) {
                 let _ = plan::write_plan(home, &p);
             }
@@ -315,7 +317,7 @@ pub unsafe extern "C" fn plumbline_engine_plan_start(
             finished: 0,
             extra: Default::default(),
         };
-        count_from_today_if_read(engine, &home, &mut started, now);
+        count_from_today_if_read_or_read_again(engine, &home, &mut started, now);
         match plan::write_plan(&home, &started) {
             Ok(()) => ptr::null_mut(),
             Err(e) => out_string(e.to_string()),
@@ -346,7 +348,7 @@ pub unsafe extern "C" fn plumbline_engine_plan_start_custom(
             Ok(p) => p,
             Err(e) => return out_string(format!("!{e}")),
         };
-        count_from_today_if_read(engine, &home, &mut created, now);
+        count_from_today_if_read_or_read_again(engine, &home, &mut created, now);
         match plan::write_plan(&home, &created) {
             Ok(()) => out_string(created.id),
             Err(e) => out_string(format!("!{e}")),
@@ -566,11 +568,15 @@ fn every_day_done(engine: &PlumblineEngine, home: &std::path::Path, p: &Plan) ->
     }
     let sched = schedule_of(p, engine.reading_words(), Some(home));
     let store = reading::load(home).0;
-    !sched.is_empty() && plan::next_day(p, &sched, |b, c| chapter_read(p, &store, b, c)).is_none()
+    !sched.is_empty() && plan::next_day(p, &sched, |b, c, after| chapter_read(p, &store, b, c, after)).is_none()
 }
 
-fn count_from_today_if_read(engine: &PlumblineEngine, home: &std::path::Path, p: &mut Plan, now: &str) {
-    if every_day_done(engine, home, p) {
+fn reads_a_chapter_again(engine: &PlumblineEngine, home: &std::path::Path, p: &Plan) -> bool {
+    plan::names_a_chapter_again(&schedule_of(p, engine.reading_words(), Some(home)))
+}
+
+fn count_from_today_if_read_or_read_again(engine: &PlumblineEngine, home: &std::path::Path, p: &mut Plan, now: &str) {
+    if reads_a_chapter_again(engine, home, p) || every_day_done(engine, home, p) {
         p.count_from = Some(reading::day_of(now));
     }
 }

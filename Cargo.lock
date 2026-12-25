@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "plumbline-core"
-version = "0.109.2"
+version = "0.110.0"
 dependencies = [
  "base64",
  "bincode",
@@ -426,7 +426,7 @@ dependencies = [
 
 [[package]]
 name = "plumbline-ffi"
-version = "0.109.2"
+version = "0.110.0"
 dependencies = [
  "cbindgen",
  "plumbline-core",
@@ -438,14 +438,14 @@ dependencies = [
 
 [[package]]
 name = "plumbline-hydrate"
-version = "0.109.2"
+version = "0.110.0"
 dependencies = [
  "plumbline-core",
 ]
 
 [[package]]
 name = "plumbline-layout"
-version = "0.109.2"
+version = "0.110.0"
 dependencies = [
  "plumbline-core",
 ]

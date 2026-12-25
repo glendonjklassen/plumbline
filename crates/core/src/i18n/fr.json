@@ -671,6 +671,8 @@
   "plans.name": "Nom",
   "plans.noneFinished": "Aucun plan terminé.",
   "plans.nt90": "Nouveau Testament en 90 jours",
+  "plans.otNt4Half": "1:4 Ancien Testament:Nouveau Testament en 180 jours",
+  "plans.otNt4Year": "1:4 Ancien Testament:Nouveau Testament en un an",
   "plans.pause": "Mettre en pause",
   "plans.pausedBadge": "en pause",
   "plans.pausedToast": "« {name} » mis en pause. Il garde sa place jusqu'à ce que vous le repreniez.",

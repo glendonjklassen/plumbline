@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -238,6 +238,26 @@ pub fn builtins() -> Vec<Builtin> {
             retired: false,
         },
         Builtin {
+            id: "ot-nt4-365",
+            name_key: "plans.otNt4Year",
+            class: CLASS_WHOLE_BIBLE,
+            kind: Kind::Schedule,
+            generator: None,
+            table: Some("ot-nt4-365"),
+            icon: "book",
+            retired: false,
+        },
+        Builtin {
+            id: "ot-nt4-180",
+            name_key: "plans.otNt4Half",
+            class: CLASS_WHOLE_BIBLE,
+            kind: Kind::Schedule,
+            generator: None,
+            table: Some("ot-nt4-180"),
+            icon: "mountain",
+            retired: false,
+        },
+        Builtin {
             id: "psalms-proverbs-30",
             name_key: "plans.psalmsProverbs30",
             class: CLASS_DEVOTIONAL,
@@ -256,19 +276,26 @@ pub struct PlanTable {
     pub days: u32,
     pub order: Vec<(String, u16)>,
     pub by_day: Option<Vec<Vec<(String, u16)>>>,
+    pub tracks: Vec<Vec<(String, u16)>>,
 }
 
 pub fn table_schedule(table: &PlanTable, words: &ChapterWords) -> Vec<Vec<(String, u16)>> {
     let shipped = |(b, c): &(String, u16)| *c <= words.chapters(b);
+    let walk = |order: &[(String, u16)]| {
+        let order: Vec<_> = order.iter().filter(|ch| shipped(ch)).cloned().collect();
+        schedule(&order, words, table.days)
+    };
     match &table.by_day {
         Some(days) => days
             .iter()
             .map(|day| day.iter().filter(|ch| shipped(ch)).cloned().collect::<Vec<_>>())
             .filter(|day| !day.is_empty())
             .collect(),
+        None if table.tracks.is_empty() => walk(&table.order),
         None => {
-            let order: Vec<_> = table.order.iter().filter(|ch| shipped(ch)).cloned().collect();
-            schedule(&order, words, table.days)
+            let walks: Vec<_> = table.tracks.iter().map(|track| walk(track)).collect();
+            let days = walks.iter().map(Vec::len).max().unwrap_or(0);
+            (0..days).map(|d| walks.iter().filter_map(|w| w.get(d)).flatten().cloned().collect()).collect()
         }
     }
 }
@@ -281,6 +308,24 @@ pub fn load_table(home: impl AsRef<Path>, id: &str) -> Option<PlanTable> {
         segments: Vec<(String, u16, u16)>,
         #[serde(default, rename = "byDay")]
         by_day: Option<Vec<Vec<(String, u16)>>>,
+        #[serde(default)]
+        tracks: Vec<WireTrack>,
+    }
+    #[derive(Deserialize)]
+    struct WireTrack {
+        segments: Vec<(String, u16, u16)>,
+        #[serde(default)]
+        times: u32,
+    }
+    fn expand(segments: Vec<(String, u16, u16)>) -> Option<Vec<(String, u16)>> {
+        let mut order = Vec::new();
+        for (book, first, last) in segments {
+            if canon::book_by_id(&book).is_none() || first < 1 || last < first {
+                return None;
+            }
+            order.extend((first..=last).map(|c| (book.clone(), c)));
+        }
+        Some(order)
     }
     let path = home.as_ref().join("data").join(format!("{}.json", store::slug(id, "table")));
     let s = std::fs::read_to_string(path).ok()?;
@@ -288,21 +333,22 @@ pub fn load_table(home: impl AsRef<Path>, id: &str) -> Option<PlanTable> {
     if t.format != TABLE_FORMAT || t.days == 0 || t.segments.is_empty() {
         return None;
     }
-    let mut order = Vec::new();
-    for (book, first, last) in t.segments {
-        if canon::book_by_id(&book).is_none() || first < 1 || last < first {
+    let order = expand(t.segments)?;
+    let mut tracks = Vec::new();
+    for track in t.tracks {
+        let once = expand(track.segments)?;
+        if once.is_empty() {
             return None;
         }
-        for c in first..=last {
-            order.push((book.clone(), c));
-        }
+        let times = track.times.max(1) as usize;
+        tracks.push(once.iter().cycle().take(once.len() * times).cloned().collect());
     }
     if let Some(days) = &t.by_day {
         if days.iter().flatten().any(|(book, chapter)| canon::book_by_id(book).is_none() || *chapter < 1) {
             return None;
         }
     }
-    Some(PlanTable { days: t.days, order, by_day: t.by_day })
+    Some(PlanTable { days: t.days, order, by_day: t.by_day, tracks })
 }
 
 pub fn readable(generator: Option<&Generator>, table: Option<&PlanTable>, has: &dyn Fn(&str) -> bool) -> bool {
@@ -489,19 +535,71 @@ pub struct Today {
     pub days_total: u32,
 }
 
-fn day_done(plan: &Plan, sched: &[Vec<(String, u16)>], day: u32, is_read: &impl Fn(&str, u16) -> bool) -> bool {
+pub fn read_after(plan: &Plan, last_read: Option<&str>, after: Option<&str>) -> bool {
+    counts(plan, last_read) && after.is_none_or(|day| last_read.is_some_and(|read| read > day))
+}
+
+pub type Namings = Vec<Vec<Option<u32>>>;
+
+pub fn earlier_namings(sched: &[Vec<(String, u16)>]) -> Namings {
+    let mut last: HashMap<(&str, u16), u32> = HashMap::new();
+    sched
+        .iter()
+        .enumerate()
+        .map(|(i, chs)| {
+            let day = i as u32 + 1;
+            chs.iter().map(|(b, c)| last.insert((b.as_str(), *c), day).filter(|earlier| *earlier != day)).collect()
+        })
+        .collect()
+}
+
+pub fn names_a_chapter_again(sched: &[Vec<(String, u16)>]) -> bool {
+    earlier_namings(sched).iter().flatten().any(Option::is_some)
+}
+
+pub fn day_reads(
+    plan: &Plan,
+    sched: &[Vec<(String, u16)>],
+    earlier: &Namings,
+    day: u32,
+    is_read: &impl Fn(&str, u16, Option<&str>) -> bool,
+) -> Vec<bool> {
+    let at = day as usize - 1;
+    let (Some(chs), Some(before)) = (sched.get(at), earlier.get(at)) else { return Vec::new() };
+    chs.iter()
+        .zip(before)
+        .map(|((b, c), earlier)| match earlier {
+            None => is_read(b, *c, None),
+            Some(day) => plan.done_on.get(day).is_some_and(|done| is_read(b, *c, Some(done))),
+        })
+        .collect()
+}
+
+fn day_done(
+    plan: &Plan,
+    sched: &[Vec<(String, u16)>],
+    earlier: &Namings,
+    day: u32,
+    is_read: &impl Fn(&str, u16, Option<&str>) -> bool,
+) -> bool {
     if plan.done.contains(&day) {
         return true;
     }
-    sched.get(day as usize - 1).is_some_and(|chs| !chs.is_empty() && chs.iter().all(|(b, c)| is_read(b, *c)))
+    let reads = day_reads(plan, sched, earlier, day, is_read);
+    !reads.is_empty() && reads.iter().all(|read| *read)
 }
 
-pub fn next_day(plan: &Plan, sched: &[Vec<(String, u16)>], is_read: impl Fn(&str, u16) -> bool) -> Option<Today> {
+pub fn next_day(
+    plan: &Plan,
+    sched: &[Vec<(String, u16)>],
+    is_read: impl Fn(&str, u16, Option<&str>) -> bool,
+) -> Option<Today> {
     let total = sched.len() as u32;
+    let earlier = earlier_namings(sched);
     let mut days_done = 0;
     let mut next: Option<u32> = None;
     for d in 1..=total {
-        if day_done(plan, sched, d, &is_read) {
+        if day_done(plan, sched, &earlier, d, &is_read) {
             days_done += 1;
         } else if next.is_none() {
             next = Some(d);
@@ -519,16 +617,17 @@ pub fn note_first_read(
     sched: &[Vec<(String, u16)>],
     book: &str,
     chapter: u16,
-    is_read: impl Fn(&str, u16) -> bool,
+    is_read: impl Fn(&str, u16, Option<&str>) -> bool,
     date: &str,
 ) -> bool {
+    let earlier = earlier_namings(sched);
     let mut changed = false;
     for (i, chs) in sched.iter().enumerate() {
         let day = i as u32 + 1;
         if plan.done.contains(&day) || !chs.iter().any(|(b, c)| b == book && *c == chapter) {
             continue;
         }
-        if chs.iter().all(|(b, c)| is_read(b, *c)) {
+        if day_reads(plan, sched, &earlier, day, &is_read).iter().all(|read| *read) {
             changed |= mark_done(plan, day, date);
         }
     }
@@ -825,16 +924,16 @@ mod tests {
         let sched = schedule(&scope_chapters(&Scope::Canon, &w), &w, 3);
         let p = plan("bible-3", Some(CLASS_WHOLE_BIBLE));
 
-        let t = next_day(&p, &sched, |_, _| false).unwrap();
+        let t = next_day(&p, &sched, |_, _, _| false).unwrap();
         assert_eq!((t.day, t.days_done, t.days_total), (1, 0, 3));
 
-        let t = next_day(&p, &sched, |b, ch| (b, ch) == ("Gen", 1)).unwrap();
+        let t = next_day(&p, &sched, |b, ch, _| (b, ch) == ("Gen", 1)).unwrap();
         assert_eq!((t.day, t.days_done), (2, 1));
 
-        let t = next_day(&p, &sched, |b, ch| (b, ch) == ("Gen", 1) || (b, ch) == ("Gen", 3)).unwrap();
+        let t = next_day(&p, &sched, |b, ch, _| (b, ch) == ("Gen", 1) || (b, ch) == ("Gen", 3)).unwrap();
         assert_eq!((t.day, t.days_done), (2, 2));
 
-        assert!(next_day(&p, &sched, |_, _| true).is_none());
+        assert!(next_day(&p, &sched, |_, _, _| true).is_none());
     }
 
     #[test]
@@ -844,8 +943,9 @@ mod tests {
         let sched = schedule(&scope_chapters(&Scope::Canon, &w), &w, 2);
         assert_eq!(sched[0].len(), 2, "day 1 must span two chapters for the leftover case");
         let mut p = plan("bible-2", Some(CLASS_WHOLE_BIBLE));
-        let read =
-            |gen1: bool, gen2: bool| move |b: &str, ch: u16| b == "Gen" && ((ch == 1 && gen1) || (ch == 2 && gen2));
+        let read = |gen1: bool, gen2: bool| {
+            move |b: &str, ch: u16, _: Option<&str>| b == "Gen" && ((ch == 1 && gen1) || (ch == 2 && gen2))
+        };
 
         assert!(!done_today(&p, Some(1), "2026-08-12"));
         assert!(!note_first_read(&mut p, &sched, "Gen", 1, read(true, false), "2026-08-11"));
@@ -867,12 +967,12 @@ mod tests {
         let mut p = plan("bible-3", Some(CLASS_WHOLE_BIBLE));
         let today = "2026-09-23";
 
-        let gen3 = |b: &str, ch: u16| b == "Gen" && ch == 3;
+        let gen3 = |b: &str, ch: u16, _: Option<&str>| b == "Gen" && ch == 3;
         assert!(note_first_read(&mut p, &sched, "Gen", 3, gen3, today));
         assert_eq!(p.done_on[&3], today);
         assert!(!done_today(&p, Some(1), today), "a day ahead of the frontier is not today's");
 
-        let gen1_3 = |b: &str, ch: u16| b == "Gen" && (ch == 1 || ch == 3);
+        let gen1_3 = |b: &str, ch: u16, _: Option<&str>| b == "Gen" && (ch == 1 || ch == 3);
         assert!(note_first_read(&mut p, &sched, "Gen", 1, gen1_3, today));
         assert!(done_today(&p, Some(2), today));
 
@@ -880,7 +980,7 @@ mod tests {
         assert_eq!(p.done_on[&1], today);
         assert!(!done_today(&p, Some(2), "2026-09-24"), "yesterday's day, re-read today, is not today's");
 
-        let all = |b: &str, _: u16| b == "Gen";
+        let all = |b: &str, _: u16, _: Option<&str>| b == "Gen";
         assert!(note_first_read(&mut p, &sched, "Gen", 2, all, "2026-09-25"));
         assert!(done_today(&p, None, "2026-09-25"));
     }
@@ -894,7 +994,7 @@ mod tests {
         assert!(mark_done(&mut p, 1, "2026-08-12"));
         assert!(!mark_done(&mut p, 1, "2026-08-13"), "recording twice is a no-op");
         assert_eq!(p.done_on[&1], "2026-08-12", "and keeps the first date");
-        let t = next_day(&p, &sched, |_, _| false).unwrap();
+        let t = next_day(&p, &sched, |_, _, _| false).unwrap();
         assert_eq!((t.day, t.days_done), (2, 1));
     }
 
@@ -972,7 +1072,7 @@ mod tests {
             assert!(b.generator.is_some() != b.table.is_some(), "{}: generator XOR table", b.id);
         }
         let whole: Vec<_> = all.iter().filter(|b| b.class == CLASS_WHOLE_BIBLE).map(|b| b.id).collect();
-        assert_eq!(whole, vec!["bible-365", "bible-180", "bible-90", "chronological"]);
+        assert_eq!(whole, vec!["bible-365", "bible-180", "bible-90", "chronological", "ot-nt4-365", "ot-nt4-180"]);
         let chrono = all.iter().find(|b| b.id == "chronological").unwrap();
         assert_eq!(chrono.table, Some("chronological"));
         assert!(all.iter().any(|b| b.class == CLASS_NEW_TESTAMENT));
@@ -1009,6 +1109,127 @@ mod tests {
         let mut every: Vec<(String, u16)> = (1..=31).map(|c| ("Prov".to_string(), c)).collect();
         every.extend((1..=150).map(|c| ("Ps".to_string(), c)));
         assert_eq!(all, every, "every psalm and every proverb exactly once");
+    }
+
+    fn even_canon(table: &PlanTable) -> ChapterWords {
+        let mut per_book: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+        for (book, chapter) in &table.order {
+            let slot = per_book.entry(book.clone()).or_default();
+            slot.resize(slot.len().max(*chapter as usize), 100);
+        }
+        ChapterWords::from_counts(per_book)
+    }
+
+    #[test]
+    fn the_old_testament_is_read_once_beside_four_readings_of_the_new() {
+        let old = |b: &str| canon::BOOKS[..OT_NT_DIVIDE].iter().any(|k| k.id == b);
+        for (id, days) in [("ot-nt4-365", 365), ("ot-nt4-180", 180)] {
+            let table = load_table(shipped_home(), id).expect("the shipped table loads");
+            let words = even_canon(&table);
+            let sched = table_schedule(&table, &words);
+            assert_eq!(sched.len(), days, "{id}");
+            let mut named: BTreeMap<(String, u16), u32> = BTreeMap::new();
+            for (i, day) in sched.iter().enumerate() {
+                assert!(day.iter().any(|(b, _)| old(b)), "{id}: day {} reads the Old Testament", i + 1);
+                assert!(day.iter().any(|(b, _)| !old(b)), "{id}: day {} reads the New Testament", i + 1);
+                let mut once = day.clone();
+                once.sort();
+                once.dedup();
+                assert_eq!(once.len(), day.len(), "{id}: day {} names no chapter twice", i + 1);
+                for ch in day {
+                    *named.entry(ch.clone()).or_default() += 1;
+                }
+            }
+            assert_eq!(named.len(), table.order.len(), "{id}: every chapter of the canon is named");
+            for ((book, chapter), times) in &named {
+                assert_eq!(*times, if old(book) { 1 } else { 4 }, "{id}: {book} {chapter}");
+            }
+            assert_eq!(sched[0][0], ("Gen".to_string(), 1));
+            assert!(sched[0].contains(&("Matt".to_string(), 1)));
+            let last = sched.last().unwrap();
+            assert!(last.contains(&("Mal".to_string(), 4)), "{id}: the Old Testament ends on the last day");
+            assert_eq!(last.last(), Some(&("Rev".to_string(), 22)), "{id}: and so does the fourth New Testament");
+            assert!(names_a_chapter_again(&sched));
+            assert!(readable(None, Some(&table), &|_| true));
+            assert!(!readable(None, Some(&table), &|b| !old(b)), "{id}: not offered without the Old Testament");
+        }
+    }
+
+    fn read_on<'a>(
+        plan: &'a Plan,
+        reads: &'a [(&'a str, u16, &'a str)],
+    ) -> impl Fn(&str, u16, Option<&str>) -> bool + 'a {
+        move |book, chapter, after| {
+            let last = reads.iter().rev().find(|(b, c, _)| *b == book && *c == chapter).map(|(_, _, day)| *day);
+            read_after(plan, last, after)
+        }
+    }
+
+    #[test]
+    fn a_chapter_named_again_is_read_only_by_a_later_reading() {
+        let ch = |b: &str, c: u16| (b.to_string(), c);
+        let sched = vec![vec![ch("Gen", 1), ch("Matt", 1)], vec![ch("Gen", 2), ch("Matt", 1)]];
+        assert_eq!(earlier_namings(&sched), vec![vec![None, None], vec![None, Some(1)]]);
+        let mut p = plan("ot-nt4-365", Some(CLASS_WHOLE_BIBLE));
+        p.count_from = Some("2026-03-01".into());
+
+        let first = [("Gen", 1, "2026-03-01"), ("Matt", 1, "2026-03-01")];
+        let counted = p.clone();
+        assert!(note_first_read(&mut p, &sched, "Matt", 1, read_on(&counted, &first), "2026-03-01"));
+        assert_eq!(p.done, vec![1], "the one reading closes the first naming only");
+
+        let second = [("Gen", 1, "2026-03-01"), ("Matt", 1, "2026-03-01"), ("Gen", 2, "2026-03-02")];
+        let counted = p.clone();
+        assert!(!note_first_read(&mut p, &sched, "Gen", 2, read_on(&counted, &second), "2026-03-02"));
+        let t = next_day(&p, &sched, read_on(&p, &second)).unwrap();
+        assert_eq!((t.day, t.days_done), (2, 1));
+        let earlier = earlier_namings(&sched);
+        assert_eq!(day_reads(&p, &sched, &earlier, 2, &read_on(&p, &second)), vec![true, false]);
+
+        let third = [("Gen", 1, "2026-03-01"), ("Gen", 2, "2026-03-02"), ("Matt", 1, "2026-03-02")];
+        let counted = p.clone();
+        assert!(note_first_read(&mut p, &sched, "Matt", 1, read_on(&counted, &third), "2026-03-02"));
+        assert_eq!(p.done, vec![1, 2]);
+        assert!(next_day(&p, &sched, read_on(&p, &third)).is_none());
+    }
+
+    #[test]
+    fn one_reading_does_not_close_two_namings_of_a_chapter() {
+        let ch = |b: &str, c: u16| (b.to_string(), c);
+        let sched = vec![vec![ch("Matt", 1)], vec![ch("Matt", 1)]];
+        let mut p = plan("ot-nt4-365", Some(CLASS_WHOLE_BIBLE));
+        let reads = [("Matt", 1, "2026-03-01")];
+        let counted = p.clone();
+        assert!(note_first_read(&mut p, &sched, "Matt", 1, read_on(&counted, &reads), "2026-03-01"));
+        assert_eq!(p.done, vec![1]);
+        assert_eq!(next_day(&p, &sched, read_on(&p, &reads)).unwrap().day, 2);
+    }
+
+    #[test]
+    fn a_table_of_tracks_reads_each_track_across_the_same_days() {
+        let home = scratch("tracks");
+        std::fs::create_dir_all(home.join("data")).unwrap();
+        let write = |json: &str| std::fs::write(home.join("data").join("paired.json"), json).unwrap();
+        write(
+            r#"{"format":"plumbline-plan-table-v1","days":3,"segments":[["Gen",1,3]],"tracks":[{"segments":[["Gen",1,3]]},{"segments":[["Gen",2,2]],"times":3}]}"#,
+        );
+        let t = load_table(&home, "paired").unwrap();
+        let ch = |c: u16| ("Gen".to_string(), c);
+        assert_eq!(t.tracks, vec![vec![ch(1), ch(2), ch(3)], vec![ch(2), ch(2), ch(2)]]);
+        let sched = table_schedule(&t, &ChapterWords::build(&toy()));
+        assert_eq!(sched, vec![vec![ch(1), ch(2)], vec![ch(2), ch(2)], vec![ch(3), ch(2)]]);
+        assert_eq!(
+            earlier_namings(&sched),
+            vec![vec![None, None], vec![Some(1), None], vec![None, Some(2)]],
+            "a chapter named twice in one day is asked for once"
+        );
+        write(r#"{"format":"plumbline-plan-table-v1","days":3,"segments":[["Gen",1,3]],"tracks":[{"segments":[]}]}"#);
+        assert!(load_table(&home, "paired").is_none());
+        write(
+            r#"{"format":"plumbline-plan-table-v1","days":3,"segments":[["Gen",1,3]],"tracks":[{"segments":[["Nope",1,1]]}]}"#,
+        );
+        assert!(load_table(&home, "paired").is_none());
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
