@@ -28,6 +28,13 @@ export interface LayoutItem {
 export interface WordMatch {
   readonly verse: number;
   readonly links: ReadonlySet<number>;
+  readonly row?: "greek" | "roman";
+  readonly tokenIndex: number;
+}
+
+export function matchedAlone(it: LayoutItem, match: WordMatch | null | undefined): boolean {
+  if (!match || match.links.size > 0 || it.kind !== "word") return false;
+  return it.row === match.row && it.tokenIndex === match.tokenIndex && itemVerse(it) === match.verse;
 }
 
 export function matches(it: LayoutItem, match: WordMatch | null | undefined): boolean {
@@ -273,6 +280,11 @@ export function paintChapter(
       continue;
     }
     ctx.direction = it.row ? "ltr" : baseDirection;
+    if (matchedAlone(it, ov.match)) {
+      ctx.strokeStyle = withAlpha(gold, 0.7);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 2.5, y - 1.5, it.w + 5, fontPx * 1.2 + 3);
+    }
     const matched = matches(it, ov.match);
     if (matched) {
       ctx.fillStyle = withAlpha(gold, 0.26);

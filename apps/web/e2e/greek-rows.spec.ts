@@ -71,6 +71,15 @@ test("the Greek is off until it is switched on, then sits with each verse and ma
   const left = box.x + (await marginX(page)) + first.x;
   await page.mouse.click(left + first.w / 2, box.y + 28 + first.y - origin.scrollY + first.h / 2);
   await expect(page.getByText("Tap again for word study")).toBeVisible();
+
+  const alone = items.find((it) => it.kind === "word" && !it.row && !it.links?.length && it.y > first.y)!;
+  const at = { x: box.x + (await marginX(page)) + alone.x + alone.w / 2, y: box.y + 28 + alone.y - origin.scrollY + alone.h / 2 };
+  const panel = () => page.evaluate(() => (window as any).__plumbline.panel?.kind ?? null);
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(400);
+  expect(await panel(), "a word with no partner opened its card on the first tap").toBeNull();
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(panel).toBe("wordUsage");
 });
 
 async function marginX(page: Page): Promise<number> {
