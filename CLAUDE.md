@@ -292,6 +292,9 @@ guidance lives.
   archived, not answered.
 - A daily limit (`config.prayersPerDay`, 0 for none) shows the least recently
   prayed first, judged by the last day prayed before today.
+- A prayer can be pinned (`prayer::set_pinned`) and unpinned at any time. A
+  pinned prayer leads the list, is shown every day and does not count against
+  the daily limit.
 - An answered prayer is remembered on its date in every later year
   (`prayer::answered_years_ago`): it leads the Pray screen with the note
   written then, and a chip under the reader says so until Pray is opened that

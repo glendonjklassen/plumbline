@@ -316,6 +316,9 @@ export class StudyEngine {
   prayerOngoing(id: string, stamp: string): string | null {
     return this.#author("plumbline_engine_prayer_ongoing", (f, ...p) => f(this.#engine, ...p), [id, stamp]);
   }
+  prayerPin(id: string, pinned: boolean, stamp: string): string | null {
+    return this.#author("plumbline_engine_prayer_pin", (f, i, n) => f(this.#engine, i, pinned ? 1 : 0, n), [id, stamp]);
+  }
   prayerReopen(id: string, stamp: string): string | null {
     return this.#author("plumbline_engine_prayer_reopen", (f, ...p) => f(this.#engine, ...p), [id, stamp]);
   }

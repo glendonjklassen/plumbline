@@ -75,6 +75,8 @@ pub struct Prayer {
     pub answer: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ongoing: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -163,6 +165,7 @@ pub fn add(home: impl AsRef<Path>, title: &str, kind: &str, id: &str, stamp: &st
         answered: None,
         answer: None,
         ongoing: false,
+        pinned: false,
         extra: crate::i18n::stamped_extra(),
     };
     let path = prayer_file(&home, id);
@@ -235,6 +238,16 @@ pub fn set_ongoing(home: impl AsRef<Path>, id: &str, stamp: &str) -> Result<(), 
     })
 }
 
+pub fn set_pinned(home: impl AsRef<Path>, id: &str, pinned: bool, stamp: &str) -> Result<(), Error> {
+    change(home, id, |p| {
+        if p.pinned != pinned {
+            p.pinned = pinned;
+            p.updated = stamp.to_string();
+        }
+        Ok(())
+    })
+}
+
 pub fn reopen(home: impl AsRef<Path>, id: &str, stamp: &str) -> Result<(), Error> {
     change(home, id, |p| {
         p.answered = None;
@@ -256,13 +269,16 @@ pub fn delete(home: impl AsRef<Path>, id: &str) -> Result<Option<String>, Error>
 }
 
 pub fn today<'a>(prayers: &'a [LoadedPrayer], today: &str, cap: u32) -> Vec<&'a Prayer> {
-    let mut on: Vec<&Prayer> = prayers.iter().map(|p| &p.prayer).filter(|p| p.answered.is_none()).collect();
+    let open = || prayers.iter().map(|p| &p.prayer).filter(|p| p.answered.is_none());
+    let mut on: Vec<&Prayer> = open().filter(|p| !p.pinned).collect();
     let before = |p: &Prayer| p.prayed.iter().rev().find(|d| d.as_str() < today).cloned();
     on.sort_by_cached_key(|p| (before(p), p.created.clone(), p.id.clone()));
     if cap > 0 {
         on.truncate(cap as usize);
     }
-    on
+    let mut out: Vec<&Prayer> = open().filter(|p| p.pinned).collect();
+    out.append(&mut on);
+    out
 }
 
 pub fn answered_years_ago(p: &Prayer, today: &str) -> Option<u32> {
@@ -559,6 +575,40 @@ mod tests {
     }
 
     #[test]
+    fn a_pinned_prayer_is_shown_every_day_beside_the_daily_cap() {
+        let home = scratch("pinned");
+        const ID_C: &str = "cccccccccccccccccccccccccccccccc";
+        const ID_D: &str = "dddddddddddddddddddddddddddddddd";
+        for (title, id, at) in [("a", ID_A, "01"), ("b", ID_B, "02"), ("c", ID_C, "03"), ("d", ID_D, "04")] {
+            add(&home, title, REQUEST, id, &format!("2026-11-{at}T00:00:00Z")).unwrap();
+        }
+        let titles = |today: &str, cap: u32| -> String {
+            super::today(&load(&home).0, today, cap).iter().map(|p| p.title.as_str()).collect()
+        };
+        assert!(!std::fs::read_to_string(prayer_file(&home, ID_D)).unwrap().contains("pinned"));
+        set_pinned(&home, ID_D, true, "2026-11-05T00:00:00Z").unwrap();
+        let d = one(&home, ID_D);
+        assert_eq!((d.pinned, d.updated.as_str()), (true, "2026-11-05T00:00:00Z"));
+        set_pinned(&home, ID_D, true, "2026-11-06T00:00:00Z").unwrap();
+        assert_eq!(one(&home, ID_D).updated, "2026-11-05T00:00:00Z", "pinning a pinned prayer was an edit");
+        assert_eq!(titles("2026-11-10", 2), "dab", "the pinned prayer took a place under the cap");
+        assert_eq!(titles("2026-11-10", 0), "dabc");
+        for id in [ID_A, ID_B, ID_D] {
+            mark_prayed(&home, id, "2026-11-10").unwrap();
+        }
+        assert_eq!(titles("2026-11-11", 2), "dca", "the pinned prayer was not shown the next day");
+        set_pinned(&home, ID_C, true, "2026-11-11T00:00:00Z").unwrap();
+        assert_eq!(titles("2026-11-11", 2), "cdab");
+        answer(&home, ID_C, None, "2026-11-11", "2026-11-11T09:00:00Z").unwrap();
+        assert_eq!(titles("2026-11-11", 2), "dab", "an answered prayer stayed on the day's list");
+        set_pinned(&home, ID_D, false, "2026-11-12T00:00:00Z").unwrap();
+        assert!(!std::fs::read_to_string(prayer_file(&home, ID_D)).unwrap().contains("pinned"));
+        assert_eq!(titles("2026-11-11", 2), "ab");
+        assert!(set_pinned(&home, "nobody", true, "t").is_err());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
     fn an_answered_prayer_is_remembered_on_its_date_in_later_years() {
         let p = |answered: Option<&str>, ongoing: bool| Prayer {
             format: FORMAT.to_string(),
@@ -571,6 +621,7 @@ mod tests {
             answered: answered.map(str::to_string),
             answer: None,
             ongoing,
+            pinned: false,
             extra: Map::new(),
         };
         let a = p(Some("2025-12-20"), false);

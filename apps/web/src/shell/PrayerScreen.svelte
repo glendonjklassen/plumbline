@@ -22,6 +22,7 @@
     answered?: string;
     answer?: string;
     ongoing?: boolean;
+    pinned?: boolean;
     yearsAgo?: number;
   };
 
@@ -159,6 +160,10 @@
     await run(s.author("prayerAnswer", f.id, "", localDay(), nowStamp()), t("prayer.movedToAnswered"));
   }
 
+  async function pin(p: Prayer): Promise<void> {
+    await run(s.author("prayerPin", p.id, !p.pinned, nowStamp()));
+  }
+
   async function remove(p: Prayer): Promise<void> {
     const ok = await s.askConfirm(t("prayer.deleteAsk", { title: p.title }), t("prayer.deleteBody"));
     if (!ok) return;
@@ -242,15 +247,25 @@
     {#if view === "list"}
       <ul class="list" data-surface="prayer-list">
         {#each pageRows as p (p.id)}
-          <li class="item" data-kind={p.kind}>
+          <li class="item" data-kind={p.kind} data-pinned={!!p.pinned}>
             <div class="head">
               <span class="title">{p.title}</span>
+              <button
+                class="x pin"
+                class:on={p.pinned}
+                aria-label={t(p.pinned ? "prayer.unpin" : "prayer.pin")}
+                title={t(p.pinned ? "prayer.unpin" : "prayer.pin")}
+                aria-pressed={!!p.pinned}
+                onclick={() => pin(p)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v1.5H7V13l3-3z" /><path d="M12 14.5V20" /></svg>
+              </button>
               {#if editing}
                 <button class="x" aria-label={t("prayer.delete")} title={t("prayer.delete")} onclick={() => remove(p)}>✕</button>
               {/if}
             </div>
             <span class="note">
-              {t(`prayer.kind.${p.kind}`)} · {dayLabel(stampDay(p.created))}{#if p.ongoing}{" · "}<span data-ongoing>{t("prayer.ongoing")}</span>{/if}
+              {t(`prayer.kind.${p.kind}`)} · {dayLabel(stampDay(p.created))}{#if p.ongoing}{" · "}<span data-ongoing>{t("prayer.ongoing")}</span>{/if}{#if p.pinned}{" · "}<span data-pinned-label>{t("prayer.pinned")}</span>{/if}
             </span>
             <div class="foot">
               {#if p.prayedDays > 0}
@@ -731,6 +746,29 @@
   .x:hover {
     background: var(--popupPaper, #f2eee6);
     color: var(--ink, #211f1a);
+  }
+  .pin {
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .pin svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pin.on {
+    color: var(--gold, #9e7d38);
+  }
+  .pin.on svg path:first-child {
+    fill: currentColor;
+  }
+  .pin + .x {
+    margin-inline-start: -8px;
   }
   .empty {
     margin: 0;
