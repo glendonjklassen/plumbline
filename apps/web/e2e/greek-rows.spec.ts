@@ -103,3 +103,24 @@ test("a chapter the Greek does not hold is the plain page", async ({ page }) => 
   await expect(page.locator('.pane .mirror p[data-verse="1"]')).toContainText("In the beginning", { timeout: 30_000 });
   await expect.poll(async () => (await painted(page)).some((it) => it.row)).toBe(false);
 });
+
+test("the Greek arrives by itself after its download failed", async ({ page }) => {
+  let refusing = true;
+  let refused = 0;
+  await page.route(/tr1894/, (r) => {
+    if (!refusing) return r.continue();
+    refused++;
+    return r.abort();
+  });
+  await boot(page);
+  const before = refused;
+  const dialog = await openReading(page);
+  await dialog.locator('[data-row="greek"]').check();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => refused, { timeout: 60_000 }).toBeGreaterThan(before);
+  await page.waitForTimeout(500);
+  expect((await painted(page)).some((it) => it.row)).toBe(false);
+
+  refusing = false;
+  await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+});
