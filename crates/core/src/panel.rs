@@ -1404,7 +1404,7 @@ fn guide_section(out: &mut Vec<Block>, lang: i18n::Lang, title: &str, paras: &[&
     }
 }
 
-const GUIDE_LABELS: [(&str, &str); 53] = [
+const GUIDE_LABELS: [(&str, &str); 54] = [
     ("addThread", "menu.addThread"),
     ("again", "plans.again"),
     ("answered", "prayer.markAnswered"),
@@ -1435,6 +1435,7 @@ const GUIDE_LABELS: [(&str, &str); 53] = [
     ("otherThreads", "share.presentOther"),
     ("ownBible", "own.start"),
     ("pageTurn", "settings.pageTurn"),
+    ("pin", "prayer.pin"),
     ("plans", "explore.plans"),
     ("pray", "nav.pray"),
     ("prayed", "prayer.prayed"),
@@ -1558,7 +1559,7 @@ pub fn guide_blocks_in(lang: i18n::Lang, rows: crate::rows::RowSet) -> Vec<Block
 
     g.section(&mut out, "guide.memorize.title", &["guide.memorize.p1", "guide.memorize.p2"]);
 
-    g.section(&mut out, "guide.pray.title", &["guide.pray.p1", "guide.pray.p2", "guide.pray.p3"]);
+    g.section(&mut out, "guide.pray.title", &["guide.pray.p1", "guide.pray.p2", "guide.pray.p3", "guide.pray.p4"]);
     g.step(
         &mut out,
         "guide.activity.title",

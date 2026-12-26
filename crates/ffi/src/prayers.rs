@@ -27,6 +27,7 @@ pub(crate) struct WirePrayer {
     #[cfg_attr(feature = "ts", ts(optional))]
     answer: Option<String>,
     ongoing: bool,
+    pinned: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     years_ago: Option<u32>,
@@ -93,6 +94,7 @@ fn wire(p: &prayer::Prayer, today: &str) -> WirePrayer {
         answered: p.answered.clone(),
         answer: p.answer.clone(),
         ongoing: p.ongoing,
+        pinned: p.pinned,
         years_ago: prayer::answered_years_ago(p, today),
     }
 }
@@ -123,6 +125,7 @@ pub unsafe extern "C" fn plumbline_engine_prayers_json(
             list.push(wire(p, today));
         }
         out.praying.reverse();
+        out.praying.sort_by_key(|p| !p.pinned);
         out.answered.reverse();
         out.answered.sort_by(|a, b| b.answered.cmp(&a.answered));
         out_json(&out)
@@ -255,6 +258,19 @@ pub unsafe extern "C" fn plumbline_engine_prayer_ongoing(
 ) -> *mut c_char {
     guard_err(|| match authoring(engine, [id, stamp]) {
         Ok((_, home, [id, stamp])) => done(prayer::set_ongoing(&home, id, stamp)),
+        Err(e) => e,
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_prayer_pin(
+    engine: *mut PlumblineEngine,
+    id: *const c_char,
+    pinned: u32,
+    stamp: *const c_char,
+) -> *mut c_char {
+    guard_err(|| match authoring(engine, [id, stamp]) {
+        Ok((_, home, [id, stamp])) => done(prayer::set_pinned(&home, id, pinned != 0, stamp)),
         Err(e) => e,
     })
 }

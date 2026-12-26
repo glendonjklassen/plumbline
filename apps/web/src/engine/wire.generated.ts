@@ -176,7 +176,7 @@ export type WirePassageQuery = { verse: string | null, display: string, end: num
 
 export type WirePlans = { running: Array<WireRunning>, builtins: Array<WireBuiltin>, parts: Array<WirePart>, icons: Array<string>, colors: Array<string>, };
 
-export type WirePrayer = { id: string, title: string, kind: string, created: string, prayedDays: number, prayedToday: boolean, lastPrayed?: string, answered?: string, answer?: string, ongoing: boolean, yearsAgo?: number, };
+export type WirePrayer = { id: string, title: string, kind: string, created: string, prayedDays: number, prayedToday: boolean, lastPrayed?: string, answered?: string, answer?: string, ongoing: boolean, pinned: boolean, yearsAgo?: number, };
 
 export type WirePrayerPace = { windows: Array<PrayerWindow>, recent: Array<number>, };
 

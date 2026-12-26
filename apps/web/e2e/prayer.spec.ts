@@ -46,7 +46,7 @@ test("a prayer is added, prayed for, answered, moved back and deleted", async ({
   await addPrayer(page, "Anna's surgery");
   await expect(list).toHaveCount(1, { timeout: 30_000 });
   await expect(list.first().locator(".title")).toHaveText("Anna's surgery");
-  await expect(list.first().getByRole("button")).toHaveText(["Prayed", "Answered"]);
+  await expect(list.first().locator(".actions").getByRole("button")).toHaveText(["Prayed", "Answered"]);
 
   await page.locator(".bottom-nav").getByRole("button", { name: "Read", exact: true }).click();
   await expect(reminder).toHaveText("1 prayer", { timeout: 30_000 });
@@ -294,6 +294,37 @@ test("a daily limit shows that many prayers, least recently prayed first, and ke
   await openPrayer(page);
   await expect(list).toHaveText(["First", "Second"], { timeout: 30_000 });
   expect(await page.evaluate(() => (window as any).__plumbline.prayersPerDay)).toBe(2);
+});
+
+test("a pinned prayer leads the list every day, beside the daily limit, until it is unpinned", async ({ page }) => {
+  await boot(page);
+  await openPrayer(page);
+  for (const title of ["First", "Second", "Third"]) {
+    await addPrayer(page, title);
+    await page.waitForTimeout(1100);
+  }
+  const list = page.locator('[data-surface="prayer-list"] .item .title');
+  await expect(list).toHaveText(["Third", "Second", "First"], { timeout: 30_000 });
+  await page.evaluate(() => (window as any).__plumbline.setPrayersPerDay(1));
+  await expect(list).toHaveText(["First"], { timeout: 30_000 });
+  const limit = page.locator('[data-surface="prayer-limit"]');
+  await limit.getByRole("button", { name: "Show all" }).click();
+  await expect(list).toHaveText(["Third", "Second", "First"]);
+
+  const third = page.locator('[data-surface="prayer-list"] .item', { hasText: "Third" });
+  await third.getByRole("button", { name: "Pin", exact: true }).click();
+  await expect(third).toHaveAttribute("data-pinned", "true", { timeout: 30_000 });
+  await expect(third.locator("[data-pinned-label]")).toHaveText("Pinned");
+  await limit.getByRole("button", { name: "Show today's prayers" }).click();
+  await expect(list).toHaveText(["Third", "First"], { timeout: 30_000 });
+  await expect(limit.locator(".note")).toHaveText("Showing 2 of 3");
+  await page.locator(".bottom-nav").getByRole("button", { name: "Read", exact: true }).click();
+  await expect(page.locator(".plan-chip-row [data-prayer]")).toHaveAttribute("data-prayer", "2", { timeout: 30_000 });
+  await openPrayer(page);
+
+  await third.getByRole("button", { name: "Unpin", exact: true }).click();
+  await expect(list).toHaveText(["First"], { timeout: 30_000 });
+  await expect(page.locator('[data-surface="prayer-list"] [data-pinned-label]')).toHaveCount(0);
 });
 
 test("a request kept as ongoing stays on the list until it is archived from Edit", async ({ page }) => {

@@ -35,7 +35,7 @@ fn the_prayer_list_round_trips_via_abi() {
         assert_eq!(titles(&v["praying"]), ["Anna's surgery", "Exams"]);
         assert_eq!(
             v["praying"][1].as_object().unwrap().keys().collect::<Vec<_>>(),
-            ["created", "id", "kind", "ongoing", "prayedDays", "prayedToday", "title"]
+            ["created", "id", "kind", "ongoing", "pinned", "prayedDays", "prayedToday", "title"]
         );
         assert_eq!(v["praying"][1]["kind"], "request");
         let kinds = v["kinds"].as_array().unwrap();
@@ -120,6 +120,27 @@ fn the_prayer_list_round_trips_via_abi() {
             !plumbline_engine_prayer_ongoing(e, exams.as_ptr(), t2.as_ptr()).is_null(),
             "thanks was marked ongoing"
         );
+
+        let ids = |cap: u32| -> Vec<String> {
+            let v: Value =
+                serde_json::from_str(&take(plumbline_engine_prayers_today_json(e, today.as_ptr(), cap)).unwrap())
+                    .unwrap();
+            v["ids"].as_array().unwrap().iter().map(|i| i.as_str().unwrap().to_string()).collect()
+        };
+        let (anna_id, exams_id) = (anna.to_str().unwrap(), exams.to_str().unwrap());
+        assert_eq!(ids(1), [exams_id]);
+        assert!(plumbline_engine_prayer_pin(e, anna.as_ptr(), 1, t2.as_ptr()).is_null());
+        assert_eq!(ids(1), [anna_id, exams_id], "a pinned prayer counted against the daily limit");
+        assert!(plumbline_engine_prayer_pin(e, exams.as_ptr(), 1, t2.as_ptr()).is_null());
+        let v = list(today);
+        assert_eq!(titles(&v["praying"]), ["Anna's surgery", "Final exams"]);
+        assert_eq!((&v["praying"][0]["pinned"], &v["praying"][1]["pinned"]), (&true.into(), &true.into()));
+        assert!(plumbline_engine_prayer_pin(e, anna.as_ptr(), 0, t2.as_ptr()).is_null());
+        let v = list(today);
+        assert_eq!(titles(&v["praying"]), ["Final exams", "Anna's surgery"], "a pinned prayer did not lead the list");
+        assert_eq!(ids(1), [exams_id, anna_id]);
+        assert!(plumbline_engine_prayer_pin(e, exams.as_ptr(), 0, t2.as_ptr()).is_null());
+        assert_eq!(ids(1), [exams_id]);
 
         assert!(plumbline_engine_prayer_delete(e, anna.as_ptr()).is_null());
         assert!(plumbline_engine_prayer_delete(e, anna.as_ptr()).is_null(), "a missing prayer is a success");

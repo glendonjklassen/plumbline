@@ -549,6 +549,11 @@ char *plumbline_engine_prayer_ongoing(struct PlumblineEngine *engine,
                                       const char *id,
                                       const char *stamp);
 
+char *plumbline_engine_prayer_pin(struct PlumblineEngine *engine,
+                                  const char *id,
+                                  uint32_t pinned,
+                                  const char *stamp);
+
 char *plumbline_engine_prayer_reopen(struct PlumblineEngine *engine,
                                      const char *id,
                                      const char *stamp);
