@@ -753,7 +753,15 @@ self.onmessage = async (ev: MessageEvent) => {
         }
         const role = original ? `corpus:${code}` : corpusRoleOf(code);
         const open = original ? StudyEngine.openOriginal : StudyEngine.openLang;
-        const entry = corpusEntry(booted!.manifest, role);
+        let entry = corpusEntry(booted!.manifest, role);
+        if (!entry) {
+          try {
+            const live = await fetchManifest();
+            if (corpusEntry(live, role)) booted!.manifest = live;
+            entry = corpusEntry(booted!.manifest, role);
+          } catch {
+          }
+        }
         if (!entry) {
           fail(`this build has no ${code} corpus`);
           break;

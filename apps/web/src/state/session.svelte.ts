@@ -1841,6 +1841,8 @@ export class Session {
   static readonly ORIGINAL = "grc";
   originalReady = $state(false);
   #originalAsked = false;
+  static readonly ORIGINAL_RETRY_MS = [2_000, 5_000, 15_000, 60_000];
+  #originalTries = 0;
 
   get rowTokens(): string[] {
     const on = this.config.rows ?? [];
@@ -1854,8 +1856,18 @@ export class Session {
     this.#originalAsked = true;
     this.rpc
       .openOriginal(Session.ORIGINAL)
-      .then(() => (this.originalReady = true))
-      .catch(() => (this.#originalAsked = false));
+      .then(() => {
+        this.#originalTries = 0;
+        this.originalReady = true;
+      })
+      .catch(() => {
+        const waits = Session.ORIGINAL_RETRY_MS;
+        const wait = waits[Math.min(this.#originalTries++, waits.length - 1)];
+        setTimeout(() => {
+          this.#originalAsked = false;
+          if (this.rowsOn) this.ensureOriginal();
+        }, wait);
+      });
   }
   setRow(row: (typeof Session.ROWS)[number], on: boolean): void {
     const now = new Set<string>(this.rowsOn ? this.rowTokens : ["bible"]);
