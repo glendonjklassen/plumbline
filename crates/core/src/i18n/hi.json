@@ -975,7 +975,6 @@
   "settings.restoreNothing": "उस बैकअप में कोई अध्ययन डेटा नहीं मिला",
   "settings.restoreUnreadable": "वह बैकअप पढ़ा नहीं जा सका, इसलिए कुछ नहीं बदला: {why}",
   "settings.restoreWrongPhrase": "गलत वाक्यांश",
-  "settings.rowBible": "बाइबल",
   "settings.rowGreek": "यूनानी",
   "settings.rowGreekSize": "यूनानी का आकार",
   "settings.rowRoman": "लैटिन अक्षरों में यूनानी",

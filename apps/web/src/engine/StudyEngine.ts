@@ -573,6 +573,23 @@ export class StudyEngine {
   copyRangeText(startRef: string, throughRef: string, kind: string): string | null {
     return this.#text("plumbline_engine_copy_range_text", startRef, throughRef, kind);
   }
+  copyRowsText(
+    original: StudyEngine | undefined,
+    startRef: string,
+    throughRef: string | null,
+    kind: string,
+    rows: string,
+  ): string | null {
+    return this.#call(
+      (from, through, k, r) =>
+        this.#w.takeStr(
+          (this.#w.exports.plumbline_engine_copy_rows_text as Function)(
+            this.#engine, original?.handle ?? 0, from, through, k, r,
+          ) as number,
+        ),
+      [startRef, throughRef, kind, rows],
+    );
+  }
   userNote(id: string): W.WireUserNote | null {
     return this.#json("plumbline_engine_user_note_json", id);
   }

@@ -910,25 +910,12 @@
       <p class="desc-note">{t("settings.rowsDesc")}</p>
       <label class="toggle">
         <span class="body">
-          <span class="name">{t("settings.rowBible")}</span>
-        </span>
-        <input
-          type="checkbox"
-          data-row="bible"
-          checked={rowShown("bible")}
-          disabled={rowShown("bible") && shownRows.length === 1}
-          onchange={() => s.setRow("bible", !rowShown("bible"))}
-        />
-      </label>
-      <label class="toggle">
-        <span class="body">
           <span class="name">{t("settings.rowGreek")}</span>
         </span>
         <input
           type="checkbox"
           data-row="greek"
           checked={rowShown("greek")}
-          disabled={rowShown("greek") && shownRows.length === 1}
           onchange={() => s.setRow("greek", !rowShown("greek"))}
         />
       </label>
@@ -940,7 +927,6 @@
           type="checkbox"
           data-row="roman"
           checked={rowShown("roman")}
-          disabled={rowShown("roman") && shownRows.length === 1}
           onchange={() => s.setRow("roman", !rowShown("roman"))}
         />
       </label>

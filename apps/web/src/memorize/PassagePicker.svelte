@@ -64,7 +64,7 @@
   }
 
   async function copyRun(from: string, through: string): Promise<void> {
-    const text = await s.rpc.call("copyRangeText", from, through, s.config.copyStyle ?? "verseRef");
+    const text = await s.rpc.copy(from, through, s.config.copyStyle ?? "verseRef", s.copiedRows);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);

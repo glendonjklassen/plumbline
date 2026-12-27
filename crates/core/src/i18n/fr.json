@@ -975,7 +975,6 @@
   "settings.restoreNothing": "Aucune donnée d'étude trouvée dans cette sauvegarde",
   "settings.restoreUnreadable": "Cette sauvegarde n'a pas pu être lue, donc rien n'a changé : {why}",
   "settings.restoreWrongPhrase": "Phrase secrète incorrecte",
-  "settings.rowBible": "Bible",
   "settings.rowGreek": "Grec",
   "settings.rowGreekSize": "Taille du grec",
   "settings.rowRoman": "Grec en lettres latines",

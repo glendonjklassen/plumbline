@@ -1846,7 +1846,10 @@ export class Session {
 
   get rowTokens(): string[] {
     const on = this.config.rows ?? [];
-    return on.some((r) => r !== "bible") ? Session.ROWS.filter((r) => on.includes(r)) : [];
+    return on.some((r) => r !== "bible") ? Session.ROWS.filter((r) => r === "bible" || on.includes(r)) : [];
+  }
+  get copiedRows(): string {
+    return this.originalReady ? this.rowTokens.join(",") : "";
   }
   get rowsOn(): boolean {
     return this.rowTokens.length > 0;
@@ -1869,11 +1872,10 @@ export class Session {
         }, wait);
       });
   }
-  setRow(row: (typeof Session.ROWS)[number], on: boolean): void {
-    const now = new Set<string>(this.rowsOn ? this.rowTokens : ["bible"]);
+  setRow(row: "greek" | "roman", on: boolean): void {
+    const now = new Set<string>(["bible", ...this.rowTokens]);
     if (on) now.add(row);
     else now.delete(row);
-    if (now.size === 0) return;
     const rows = Session.ROWS.filter((r) => now.has(r));
     this.config.rows = rows.some((r) => r !== "bible") ? [...rows] : [];
     this.saveConfig();

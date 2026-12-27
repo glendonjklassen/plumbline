@@ -184,7 +184,6 @@
   const shownWeaveDots = $derived(s.config.weaveDotsOff === true ? undefined : weaveDots);
 
   const rows = $derived(s.originalReady ? s.rowTokens.join(",") : "");
-  const bibleRow = $derived(!rows || s.rowTokens.includes("bible"));
   let marked = $state<{ chapter: number; verse: number } | null>(null);
   let match = $state.raw<(WordMatch & { chapter: number; word: string }) | null>(null);
   $effect(() => {
@@ -349,7 +348,7 @@
     const verses: { n: number; text: string }[] = [];
     let cur: { n: number; text: string } | null = null;
     for (const it of items) {
-      if (it.kind === "mark" || it.row === "roman" || (it.row && bibleRow)) continue;
+      if (it.kind === "mark" || it.row === "roman" || it.row) continue;
       if (it.kind === "verseNumber") {
         if (it.verseNumber === null) continue;
         cur = { n: it.verseNumber, text: "" };
@@ -456,7 +455,7 @@
       let first = 0;
       let last = 0;
       for (const it of g.items) {
-        if (it.kind !== "word" || (it.row && bibleRow) || g.top + it.y + it.h > bottom) continue;
+        if (it.kind !== "word" || it.row || g.top + it.y + it.h > bottom) continue;
         const v = it.verse ? Number(it.verse.slice(it.verse.lastIndexOf(":") + 1)) : 0;
         if (v > deepest) deepest = v;
         if (!v || g.top + it.y < top) continue;

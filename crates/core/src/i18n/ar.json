@@ -975,7 +975,6 @@
   "settings.restoreNothing": "لم توجد بيانات دراسة في تلك النسخة الاحتياطية",
   "settings.restoreUnreadable": "تعذّرت قراءة تلك النسخة الاحتياطية، فلم يتغيّر شيء: {why}",
   "settings.restoreWrongPhrase": "عبارة المرور غير صحيحة",
-  "settings.rowBible": "الكتاب المقدس",
   "settings.rowGreek": "اليونانية",
   "settings.rowGreekSize": "حجم اليونانية",
   "settings.rowRoman": "اليونانية بحروف لاتينية",

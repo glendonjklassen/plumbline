@@ -30,7 +30,7 @@ impl RowSet {
     pub const PLAIN: RowSet = RowSet { bible: true, original: false, roman: false };
 
     pub fn parse(tokens: &str) -> RowSet {
-        let mut set = RowSet::default();
+        let mut set = RowSet::PLAIN;
         for row in tokens.split(',').filter_map(|t| Row::parse(t.trim())) {
             match row {
                 Row::Bible => set.bible = true,
@@ -38,11 +38,7 @@ impl RowSet {
                 Row::Roman => set.roman = true,
             }
         }
-        if set.is_plain() {
-            RowSet::PLAIN
-        } else {
-            set
-        }
+        set
     }
 
     pub fn from_tokens<S: AsRef<str>>(tokens: &[S]) -> RowSet {
@@ -254,7 +250,8 @@ mod tests {
         assert_eq!(all, RowSet { bible: true, original: true, roman: true });
         assert_eq!(all.tokens(), ["bible", "greek", "roman"]);
         let alone = RowSet::parse("greek");
-        assert_eq!(alone, RowSet { bible: false, original: true, roman: false });
+        assert_eq!(alone, RowSet { bible: true, original: true, roman: false });
+        assert_eq!(alone.tokens(), ["bible", "greek"]);
         assert_eq!(RowSet::from_tokens(&["roman", "bible"]), RowSet { bible: true, original: false, roman: true });
     }
 

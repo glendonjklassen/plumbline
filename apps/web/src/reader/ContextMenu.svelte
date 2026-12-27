@@ -22,7 +22,7 @@
   async function copy(kind: string): Promise<void> {
     const ref = menu!.refKey;
     close();
-    const text = await s.rpc.call("copyText", ref, kind);
+    const text = await s.rpc.copy(ref, null, kind, s.copiedRows);
     if (text) {
       await navigator.clipboard.writeText(text);
       s.showToast(t("menu.copied"));

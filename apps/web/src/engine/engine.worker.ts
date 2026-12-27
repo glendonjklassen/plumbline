@@ -607,6 +607,15 @@ self.onmessage = async (ev: MessageEvent) => {
         reply(null);
         break;
       }
+      case "copy": {
+        const original = m.rows ? originals.get(ORIGINAL_OF_ROWS) : undefined;
+        reply(
+          timedCall("copy", () =>
+            booted!.engine.copyRowsText(original, m.from as string, m.through ?? null, m.kind as string, m.rows ?? ""),
+          ),
+        );
+        break;
+      }
       case "layoutTrace": {
         reply(lastTurn);
         break;

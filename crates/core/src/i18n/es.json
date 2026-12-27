@@ -975,7 +975,6 @@
   "settings.restoreNothing": "No se encontraron datos de estudio en ese respaldo",
   "settings.restoreUnreadable": "No se pudo leer ese respaldo, así que nada cambió: {why}",
   "settings.restoreWrongPhrase": "Frase de contraseña incorrecta",
-  "settings.rowBible": "Biblia",
   "settings.rowGreek": "Griego",
   "settings.rowGreekSize": "Tamaño del griego",
   "settings.rowRoman": "Griego en letras latinas",

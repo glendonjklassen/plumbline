@@ -975,7 +975,6 @@
   "settings.restoreNothing": "该备份中未找到研经数据",
   "settings.restoreUnreadable": "无法读取该备份，因此没有任何改变：{why}",
   "settings.restoreWrongPhrase": "口令错误",
-  "settings.rowBible": "圣经",
   "settings.rowGreek": "希腊文",
   "settings.rowGreekSize": "希腊文大小",
   "settings.rowRoman": "拉丁字母拼写的希腊文",

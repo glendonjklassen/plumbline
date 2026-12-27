@@ -92,9 +92,10 @@ guidance lives.
 
 - The reader can show the Greek New Testament with each verse
   (`config.rows`, Settings › Reading, off until the reader turns it on). The
-  rows are the pane's Bible, the Greek and the Greek in Latin letters, in any
-  combination with at least one on (`rows::RowSet`). An absent or Bible-only
-  `rows` is the plain page.
+  rows are the pane's Bible, the Greek and the Greek in Latin letters
+  (`rows::RowSet`). The Bible is always shown and has no switch; the Greek and
+  the Latin letters each have one. An absent or Bible-only `rows` is the plain
+  page, and a stored `rows` without the Bible reads as with it.
 - The Greek is Scrivener's 1894 Textus Receptus, as printed: its own words,
   accents and word order. No critical text and no other edition is shipped.
   Nothing in either text is reordered to match the other.
@@ -103,7 +104,10 @@ guidance lives.
   the Greek does not hold is the plain page, and a verse it does not hold
   shows its Bible alone.
 - The Latin letters give the sound of Greek as it is spoken today
-  (`greek::romanise`), never the Erasmian sound a seminary teaches. A word
+  (`greek::romanise`), never the Erasmian sound a seminary teaches. They are
+  spelled the way English spells those sounds, so a reader of English says
+  them as written: ee for η, ι, υ and their pairs, oo for ου, th for both δ
+  and θ, kh for χ, g for γ. A word
   card keeps the spelling its dictionary entry has, and the two may differ.
 - Words are matched by Strong's number when the page is laid out
   (`rows::pair`), so any tagged Bible is matched, the reader's own included.
@@ -126,6 +130,10 @@ guidance lives.
   language (`i18n::ENGLISH_ONLY`).
 - Reading time counts the words of the pane's Bible, with or without the
   rows.
+- A copied verse, passage or chapter carries the rows shown: the Greek, then
+  its Latin letters, then the Bible, each on its own line
+  (`export::copy_range_text_alongside`). A verse the Greek does not hold is
+  copied as its Bible alone.
 - The Greek is its own corpus file in the pack, role `corpus:grc`
   (`original::ORIGINALS`), opened as an engine of its own beside the pane's.
 
@@ -339,11 +347,15 @@ guidance lives.
   problem. A new setting goes on one of them.
 - **The top bar can be hidden** (`config.hideTopBar`, Settings › Appearance).
   One bar at the foot of the screen then holds the chapter name between the
-  two chapter arrows, the destinations as icons, search and the menu. The
-  chapter name opens the navigator, and a second press on it or on any icon
-  closes what the first press opened. Each screen's own bar becomes its title
-  with a close mark at the top right. A single pane's bar is hidden with it,
-  the menu offers Split pane in its place, and the service mark is not drawn.
+  two chapter arrows, the service mark, search and the menu, and nothing else,
+  so the chapter name is never cut short. The destinations (Read, Study, Pray,
+  Sing, Share) are the first rows of the menu, above Settings, and the menu
+  marks the one that is open. The chapter name opens the navigator, and a
+  second press on it, on search or on the menu closes what the first press
+  opened. Away from the reader the chapter name leads back to it. Each
+  screen's own bar becomes its title with a close mark at the top right. A
+  single pane's bar is hidden with it, and the menu offers Split pane in its
+  place.
 - The Bible map under the text can be switched off (`config.canonStrip`,
   Settings › Appearance).
 - Until the reader chooses, the top bar is shown and the map is on, at every
@@ -571,6 +583,29 @@ npm run test:e2e
 
 Run local checks once, at the end of the work, and let CI run the full
 browser suite.
+
+## Working with the owner
+
+- **Every feature is run locally before it is handed over.** Start the dev
+  server as part of building it, so the owner can try the change in a browser:
+  `CHOKIDAR_USEPOLLING=1 npx vite --host 127.0.0.1 --port 5173 --strictPort`
+  from `apps/web`, and give the address.
+- **The local run follows the code.** Every later edit must reach the open
+  browser without the owner asking. The tree is on a Windows drive under WSL,
+  where file events do not reach Vite, so the server is always started with
+  polling as above and never without it. After each edit the owner is meant
+  to see, fetch the changed file from the server and confirm the edit is in
+  it; restart the server when it is not. A change to a Rust crate reaches the
+  browser only after the wasm is rebuilt, `npm run pack:wasm` is run and the
+  server is restarted, since the browser keeps the engine it loaded under the
+  old build id. A change to `data/` or `stock/` needs `npm run pack:data` the
+  same way.
+- **The local tree is left clean once the work is merged.** Stop the dev
+  server, check out `main`, pull, and delete every local branch whose pull
+  request is merged (`git branch -D`, since a squash merge leaves the branch
+  unmerged in git's eyes). Run `git fetch --prune` so the remote's deleted
+  branches go too. The next piece of work then starts from the latest `main`
+  with no stale branches.
 
 ## Releases
 
