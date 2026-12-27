@@ -436,20 +436,17 @@
       </button>
       <button class="step" class:away={!reading} onclick={() => s.stepChapter(s.activePane, 1)} aria-label={t("common.nextChapter")}>›</button>
       <span class="gap"></span>
-    {/if}
-    {#each bottomBar ? NAV.slice(1) : NAV as item (item.key)}
-      <button
-        class:on={dest === item.key}
-        aria-current={dest === item.key ? "page" : undefined}
-        title={bottomBar ? t(`nav.${item.key}`) : undefined}
-        aria-pressed={bottomBar ? dest === item.key : undefined}
-        onclick={bottomBar && dest === item.key ? () => s.goRead() : go(item.go)}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.path} /></svg>
-        <span class="label">{t(`nav.${item.key}`)}</span>
-      </button>
-    {/each}
-    {#if bottomBar}
+      {#if seating}
+        <button
+          class="seating"
+          data-seating={seating}
+          aria-label={t(SEATING_LABEL_KEY[seating])}
+          title={t(SEATING_LABEL_KEY[seating])}
+          onclick={() => tapSeating(seating!)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SEATING_ICONS[seating]} /></svg>
+        </button>
+      {/if}
       <button
         class="glass"
         class:on={searching}
@@ -462,12 +459,25 @@
       </button>
       <button
         class="menu-btn"
+        class:on={s.menuOpen || (dest !== "read" && !searching)}
+        aria-expanded={s.menuOpen}
         onclick={() => (s.menuOpen = !s.menuOpen)}
         aria-label={t("common.menu")}
         title={t("common.menu")}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MENU_ICON} /></svg>
       </button>
+    {:else}
+      {#each NAV as item (item.key)}
+        <button
+          class:on={dest === item.key}
+          aria-current={dest === item.key ? "page" : undefined}
+          onclick={go(item.go)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.path} /></svg>
+          <span class="label">{t(`nav.${item.key}`)}</span>
+        </button>
+      {/each}
     {/if}
   </nav>
 </div>
@@ -476,9 +486,23 @@
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="backdrop" onclick={() => (s.menuOpen = false)}></div>
   <div class="menu" class:low={bottomBar} role="menu" aria-label={t("common.menu")}>
-    {#if bottomBar && s.screen === "read" && s.panes.length < s.maxPanes}
-      <button onclick={go(() => s.addPane(s.activePane))}>{t("pane.split")}</button>
+    {#if bottomBar}
+      {#each NAV as item (item.key)}
+        <button
+          class="dest"
+          class:on={dest === item.key}
+          aria-current={dest === item.key ? "page" : undefined}
+          onclick={go(item.key === "read" ? () => s.goRead() : item.go)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.path} /></svg>
+          {t(`nav.${item.key}`)}
+        </button>
+      {/each}
       <hr />
+      {#if s.screen === "read" && s.panes.length < s.maxPanes}
+        <button onclick={go(() => s.addPane(s.activePane))}>{t("pane.split")}</button>
+        <hr />
+      {/if}
     {/if}
     <button onclick={go(() => (s.showSettings = true))}>{t("shell.settings")}</button>
     <button onclick={go(() => (s.showHistory = true))}>{t("shell.history")}</button>
@@ -810,8 +834,8 @@
   .bottom-nav.bar button:hover svg {
     background: color-mix(in srgb, var(--gold, #9e7d38) 12%, transparent);
   }
-  .bottom-nav.bar .label {
-    display: none;
+  .bottom-nav.bar .seating svg {
+    padding: calc(11px * var(--uiScale, 1));
   }
   .bottom-nav.bar .passage {
     flex: 0 1 auto;
@@ -880,6 +904,26 @@
     text-align: start;
     padding: 5px 8px;
     border-radius: 5px;
+  }
+  .menu .dest {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+  }
+  .menu .dest svg {
+    flex: none;
+    width: calc(20px * var(--uiScale, 1));
+    height: calc(20px * var(--uiScale, 1));
+    fill: currentColor;
+    color: var(--faded, #8a8276);
+  }
+  .menu .dest.on {
+    font-weight: 600;
+    color: var(--gold, #9e7d38);
+  }
+  .menu .dest.on svg {
+    color: var(--gold, #9e7d38);
   }
   .menu hr {
     width: 100%;

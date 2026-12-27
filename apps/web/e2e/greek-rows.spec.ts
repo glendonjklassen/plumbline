@@ -50,7 +50,7 @@ test("the Greek is off until it is switched on, then sits with each verse and ma
   const of = (row: string | undefined, text: string) =>
     items.find((it) => it.kind === "word" && it.row === row && it.verse === "John 3:16" && it.text === text);
   const greek = of("greek", "ἠγάπησεν");
-  const said = of("roman", "ighápisen");
+  const said = of("roman", "eegápeesen");
   const loved = of(undefined, "loved");
   expect(greek && said && loved).toBeTruthy();
   expect(said!.x).toBe(greek!.x);
@@ -123,4 +123,34 @@ test("the Greek arrives by itself after its download failed", async ({ page }) =
 
   refusing = false;
   await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+});
+
+test("the Bible has no switch, and a copied verse carries the rows shown above it", async ({ page }) => {
+  await boot(page);
+  const copy = () =>
+    page.evaluate(() => {
+      const s = (window as any).__plumbline;
+      return s.rpc.copy("John 3:16", null, "verseRef", s.copiedRows) as Promise<string>;
+    });
+  const plain = await copy();
+  expect(plain).not.toContain("\n");
+
+  const dialog = await openReading(page);
+  await expect(dialog.locator('[data-row="bible"]')).toHaveCount(0);
+  await dialog.locator('[data-row="greek"]').check();
+  await expect(dialog.locator('[data-row="greek"]')).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+  expect((await painted(page)).some((it) => it.kind === "word" && !it.row)).toBe(true);
+
+  const lines = (await copy()).split("\n");
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toContain("ἠγάπησεν");
+  expect(lines[1]).toBe(plain);
+
+  await page.evaluate(() => (window as any).__plumbline.setRow("roman", true));
+  const three = (await copy()).split("\n");
+  expect(three).toHaveLength(3);
+  expect(three[1]).toContain("eegápeesen");
+  expect(three[2]).toBe(plain);
 });

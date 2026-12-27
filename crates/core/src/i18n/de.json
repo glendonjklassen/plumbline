@@ -975,7 +975,6 @@
   "settings.restoreNothing": "In dieser Sicherung wurden keine Studiendaten gefunden",
   "settings.restoreUnreadable": "Diese Sicherung konnte nicht gelesen werden, es hat sich also nichts geändert: {why}",
   "settings.restoreWrongPhrase": "Falsche Passphrase",
-  "settings.rowBible": "Bibel",
   "settings.rowGreek": "Griechisch",
   "settings.rowGreekSize": "Größe des Griechischen",
   "settings.rowRoman": "Griechisch in lateinischen Buchstaben",

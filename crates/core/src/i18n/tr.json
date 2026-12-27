@@ -975,7 +975,6 @@
   "settings.restoreNothing": "O yedekte inceleme verisi bulunamadı",
   "settings.restoreUnreadable": "O yedek okunamadığı için hiçbir şey değişmedi: {why}",
   "settings.restoreWrongPhrase": "Parola yanlış",
-  "settings.rowBible": "Kutsal Kitap",
   "settings.rowGreek": "Yunanca",
   "settings.rowGreekSize": "Yunanca boyutu",
   "settings.rowRoman": "Latin harfleriyle Yunanca",

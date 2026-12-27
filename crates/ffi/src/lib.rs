@@ -2706,6 +2706,36 @@ pub unsafe extern "C" fn plumbline_engine_copy_range_text(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_copy_rows_text(
+    engine: *const PlumblineEngine,
+    original: *const PlumblineEngine,
+    start_ref: *const c_char,
+    through_ref: *const c_char,
+    kind: *const c_char,
+    rows: *const c_char,
+) -> *mut c_char {
+    guard(ptr::null_mut(), || {
+        let (Some(e), Some(sr), Some(kind)) = (engine.as_ref(), opt_str(start_ref), opt_str(kind)) else {
+            return ptr::null_mut();
+        };
+        let tr = opt_str(through_ref).unwrap_or(sr);
+        let (Some(from), Some(through), Some(kind)) =
+            (VRef::parse_ref_key(sr), VRef::parse_ref_key(tr), export::parse_kind(kind))
+        else {
+            return ptr::null_mut();
+        };
+        let along = original.as_ref().map(|o| export::Alongside {
+            original: &o.corpus,
+            rows: plumbline_core::rows::RowSet::parse(opt_str(rows).unwrap_or("")),
+        });
+        match export::copy_range_text_alongside(&e.corpus, along.as_ref(), &from, &through, kind, i18n::active()) {
+            Some(s) => out_string(s),
+            None => ptr::null_mut(),
+        }
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn plumbline_theme_palette_json(theme: *const c_char) -> *mut c_char {
     guard(ptr::null_mut(), || {
         let t = opt_str(theme).and_then(theme::Theme::parse).unwrap_or(theme::Theme::Light);

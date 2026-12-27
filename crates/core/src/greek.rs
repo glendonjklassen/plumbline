@@ -126,22 +126,23 @@ pub fn letter(c: char) -> Option<Letter> {
 
 const ELISION: [char; 4] = ['\u{1fbf}', '\u{1fbd}', '\u{2019}', '\u{02bc}'];
 
-const VOWELS: [(char, &str); 7] = [('α', "a"), ('ε', "e"), ('η', "i"), ('ι', "i"), ('ο', "o"), ('υ', "i"), ('ω', "o")];
+const VOWELS: [(char, &str); 7] =
+    [('α', "a"), ('ε', "e"), ('η', "ee"), ('ι', "ee"), ('ο', "o"), ('υ', "ee"), ('ω', "o")];
 
 const VOWEL_PAIRS: [(char, char, &str, bool); 8] = [
     ('α', 'ι', "e", false),
-    ('ε', 'ι', "i", false),
-    ('ο', 'ι', "i", false),
-    ('υ', 'ι', "i", false),
-    ('ο', 'υ', "ou", false),
+    ('ε', 'ι', "ee", false),
+    ('ο', 'ι', "ee", false),
+    ('υ', 'ι', "ee", false),
+    ('ο', 'υ', "oo", false),
     ('α', 'υ', "a", true),
     ('ε', 'υ', "e", true),
-    ('η', 'υ', "i", true),
+    ('η', 'υ', "ee", true),
 ];
 
 const CONSONANTS: [(char, &str); 15] = [
     ('β', "v"),
-    ('δ', "dh"),
+    ('δ', "th"),
     ('ζ', "z"),
     ('θ', "th"),
     ('κ', "k"),
@@ -153,7 +154,7 @@ const CONSONANTS: [(char, &str); 15] = [
     ('ρ', "r"),
     ('τ', "t"),
     ('φ', "f"),
-    ('χ', "ch"),
+    ('χ', "kh"),
     ('ψ', "ps"),
 ];
 
@@ -177,10 +178,9 @@ fn pair(first: &Letter, second: Option<&Letter>) -> Option<(&'static str, bool)>
 
 fn stress(sound: &str) -> String {
     let mut out: Vec<char> = sound.chars().collect();
-    if let Some(last) = out.last_mut() {
-        if let Some((_, marked)) = STRESSED.iter().find(|(plain, _)| plain == last) {
-            *last = *marked;
-        }
+    let marked = out.iter_mut().find_map(|c| STRESSED.iter().find(|(plain, _)| plain == c).map(|(_, m)| (c, *m)));
+    if let Some((c, m)) = marked {
+        *c = m;
     }
     out.into_iter().collect()
 }
@@ -197,7 +197,7 @@ fn sounds(letters: &[Option<Letter>], raw: &[char]) -> Vec<Sound> {
     let base_at = |i: usize| at(i).map(|l| l.base);
     let front_at = |i: usize| match at(i) {
         Some(l) if FRONT.contains(&l.base) => true,
-        Some(l) => pair(l, at(i + 1)).is_some_and(|(s, _)| s == "e" || s == "i"),
+        Some(l) => pair(l, at(i + 1)).is_some_and(|(s, _)| s == "e" || s == "ee"),
         None => false,
     };
     let mut out = Vec::new();
@@ -235,7 +235,7 @@ fn sounds(letters: &[Option<Letter>], raw: &[char]) -> Vec<Sound> {
             ('γ', Some('κ')) => ("ng", 2),
             ('γ', Some('ξ' | 'χ')) => ("n", 1),
             ('γ', _) if front_at(i + 1) => ("y", 1),
-            ('γ', _) => ("gh", 1),
+            ('γ', _) => ("g", 1),
             ('μ', Some('π')) if start => ("b", 2),
             ('μ', Some('π')) => ("mb", 2),
             ('ν', Some('τ')) if start => ("d", 2),
@@ -280,6 +280,10 @@ const MARKS: [(char, char); 2] = [(';', '?'), ('·', ';')];
 
 pub fn romanise_marks(text: &str) -> String {
     text.chars().map(|c| MARKS.iter().find(|(greek, _)| *greek == c).map_or(c, |(_, latin)| *latin)).collect()
+}
+
+pub fn romanise_token(t: &crate::corpus::Token) -> String {
+    format!("{}{}{}", romanise_marks(&t.pre), romanise(&t.word), romanise_marks(&t.post))
 }
 
 pub struct AlphabetRow {
@@ -332,33 +336,33 @@ mod tests {
     #[test]
     fn a_verse_is_said_the_modern_way() {
         let said: Vec<String> = "Οὕτω γὰρ ἠγάπησεν ὁ Θεὸς τὸν κόσμον".split(' ').map(romanise).collect();
-        assert_eq!(said.join(" "), "Oúto ghar ighápisen o Theós ton kózmon");
+        assert_eq!(said.join(" "), "Óoto gar eegápeesen o Theós ton kózmon");
     }
 
     #[test]
     fn each_rule_has_its_word() {
         for (greek, said) in [
-            ("υἱὸν", "ión"),
-            ("αὐτοῦ", "aftoú"),
-            ("εὐαγγέλιον", "evangélion"),
-            ("πιστεύων", "pistévon"),
-            ("Ἰησοῦς", "Iisoús"),
-            ("Χριστοῦ", "Christoú"),
+            ("υἱὸν", "eeón"),
+            ("αὐτοῦ", "aftóo"),
+            ("εὐαγγέλιον", "evangéleeon"),
+            ("πιστεύων", "peestévon"),
+            ("Ἰησοῦς", "Eeeesóos"),
+            ("Χριστοῦ", "Khreestóo"),
             ("ἄγγελος", "ángelos"),
-            ("γένεσις", "yénesis"),
-            ("ἐγώ", "eghó"),
+            ("γένεσις", "yénesees"),
+            ("ἐγώ", "egó"),
             ("καὶ", "ke"),
-            ("εἰς", "is"),
+            ("εἰς", "ees"),
             ("πέντε", "pénde"),
             ("λαμπάς", "lambás"),
-            ("Δαβίδ", "Dhavídh"),
-            ("ζωὴν", "zoín"),
-            ("ψυχή", "psichí"),
+            ("Δαβίδ", "Thavéeth"),
+            ("ζωὴν", "zoéen"),
+            ("ψυχή", "pseekhée"),
             ("ἀλλ᾿", "all'"),
-            ("ᾅδης", "ádhis"),
-            ("πραΰς", "praís"),
-            ("ῥῆμα", "ríma"),
-            ("ἐλέγχω", "eléncho"),
+            ("ᾅδης", "áthees"),
+            ("πραΰς", "praées"),
+            ("ῥῆμα", "réema"),
+            ("ἐλέγχω", "elénkho"),
             ("Εὔα", "Éva"),
         ] {
             assert_eq!(romanise(greek), said, "{greek}");
@@ -371,8 +375,30 @@ mod tests {
         assert_eq!(
             names,
             [
-                "álfa", "víta", "ghámma", "dhélta", "épsilon", "zíta", "íta", "thíta", "ióta", "káppa", "lámdha", "mi",
-                "ni", "xi", "ómikron", "pi", "ro", "síghma", "taf", "ípsilon", "fi", "chi", "psi", "omégha",
+                "álfa",
+                "véeta",
+                "gámma",
+                "thélta",
+                "épseelon",
+                "zéeta",
+                "éeta",
+                "théeta",
+                "eeóta",
+                "káppa",
+                "lámtha",
+                "mee",
+                "nee",
+                "xee",
+                "ómeekron",
+                "pee",
+                "ro",
+                "séegma",
+                "taf",
+                "éepseelon",
+                "fee",
+                "khee",
+                "psee",
+                "oméga",
             ]
         );
     }

@@ -1,5 +1,5 @@
-use plumbline_core::corpus::{Token, Verse};
-use plumbline_core::greek::{romanise, romanise_marks};
+use plumbline_core::corpus::Verse;
+use plumbline_core::greek::romanise_token;
 use plumbline_core::rows::{pair, Pairing, Row, RowSet};
 use plumbline_core::VRef;
 
@@ -42,10 +42,6 @@ impl Unit {
     }
 }
 
-fn roman_of(t: &Token) -> String {
-    format!("{}{}{}", romanise_marks(&t.pre), romanise(&t.word), romanise_marks(&t.post))
-}
-
 fn mark_of<M: Measure>(m: &M, links: &[u16]) -> Option<(String, f32)> {
     if links.is_empty() {
         return None;
@@ -63,7 +59,7 @@ fn original_units<M: Measure>(m: &M, verse: &Verse, rc: &RowsConfig, marked: boo
         .enumerate()
         .filter(|(_, t)| !t.word.is_empty())
         .map(|(i, t)| {
-            let said = roman_of(t);
+            let said = romanise_token(t);
             let (top, top_w, under) = if rows.original {
                 let greek = t.render();
                 let w = m.text_width(&greek) * rc.original_scale;
@@ -321,8 +317,8 @@ mod tests {
             dl.items.iter().find(|it| it.row == row && it.text == text).cloned().unwrap()
         };
         assert_eq!(word(&small, Row::Original, "ἠγάπησεν").w, word(&full, Row::Original, "ἠγάπησεν").w * 0.8);
-        assert_eq!(word(&small, Row::Roman, "ighápisen").w, word(&full, Row::Roman, "ighápisen").w * 0.5);
-        assert_eq!(word(&small, Row::Roman, "ighápisen").h, 10.0);
+        assert_eq!(word(&small, Row::Roman, "eegápeesen").w, word(&full, Row::Roman, "eegápeesen").w * 0.5);
+        assert_eq!(word(&small, Row::Roman, "eegápeesen").h, 10.0);
         assert_eq!(word(&small, Row::Bible, "loved").w, word(&full, Row::Bible, "loved").w);
         assert_eq!(word(&small, Row::Bible, "loved").h, 20.0);
         assert!(word(&small, Row::Bible, "loved").y < word(&full, Row::Bible, "loved").y);
@@ -356,7 +352,7 @@ mod tests {
     fn each_text_keeps_its_own_order() {
         let dl = lay("greek,roman,bible", None, 10_000.0);
         assert_eq!(texts(&dl, Row::Original, 16), ["Οὕτω", "γὰρ", "ἠγάπησεν", "ὁ", "Θεὸς", "τὸν", "κόσμον,"]);
-        assert_eq!(texts(&dl, Row::Roman, 16), ["Oúto", "ghar", "ighápisen", "o", "Theós", "ton", "kózmon,"]);
+        assert_eq!(texts(&dl, Row::Roman, 16), ["Óoto", "gar", "eegápeesen", "o", "Theós", "ton", "kózmon,"]);
         assert_eq!(texts(&dl, Row::Bible, 16), ["For", "God", "so", "loved", "the", "world,"]);
     }
 
@@ -365,7 +361,7 @@ mod tests {
         let dl = lay("greek,roman,bible", None, 10_000.0);
         let word = |row: Row, text: &str| dl.items.iter().find(|it| it.row == row && it.text == text).unwrap();
         let greek = word(Row::Original, "ἠγάπησεν");
-        let said = word(Row::Roman, "ighápisen");
+        let said = word(Row::Roman, "eegápeesen");
         let loved = word(Row::Bible, "loved");
         assert_eq!(greek.x, said.x, "the said word does not start under its Greek word");
         assert!(said.y > greek.y && loved.y > said.y);
@@ -412,12 +408,13 @@ mod tests {
     }
 
     #[test]
-    fn a_verse_with_no_greek_shows_its_bible_whatever_rows_are_on() {
+    fn the_bible_is_shown_whatever_rows_are_on() {
         let dl = lay("greek", None, 10_000.0);
-        assert!(texts(&dl, Row::Bible, 16).is_empty());
+        assert_eq!(texts(&dl, Row::Bible, 16), texts(&lay("greek,bible", None, 10_000.0), Row::Bible, 16));
+        assert!(!texts(&dl, Row::Bible, 16).is_empty());
         assert_eq!(texts(&dl, Row::Bible, 17), ["For", "God"]);
         let alone = lay("roman", None, 10_000.0);
-        assert_eq!(texts(&alone, Row::Roman, 16)[0], "Oúto");
+        assert_eq!(texts(&alone, Row::Roman, 16)[0], "Óoto");
         assert!(texts(&alone, Row::Original, 16).is_empty());
     }
 
