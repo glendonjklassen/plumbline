@@ -319,13 +319,6 @@ char *plumbline_engine_copy_range_text(const struct PlumblineEngine *engine,
                                        const char *through_ref,
                                        const char *kind);
 
-char *plumbline_engine_copy_rows_text(const struct PlumblineEngine *engine,
-                                      const struct PlumblineEngine *original,
-                                      const char *start_ref,
-                                      const char *through_ref,
-                                      const char *kind,
-                                      const char *rows);
-
 char *plumbline_theme_palette_json(const char *theme);
 
 char *plumbline_session_slot(const char *date, uint32_t hour);

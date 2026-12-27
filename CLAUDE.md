@@ -130,10 +130,12 @@ guidance lives.
   language (`i18n::ENGLISH_ONLY`).
 - Reading time counts the words of the pane's Bible, with or without the
   rows.
-- A copied verse, passage or chapter carries the rows shown: the Greek, then
-  its Latin letters, then the Bible, each on its own line
-  (`export::copy_range_text_alongside`). A verse the Greek does not hold is
-  copied as its Bible alone.
+- While the Greek is shown, a verse's menu offers Copy and Copy Greek. Copy
+  takes the Bible as it does on the plain page, and Copy Greek takes the
+  Greek alone, in the same copy style with the same reference. The Latin
+  letters are a reading help and are never copied. Copy Greek is not offered
+  for a verse the Greek does not hold. Copy passage and Copy chapter take the
+  Bible.
 - The Greek is its own corpus file in the pack, role `corpus:grc`
   (`original::ORIGINALS`), opened as an engine of its own beside the pane's.
 

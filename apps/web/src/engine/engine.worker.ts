@@ -608,10 +608,10 @@ self.onmessage = async (ev: MessageEvent) => {
         break;
       }
       case "copy": {
-        const original = m.rows ? originals.get(ORIGINAL_OF_ROWS) : undefined;
+        const e = m.original ? originals.get(ORIGINAL_OF_ROWS) : booted!.engine;
         reply(
           timedCall("copy", () =>
-            booted!.engine.copyRowsText(original, m.from as string, m.through ?? null, m.kind as string, m.rows ?? ""),
+            e ? (m.through ? e.copyRangeText(m.from, m.through, m.kind) : e.copyText(m.from, m.kind)) : null,
           ),
         );
         break;

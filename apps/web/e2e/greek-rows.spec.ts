@@ -125,32 +125,46 @@ test("the Greek arrives by itself after its download failed", async ({ page }) =
   await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
 });
 
-test("the Bible has no switch, and a copied verse carries the rows shown above it", async ({ page }) => {
+test("the Bible has no switch, and the Greek is copied by its own menu row, never the Latin letters", async ({ page }) => {
   await boot(page);
-  const copy = () =>
-    page.evaluate(() => {
-      const s = (window as any).__plumbline;
-      return s.rpc.copy("John 3:16", null, "verseRef", s.copiedRows) as Promise<string>;
-    });
-  const plain = await copy();
-  expect(plain).not.toContain("\n");
+  await page.evaluate(() => {
+    (window as any).__copied = [];
+    navigator.clipboard.writeText = async (t: string) => void (window as any).__copied.push(t);
+  });
+  const openMenu = (refKey: string) =>
+    page.evaluate((refKey) => ((window as any).__plumbline.contextMenu = { refKey, x: 40, y: 200 }), refKey);
+  const copied = () => page.evaluate(() => (window as any).__copied as string[]);
+  const greekRow = page.locator('.menu [data-copy="greek"]');
+
+  await openMenu("John 3:16");
+  await expect(page.locator(".menu").getByRole("button", { name: "Copy", exact: true })).toBeVisible();
+  await expect(greekRow).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   const dialog = await openReading(page);
   await expect(dialog.locator('[data-row="bible"]')).toHaveCount(0);
   await dialog.locator('[data-row="greek"]').check();
-  await expect(dialog.locator('[data-row="greek"]')).toBeEnabled();
+  await dialog.locator('[data-row="roman"]').check();
   await page.keyboard.press("Escape");
-  await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => (await painted(page)).some((it) => it.row === "roman"), { timeout: 60_000 }).toBe(true);
   expect((await painted(page)).some((it) => it.kind === "word" && !it.row)).toBe(true);
 
-  const lines = (await copy()).split("\n");
-  expect(lines).toHaveLength(2);
-  expect(lines[0]).toContain("ἠγάπησεν");
-  expect(lines[1]).toBe(plain);
+  await openMenu("John 3:16");
+  await page.locator(".menu").getByRole("button", { name: "Copy", exact: true }).click();
+  await expect.poll(copied).toHaveLength(1);
+  await openMenu("John 3:16");
+  await greekRow.click();
+  await expect.poll(copied).toHaveLength(2);
+  const [bible, greek] = await copied();
+  expect(bible).toContain("For God so loved");
+  expect(bible).not.toMatch(/ἠγάπησεν|eegápeesen/);
+  expect(greek).toContain("ἠγάπησεν");
+  expect(greek).toMatch(/John 3:16$/);
+  expect(greek).not.toMatch(/eegápeesen|For God/);
+  expect(greek).not.toContain("\n");
 
-  await page.evaluate(() => (window as any).__plumbline.setRow("roman", true));
-  const three = (await copy()).split("\n");
-  expect(three).toHaveLength(3);
-  expect(three[1]).toContain("eegápeesen");
-  expect(three[2]).toBe(plain);
+  await openMenu("Gen 1:1");
+  await expect(page.locator(".menu").getByRole("button", { name: "Copy", exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(greekRow).toHaveCount(0);
 });
