@@ -268,28 +268,10 @@ fn the_greek_is_laid_out_with_the_bible_and_each_word_names_its_partner() {
         assert!(!no_greek.is_null(), "rows asked for without the Greek open fall back to the plain page");
         plumbline_layout_free(no_greek);
 
-        let copied = take(plumbline_engine_copy_rows_text(
-            e,
-            greek,
-            c"John 3:16".as_ptr(),
-            ptr::null(),
-            c"verseRef".as_ptr(),
-            c"greek".as_ptr(),
-        ))
-        .unwrap();
-        let (above, below) = copied.split_once('\n').unwrap();
-        assert!(above.contains("ἠγάπησεν"), "{copied}");
-        assert!(below.ends_with("John 3:16") && !below.contains('\n'), "{copied}");
-        let bare = take(plumbline_engine_copy_rows_text(
-            e,
-            ptr::null(),
-            c"John 3:16".as_ptr(),
-            ptr::null(),
-            c"verseRef".as_ptr(),
-            c"greek".as_ptr(),
-        ))
-        .unwrap();
-        assert_eq!(bare, below, "without the Greek open the Bible is copied alone");
+        let copied = take(plumbline_engine_copy_text(greek, c"John 3:16".as_ptr(), c"verseRef".as_ptr())).unwrap();
+        assert!(copied.contains("ἠγάπησεν") && copied.ends_with("John 3:16"), "{copied}");
+        assert!(!copied.contains('\n') && !copied.contains("eegápeesen"), "{copied}");
+        assert!(plumbline_engine_copy_text(greek, c"Gen 1:1".as_ptr(), c"verseRef".as_ptr()).is_null());
 
         plumbline_engine_free(greek);
         plumbline_engine_free(e);

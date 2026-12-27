@@ -19,10 +19,21 @@
 
   const copyStyle = $derived(s.config.copyStyle ?? "verseRef");
 
-  async function copy(kind: string): Promise<void> {
+  let greek = $state<{ refKey: string; text: string } | null>(null);
+  $effect(() => {
+    const refKey = menu?.refKey;
+    const style = copyStyle;
+    if (!refKey || !s.originalReady || !s.rowsOn) return;
+    void s.rpc.copy(refKey, null, style, true).then((text) => {
+      if (text) greek = { refKey, text };
+    });
+  });
+  const greekText = $derived(menu && s.rowsOn && greek?.refKey === menu.refKey ? greek.text : null);
+
+  async function copy(kind: string, known: string | null = null): Promise<void> {
     const ref = menu!.refKey;
     close();
-    const text = await s.rpc.copy(ref, null, kind, s.copiedRows);
+    const text = known ?? (await s.rpc.copy(ref, null, kind));
     if (text) {
       await navigator.clipboard.writeText(text);
       s.showToast(t("menu.copied"));
@@ -127,6 +138,9 @@
   <div class="menu" bind:this={el} style:left="{pos.x}px" style:top="{pos.y}px">
     <div class="ref">{shown}</div>
     <button onclick={() => copy(copyStyle)}>{t("menu.copy")}</button>
+    {#if greekText}
+      <button data-copy="greek" onclick={() => copy(copyStyle, greekText)}>{t("menu.copyGreek")}</button>
+    {/if}
     <button onclick={copyPassage}>{t("menu.copyPassage")}</button>
     <button onclick={() => copy("chapter")}>{t("menu.copyChapter")}</button>
     <button onclick={shareLink}>{t("menu.shareLink")}</button>

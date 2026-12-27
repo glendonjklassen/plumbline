@@ -1848,9 +1848,6 @@ export class Session {
     const on = this.config.rows ?? [];
     return on.some((r) => r !== "bible") ? Session.ROWS.filter((r) => r === "bible" || on.includes(r)) : [];
   }
-  get copiedRows(): string {
-    return this.originalReady ? this.rowTokens.join(",") : "";
-  }
   get rowsOn(): boolean {
     return this.rowTokens.length > 0;
   }

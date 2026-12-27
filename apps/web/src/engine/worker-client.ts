@@ -299,8 +299,8 @@ export class EngineRpc {
   openPaneLang(code: string): Promise<{ ready: boolean }> {
     return this.#send({ op: "openPaneLang", code });
   }
-  copy(from: string, through: string | null, kind: string, rows: string): Promise<string | null> {
-    return this.#send({ op: "copy", from, through, kind, rows });
+  copy(from: string, through: string | null, kind: string, original = false): Promise<string | null> {
+    return this.#send({ op: "copy", from, through, kind, original });
   }
   openOriginal(code: string): Promise<{ ready: boolean }> {
     return this.#send({ op: "openOriginal", code });
