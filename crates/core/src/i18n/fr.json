@@ -1094,6 +1094,7 @@
   "shell.guide": "Guide",
   "shell.history": "Historique",
   "shell.homeChurchSet": "Église de référence : {church} — touchez Église pour la visiter",
+  "shell.randomVerse": "Verset au hasard",
   "shell.serviceRemoved": "Culte retiré",
   "shell.serviceWhy": "Culte détecté : {service}. Touchez deux fois l’icône pour le retirer.",
   "shell.settings": "Réglages",

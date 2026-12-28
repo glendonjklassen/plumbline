@@ -1357,6 +1357,11 @@ fn tier0_endpoints_via_abi() {
         assert!(!e.is_null());
         let stamp = c("2026-01-01T00:00:00Z");
 
+        let first = take(plumbline_engine_random_verse(e, 0)).unwrap();
+        let picked = VRef::parse_ref_key(&first).expect("a pick is a refKey");
+        assert!(take(plumbline_engine_copy_text(e, c(&picked.ref_key()).as_ptr(), c("verse").as_ptr())).is_some());
+        assert_ne!(take(plumbline_engine_random_verse(e, 1)).unwrap(), first);
+        assert!(plumbline_engine_random_verse(ptr::null(), 0).is_null());
         let plain = take(plumbline_engine_copy_text(e, c("John 3:16").as_ptr(), c("verse").as_ptr())).unwrap();
         assert!(plain.starts_with("For God so loved"));
         let refd = take(plumbline_engine_copy_text(e, c("John 3:16").as_ptr(), c("verseRef").as_ptr())).unwrap();

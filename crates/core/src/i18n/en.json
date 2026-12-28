@@ -1060,6 +1060,7 @@
   "shell.guide": "Guide",
   "shell.history": "History",
   "shell.homeChurchSet": "Home church set to {church} — tap Church to visit them",
+  "shell.randomVerse": "Random verse",
   "shell.serviceRemoved": "Service removed",
   "shell.serviceWhy": "Service detected: {service}. Double tap the icon to remove it.",
   "shell.settings": "Settings",

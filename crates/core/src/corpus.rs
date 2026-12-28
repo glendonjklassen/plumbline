@@ -131,6 +131,13 @@ impl Corpus {
         slot.verses(&self.raw).get(i - slot.start_ord)
     }
 
+    pub fn verse_for(&self, pick: u32) -> Option<VRef> {
+        if self.total == 0 {
+            return None;
+        }
+        self.verse_at(pick as usize % self.total).map(Verse::vref)
+    }
+
     pub fn index_of(&self, r: &VRef) -> Option<usize> {
         let slot = self.slot_of(&r.book, r.chapter)?;
         let at = slot.verses(&self.raw).iter().position(|v| v.verse == r.verse)?;
@@ -507,6 +514,22 @@ pub fn corpus_header(tok_version: &str, n_verses: usize) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pick_names_one_verse_and_every_verse_is_as_likely() {
+        let c = from_str(SAMPLE).unwrap();
+        assert_eq!(c.len(), 3);
+        assert_eq!(c.verse_for(0), Some(VRef::new("Gen", 1, 1)));
+        assert_eq!(c.verse_for(2), Some(VRef::new("Gen", 2, 1)));
+        assert_eq!(c.verse_for(3), Some(VRef::new("Gen", 1, 1)));
+        assert!(c.verse_for(u32::MAX).is_some());
+        let mut seen = std::collections::HashMap::new();
+        for pick in 0..3000 {
+            *seen.entry(c.verse_for(pick).unwrap()).or_insert(0) += 1;
+        }
+        assert_eq!(seen.len(), 3);
+        assert!(seen.values().all(|n| *n == 1000), "{seen:?}");
+    }
 
     #[test]
     fn corpus_cache_roundtrips_and_invalidates() {

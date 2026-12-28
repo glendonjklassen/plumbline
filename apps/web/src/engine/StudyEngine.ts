@@ -174,6 +174,11 @@ export class StudyEngine {
   chapterCount(book: string): number {
     return this.#call((b) => (this.#w.exports.plumbline_engine_chapter_count as Function)(this.#engine, b) as number, [book]);
   }
+  randomVerse(pick: number): string | null {
+    return this.#w.takeStr(
+      (this.#w.exports.plumbline_engine_random_verse as Function)(this.#engine, pick) as number,
+    );
+  }
   chapterVerseCount(book: string, chapter: number): number {
     return this.#call(
       (b) =>

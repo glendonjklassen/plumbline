@@ -1094,6 +1094,7 @@
   "shell.guide": "الدليل",
   "shell.history": "السجلّ",
   "shell.homeChurchSet": "ضُبطت كنيستك على {church} — انقر «الكنيسة» لزيارتها",
+  "shell.randomVerse": "آية عشوائية",
   "shell.serviceRemoved": "تمت إزالة الاجتماع",
   "shell.serviceWhy": "تم اكتشاف اجتماع: {service}. انقر مرتين على الأيقونة لإزالته.",
   "shell.settings": "الإعدادات",

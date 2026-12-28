@@ -163,3 +163,25 @@ test("phone: a destination shows its own bar and not the reader's", async ({ pag
     await expect(page.locator("header")).toBeVisible();
   }
 });
+
+test("Random verse in the menu opens a verse in the reader, and another press opens another", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/");
+  await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+  const place = () =>
+    page.evaluate(() => {
+      const p = (window as any).__plumbline.panes[0];
+      return `${p.book} ${p.chapter}:${p.targetVerse}`;
+    });
+  const seen = new Set<string>();
+  for (let i = 0; i < 4; i++) {
+    await page.getByLabel("Menu").click();
+    await page.locator('.menu [data-menu="randomVerse"]').click();
+    await expect(page.locator(".menu")).toHaveCount(0);
+    await expect.poll(place).toMatch(/^\S+ \d+:\d+$/);
+    await expect.poll(() => page.evaluate(() => (window as any).__plumbline.screen)).toBe("read");
+    seen.add(await place());
+    await page.evaluate(() => ((window as any).__plumbline.panes[0].targetVerse = null));
+  }
+  expect(seen.size, "four picks of 31,102 verses gave one verse").toBeGreaterThan(1);
+});

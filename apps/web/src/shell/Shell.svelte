@@ -506,6 +506,7 @@
     {/if}
     <button onclick={go(() => (s.showSettings = true))}>{t("shell.settings")}</button>
     <button onclick={go(() => (s.showHistory = true))}>{t("shell.history")}</button>
+    <button data-menu="randomVerse" onclick={go(() => void s.openRandomVerse())}>{t("shell.randomVerse")}</button>
     <button onclick={go(() => (s.showBackup = true))}>{t("shell.backup")}</button>
     <hr />
     <button onclick={go(() => (s.panel = { kind: "guide" }))}>{t("shell.guide")}</button>

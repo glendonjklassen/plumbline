@@ -733,6 +733,14 @@ pub unsafe extern "C" fn plumbline_engine_chapter_count(engine: *const Plumbline
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn plumbline_engine_random_verse(engine: *const PlumblineEngine, pick: u32) -> *mut c_char {
+    guard(ptr::null_mut(), || match engine.as_ref().and_then(|e| e.corpus.verse_for(pick)) {
+        Some(vref) => out_string(vref.ref_key()),
+        None => ptr::null_mut(),
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn plumbline_engine_chapter_verse_count(
     engine: *const PlumblineEngine,
     book: *const c_char,

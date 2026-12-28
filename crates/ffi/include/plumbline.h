@@ -72,6 +72,8 @@ char *plumbline_engine_toc_json(const struct PlumblineEngine *engine);
 
 uint32_t plumbline_engine_chapter_count(const struct PlumblineEngine *engine, const char *book);
 
+char *plumbline_engine_random_verse(const struct PlumblineEngine *engine, uint32_t pick);
+
 uint32_t plumbline_engine_chapter_verse_count(const struct PlumblineEngine *engine,
                                               const char *book,
                                               uint32_t chapter);

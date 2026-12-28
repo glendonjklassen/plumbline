@@ -363,6 +363,11 @@ guidance lives.
 - Until the reader chooses, the top bar is shown and the map is on, at every
   width (`Session.topBarHidden`, `Session.canonStripShown`). An absent key
   means the reader has not chosen.
+- The menu's Random verse row, beside History, opens one verse of the active
+  pane's Bible in the reader, marked as a verse reached by a link is. Every
+  verse is equally likely (`Corpus::verse_for`). The shell supplies the
+  entropy and the core turns it into a verse, so the choice is deterministic
+  under test.
 - A verse's own actions are one row: add note, tag verse, add to thread.
 - The tag picker is a text box first: typing narrows, Enter takes or makes
   the tag of that name, and the eight most recent tags are chips once there
