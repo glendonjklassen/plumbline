@@ -1094,6 +1094,7 @@
   "shell.guide": "मार्गदर्शिका",
   "shell.history": "इतिहास",
   "shell.homeChurchSet": "आपकी कलीसिया {church} रखी गई — उनके पास जाने के लिए “कलीसिया” पर टैप करें",
+  "shell.randomVerse": "कोई भी पद",
   "shell.serviceRemoved": "आराधना हटाई गई",
   "shell.serviceWhy": "आराधना पहचानी गई: {service}। हटाने के लिए आइकन पर दो बार टैप करें।",
   "shell.settings": "सेटिंग्स",

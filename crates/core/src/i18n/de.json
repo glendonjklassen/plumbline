@@ -1094,6 +1094,7 @@
   "shell.guide": "Anleitung",
   "shell.history": "Verlauf",
   "shell.homeChurchSet": "Heimatgemeinde auf {church} gesetzt — auf „Gemeinde“ tippen, um sie zu besuchen",
+  "shell.randomVerse": "Zufälliger Vers",
   "shell.serviceRemoved": "Gottesdienst entfernt",
   "shell.serviceWhy": "Gottesdienst erkannt: {service}. Zum Entfernen doppelt auf das Symbol tippen.",
   "shell.settings": "Einstellungen",

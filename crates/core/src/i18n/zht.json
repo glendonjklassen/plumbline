@@ -1094,6 +1094,7 @@
   "shell.guide": "使用指南",
   "shell.history": "紀錄",
   "shell.homeChurchSet": "已將主要教會設定為 {church}——點一下「教會」即可前往",
+  "shell.randomVerse": "隨機經文",
   "shell.serviceRemoved": "已移除聚會",
   "shell.serviceWhy": "已辨識聚會：{service}。點兩下圖示即可移除。",
   "shell.settings": "設定",

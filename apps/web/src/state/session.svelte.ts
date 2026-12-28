@@ -362,6 +362,16 @@ export class Session {
     this.screen = "read";
   }
 
+  async openRandomVerse(): Promise<void> {
+    const paneIdx = this.activePane;
+    const pick = crypto.getRandomValues(new Uint32Array(1))[0];
+    const refKey = await this.rpc.callIn(this.panes[paneIdx]?.lang ?? "", "randomVerse", pick);
+    if (!refKey) return;
+    const sp = refKey.lastIndexOf(" ");
+    const [chapter, verse] = refKey.slice(sp + 1).split(":").map(Number);
+    this.navigate(paneIdx, refKey.slice(0, sp), chapter, verse);
+  }
+
   bookNavFor = $state<number | null>(null);
   markReadFor = $state<{ book: string; chapter: number } | null>(null);
   readJust = $state<{ book: string; chapter: number; at: number } | null>(null);

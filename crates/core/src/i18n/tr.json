@@ -1094,6 +1094,7 @@
   "shell.guide": "Kılavuz",
   "shell.history": "Geçmiş",
   "shell.homeChurchSet": "Kiliseniz {church} olarak ayarlandı — ziyaret etmek için Kilise seçeneğine dokunun",
+  "shell.randomVerse": "Rastgele ayet",
   "shell.serviceRemoved": "İbadet kaldırıldı",
   "shell.serviceWhy": "İbadet algılandı: {service}. Kaldırmak için simgeye çift dokunun.",
   "shell.settings": "Ayarlar",

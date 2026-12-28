@@ -1094,6 +1094,7 @@
   "shell.guide": "指南",
   "shell.history": "历史记录",
   "shell.homeChurchSet": "已将主要教会设置为{church}——点按“教会”即可访问",
+  "shell.randomVerse": "随机经文",
   "shell.serviceRemoved": "已移除聚会",
   "shell.serviceWhy": "已识别聚会：{service}。双击图标即可移除。",
   "shell.settings": "设置",
