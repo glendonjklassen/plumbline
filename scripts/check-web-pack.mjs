@@ -10,7 +10,7 @@ const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 const packRoot = join(repo, "apps/web/public/pack");
 const manifestPath = join(packRoot, "manifest.json");
 
-const ROLE_OK = /^(corpusCache|suggestedWeaves|corpus:[a-z]{2,3})$/;
+const ROLE_OK = /^(corpusCache|suggestedWeaves|corpus:[a-z]{2,3}|align:[a-z]{2,3})$/;
 const STAGES = new Set(["text", "study", "corpus", "optional"]);
 const SEED_DIRS = new Set(["threads", "tags", "weaves"]);
 const problems = [];
@@ -79,6 +79,15 @@ for (const [role, entries] of byRole) {
     fail(
       `the ${code} corpus is stage ${entries[0].stage}; it must be "corpus" — on "optional" an ${code} device opens the English KJV, on "text" every reader waits for a Bible they did not open`,
     );
+  }
+}
+
+for (const f of manifest.files.filter((f) => f.role && f.role.startsWith("align:"))) {
+  if (f.stage !== "corpus") {
+    fail(`${f.path} is stage ${f.stage}; an alignment must be "corpus", fetched with the text it joins`);
+  }
+  if (!byRole.has(`corpus:${f.role.slice(f.role.indexOf(":") + 1)}`)) {
+    fail(`${f.path} joins a text the pack does not hold`);
   }
 }
 

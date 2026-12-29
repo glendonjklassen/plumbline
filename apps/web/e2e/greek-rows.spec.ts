@@ -73,7 +73,12 @@ test("the Greek is off until it is switched on, then sits with each verse and ma
   await expect(page.getByText("Tap again for word study")).toBeVisible();
 
   const alone = items.find((it) => it.kind === "word" && !it.row && !it.links?.length && it.y > first.y)!;
-  const at = { x: box.x + (await marginX(page)) + alone.x + alone.w / 2, y: box.y + 28 + alone.y - origin.scrollY + alone.h / 2 };
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, Math.max(0, alone.y - 300));
+  const scrolled = () => page.evaluate(() => (window as any).__plumbline.panes[0].scrollY as number);
+  await expect.poll(scrolled).toBeGreaterThanOrEqual(Math.min(1, alone.y - 300));
+  await page.waitForTimeout(600);
+  const at = { x: box.x + (await marginX(page)) + alone.x + alone.w / 2, y: box.y + 28 + alone.y - (await scrolled()) + alone.h / 2 };
   const panel = () => page.evaluate(() => (window as any).__plumbline.panel?.kind ?? null);
   await page.mouse.click(at.x, at.y);
   await page.waitForTimeout(400);
@@ -92,6 +97,25 @@ async function marginX(page: Page): Promise<number> {
     return Math.max(side, (width - column) / 2);
   });
 }
+
+test("an aligned verse joins the article to its noun and a helper word to its verb", async ({ page }) => {
+  await boot(page);
+  const dialog = await openReading(page);
+  await dialog.locator('[data-row="greek"]').check();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await painted(page)).some((it) => it.row === "greek"), { timeout: 60_000 }).toBe(true);
+  const items = (await painted(page)).filter((it) => it.kind === "word" && it.verse === "John 3:16");
+  const greek = items.filter((it) => it.row === "greek");
+  const bible = items.filter((it) => !it.row);
+  const linksOf = (row: Item[], text: string) => row.find((it) => it.text === text)?.links;
+  const article = greek.findIndex((it) => it.text === "ὁ") + 1;
+  expect(article, "the verse has no article").toBeGreaterThan(0);
+  expect(linksOf(greek, "ὁ")).toEqual([article, article + 1]);
+  expect(linksOf(greek, "Θεὸς")).toEqual([article, article + 1]);
+  expect(linksOf(bible, "God")).toEqual([article, article + 1]);
+  expect(linksOf(bible, "he"), "the helper word carries no number of its own").toEqual(linksOf(bible, "gave"));
+  expect(linksOf(bible, "gave")).toEqual(linksOf(greek, "ἔδωκεν,"));
+});
 
 test("a chapter the Greek does not hold is the plain page", async ({ page }) => {
   await boot(page);

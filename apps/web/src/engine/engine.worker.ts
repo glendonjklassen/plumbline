@@ -2,6 +2,7 @@ import { boot, engineUrl, type BootResult } from "./boot";
 import { pinnedUrls, writePin } from "./pin";
 import {
   assetUrl,
+  alignmentEntries,
   devicePackFiles,
   hasOptional,
   fetchManifest,
@@ -788,6 +789,13 @@ self.onmessage = async (ev: MessageEvent) => {
           fail(`the ${code} text could not be downloaded`);
           break;
         }
+        const joined = original ? alignmentEntries(booted!.manifest, code) : [];
+        if (joined.length) {
+          try {
+            booted!.home.addFiles(await fetchPackEntries(booted!.manifest.version, joined));
+          } catch {
+          }
+        }
         let opened: StudyEngine;
         try {
           opened = timedCall(`open ${code} engine`, () => open(booted!.wasm, "/home", code));
@@ -805,7 +813,7 @@ self.onmessage = async (ev: MessageEvent) => {
         }
         held.set(code, opened);
         if (original) turnCache.clear();
-        const freed = booted!.home.evict([entry.path]);
+        const freed = booted!.home.evict([entry.path, ...joined.map((f) => f.path)]);
         if (freed) booted!.trace.push([`home evict after opening ${code} (KB)`, Math.round(freed / 1024)]);
         reply({ ready: true });
         break;

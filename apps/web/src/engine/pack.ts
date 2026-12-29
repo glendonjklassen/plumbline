@@ -15,7 +15,7 @@ export interface PackFile {
   hash: string;
   stage: PackStage;
   seedOnce?: true;
-  role?: "corpusCache" | "suggestedWeaves" | `corpus:${string}`;
+  role?: "corpusCache" | "suggestedWeaves" | `corpus:${string}` | `align:${string}`;
   url?: string;
 }
 
@@ -269,12 +269,16 @@ export function isOtherCorpus(f: PackFile, want: string): boolean {
 
 export function otherCorpora(manifest: PackManifest, want: string): PackFile[] {
   return manifest.files
-    .filter((f) => f.stage === "corpus" && isOtherCorpus(f, want))
+    .filter((f) => f.stage === "corpus" && f.role !== want)
     .sort((a, b) => a.gzBytes - b.gzBytes);
 }
 
 export function devicePackFiles(manifest: PackManifest, has: (f: PackFile) => boolean): PackFile[] {
   return manifest.files.filter((f) => f.stage !== "optional" || has(f));
+}
+
+export function alignmentEntries(manifest: PackManifest, code: string): PackFile[] {
+  return manifest.files.filter((f) => f.role === `align:${code}`);
 }
 
 export function suggestedWeavesEntry(manifest: PackManifest): PackFile | null {

@@ -401,6 +401,8 @@ pub fn registry_json() -> String {
                 "tokenization": o.corpus.tokenization,
                 "label": o.corpus.label,
                 "corpusRole": o.corpus_role(),
+                "alignments": o.alignments.iter().map(|a| a.file).collect::<Vec<_>>(),
+                "alignmentRole": o.alignment_role(),
             })
         })
         .collect();
