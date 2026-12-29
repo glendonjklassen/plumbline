@@ -114,6 +114,16 @@ guidance lives.
   A form's own number and its lemma's number are treated as one
   (`rows::FORMS`). A Bible without Strong's numbers shows the rows with no
   matching.
+- A verse with a hand alignment is matched by it instead
+  (`alignment::Alignment`). An alignment is a list of groups, each one or more
+  Greek words with the Bible words that render them. A group lights whole from
+  a tap on any word in it, so an article lights with its noun and a helper
+  word with the word it helps. A Greek word the Bible leaves out is a group
+  with no Bible word. The alignment belongs to one Greek text and one Bible by
+  their tokenization stamps (`original::AlignmentSpec`), so the reader's own
+  Bible and every other language are matched by number. A verse the file does
+  not hold, or whose groups do not fit the text's words, is matched by number
+  too. The numbers on a marked verse stay one to a Greek word.
 - The Greek and its Latin letters each have a size (`config.greekSize`,
   `config.romanSize`), a percentage of the Bible's size from 50 to 100
   (`rows::row_percent`). Absent is 75. Each slider is shown only while
@@ -540,6 +550,15 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
 - **`tr1894.jsonl`** is the Greek New Testament in the corpus format, stamped
   `tr1894-tok1`. A word carries its Strong's number, and its form's own number
   after it where the King James tagging uses one.
+- **`tr1894-kjv1769.jsonl`** is the alignment of the Greek with the King
+  James, format `plumbline-alignment-v1`. Line 1 is a header
+  `{format, original, bible, verses}` naming both tokenization stamps; every
+  other line is a verse `{"b","c","v","groups":[{"g":[...],"e":[...],"h":[...]}]}`.
+  `g` holds Greek token indexes, `e` the Bible's, and `h` the Bible words of
+  the group that carry its meaning. Every Greek word of a verse is in exactly
+  one group. It is built from the chapter files under
+  `data-prep/alignment/kjv-tr1894/` by `data-prep/alignment/build.py`, and it
+  is in the pack with role `align:grc`, fetched when the Greek is opened.
 - Every shipped corpus sits at the KJV's verse addresses, so `refKey` means
   one verse in all of them. A tradition's own numbering is only annotated
   (`core::versification`).

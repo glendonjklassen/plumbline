@@ -83,6 +83,7 @@ pub struct PlumblineEngine {
     dwell: std::sync::Mutex<reading::DwellTracker>,
     measure_memo: std::sync::Mutex<MeasureMemo>,
     own: Option<plumbline_core::sword::OwnBible>,
+    alignments: Vec<plumbline_core::alignment::Alignment>,
 }
 
 impl PlumblineEngine {
@@ -131,6 +132,7 @@ impl PlumblineEngine {
             families: OnceLock::new(),
             dwell: std::sync::Mutex::new(reading::DwellTracker::default()),
             own: None,
+            alignments: Vec::new(),
             measure_memo: std::sync::Mutex::new(MeasureMemo::new()),
         }
     }
@@ -633,7 +635,14 @@ pub unsafe extern "C" fn plumbline_engine_open_original(
         };
         match corpus::load_corpus(PathBuf::from(home).join("data").join(spec.corpus.file)) {
             Ok(c) if c.tokenization_version() == spec.corpus.tokenization => {
-                Box::into_raw(Box::new(PlumblineEngine::new(c, None, Some(PathBuf::from(home)))))
+                let data = PathBuf::from(home).join("data");
+                let mut engine = PlumblineEngine::new(c, None, Some(PathBuf::from(home)));
+                engine.alignments = spec
+                    .alignments
+                    .iter()
+                    .filter_map(|a| plumbline_core::alignment::Alignment::load(data.join(a.file)))
+                    .collect();
+                Box::into_raw(Box::new(engine))
             }
             Ok(_) => {
                 set_err(out_err, format!("the file for `{code}` holds another text"));
@@ -877,9 +886,18 @@ fn lay_out(
     let dl = if theirs.is_empty() {
         layout_chapter(verses, &m, &layout)
     } else {
+        let alignment = original.filter(|_| engine.own.is_none()).and_then(|o| {
+            let (theirs, ours) = (o.corpus.tokenization_version(), engine.corpus.tokenization_version());
+            o.alignments.iter().find(|a| a.joins(theirs, ours))
+        });
         let stacked: Vec<plumbline_layout::RowVerse> = verses
             .iter()
-            .map(|b| plumbline_layout::RowVerse { bible: b, original: theirs.iter().find(|o| o.verse == b.verse) })
+            .map(|b| {
+                let original = theirs.iter().find(|o| o.verse == b.verse);
+                let aligned =
+                    original.zip(alignment).and_then(|(o, a)| a.pairing(&b.vref(), o.tokens.len(), b.tokens.len()));
+                plumbline_layout::RowVerse { bible: b, original, aligned }
+            })
             .collect();
         let rows = plumbline_layout::RowsConfig {
             rows: ask.rows,

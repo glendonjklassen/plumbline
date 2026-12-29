@@ -13,6 +13,7 @@ pub const PAIR_GAP: f32 = 0.22;
 pub struct RowVerse<'a> {
     pub bible: &'a Verse,
     pub original: Option<&'a Verse>,
+    pub aligned: Option<Pairing>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -51,7 +52,13 @@ fn mark_of<M: Measure>(m: &M, links: &[u16]) -> Option<(String, f32)> {
     Some((text, w))
 }
 
-fn original_units<M: Measure>(m: &M, verse: &Verse, rc: &RowsConfig, marked: bool) -> Vec<Unit> {
+fn original_units<M: Measure>(
+    m: &M,
+    verse: &Verse,
+    pairing: Option<&Pairing>,
+    rc: &RowsConfig,
+    marked: bool,
+) -> Vec<Unit> {
     let rows = rc.rows;
     verse
         .tokens
@@ -68,12 +75,13 @@ fn original_units<M: Measure>(m: &M, verse: &Verse, rc: &RowsConfig, marked: boo
                 let w = m.text_width(&said) * rc.roman_scale;
                 (said, w, None)
             };
-            let links = vec![i as u16 + 1];
+            let own = [i as u16 + 1];
+            let links = pairing.map_or_else(|| own.to_vec(), |p| p.group(i));
             Unit {
                 top_w,
                 top,
                 under,
-                mark: if marked { mark_of(m, &links) } else { None },
+                mark: if marked { mark_of(m, &own) } else { None },
                 token_index: i as u32,
                 flags: 0,
                 strongs: t.strongs.clone(),
@@ -255,9 +263,9 @@ pub fn layout_rows<M: Measure>(verses: &[RowVerse], m: &M, cfg: &LayoutConfig, r
             });
         }
         let before = flow.y;
-        let pairing = v.original.map(|o| pair(&o.tokens, &v.bible.tokens));
+        let pairing = v.original.map(|o| v.aligned.clone().unwrap_or_else(|| pair(&o.tokens, &v.bible.tokens)));
         if let Some(o) = v.original {
-            flow.place(&mut items, original_units(m, o, rc, marked), &vref, above);
+            flow.place(&mut items, original_units(m, o, pairing.as_ref(), rc, marked), &vref, above);
         }
         if rc.rows.bible || v.original.is_none() {
             let units = bible_units(m, v.bible, pairing.as_ref(), marked);
@@ -327,13 +335,27 @@ mod tests {
     }
 
     fn lay_sized(rows: &str, marked: Option<u16>, width: f32, original_scale: f32, roman_scale: f32) -> DisplayList {
+        lay_aligned(rows, marked, width, (original_scale, roman_scale), None)
+    }
+
+    fn lay_aligned(
+        rows: &str,
+        marked: Option<u16>,
+        width: f32,
+        (original_scale, roman_scale): (f32, f32),
+        aligned: Option<&Pairing>,
+    ) -> DisplayList {
         let g = corpus::from_str(GREEK).unwrap();
         let e = corpus::from_str(ENGLISH).unwrap();
         let greek = g.chapter_verses("John", 3);
         let verses: Vec<RowVerse> = e
             .chapter_verses("John", 3)
             .iter()
-            .map(|b| RowVerse { bible: b, original: greek.iter().find(|o| o.verse == b.verse) })
+            .map(|b| RowVerse {
+                bible: b,
+                original: greek.iter().find(|o| o.verse == b.verse),
+                aligned: aligned.filter(|_| b.verse == 16).cloned(),
+            })
             .collect();
         let cfg = LayoutConfig { width, line_height: 20.0, space_width: 5.0, ..Default::default() };
         let rc = RowsConfig { rows: RowSet::parse(rows), marked, word_space: 5.0, original_scale, roman_scale };
@@ -386,6 +408,32 @@ mod tests {
         assert_eq!(links(Row::Original, "ὁ"), [4]);
         assert!(!dl.items.iter().any(|it| it.row == Row::Bible && it.links == [4]));
         assert!(!dl.items.iter().any(|it| matches!(it.kind, ItemKind::Mark { .. })));
+    }
+
+    #[test]
+    fn an_aligned_verse_links_each_group_whole_and_numbers_each_greek_word_alone() {
+        let aligned = Pairing {
+            of_bible: vec![vec![2], vec![4, 5], vec![1], vec![3], vec![6, 7], vec![6, 7]],
+            of_original: vec![vec![1], vec![2], vec![3], vec![4, 5], vec![4, 5], vec![6, 7], vec![6, 7]],
+        };
+        let dl = lay_aligned("greek,bible", Some(16), 10_000.0, (1.0, 1.0), Some(&aligned));
+        let links = |row: Row, text: &str| {
+            dl.items.iter().find(|it| it.row == row && it.text == text).map(|it| it.links.clone()).unwrap()
+        };
+        assert_eq!(links(Row::Original, "ὁ"), [4, 5]);
+        assert_eq!(links(Row::Original, "Θεὸς"), [4, 5]);
+        assert_eq!(links(Row::Bible, "God"), [4, 5]);
+        assert_eq!(links(Row::Bible, "the"), [6, 7]);
+        assert_eq!(links(Row::Original, "ἠγάπησεν"), [3]);
+        let marks: Vec<String> = dl
+            .items
+            .iter()
+            .filter(|it| it.row == Row::Original && matches!(it.kind, ItemKind::Mark { .. }))
+            .map(|it| it.text.clone())
+            .collect();
+        assert_eq!(marks, ["1", "2", "3", "4", "5", "6", "7"]);
+        let unaligned = lay("greek,bible", None, 10_000.0);
+        assert!(unaligned.items.iter().any(|it| it.row == Row::Original && it.links == [4]));
     }
 
     #[test]

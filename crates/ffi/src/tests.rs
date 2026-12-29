@@ -160,6 +160,89 @@ const GREEK: &str = concat!(
     r#"{"b":"John","c":3,"t":[["","ἠγάπησεν","",["G25"],0],["","ὁ","",["G3588"],0],["","Θεὸς","",["G2316"],0]],"v":16}"#,
 );
 
+const ALIGNED: &str = concat!(
+    r#"{"format":"plumbline-alignment-v1","original":"tr1894-tok1","bible":"kjv1769-tok2","verses":1}"#,
+    "\n",
+    r#"{"b":"John","c":3,"v":16,"groups":[{"g":[0],"e":[2,3],"h":[3]},{"g":[1,2],"e":[1]}]}"#,
+);
+
+#[test]
+fn an_alignment_beside_the_greek_replaces_the_matching_by_number_for_the_verses_it_holds() {
+    unsafe {
+        let home = std::env::temp_dir().join(format!("plumbline-ffi-aligned-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("data")).unwrap();
+        std::fs::write(home.join("data").join("tr1894.jsonl"), GREEK).unwrap();
+        let home_c = std::ffi::CString::new(home.to_str().unwrap()).unwrap();
+        let e = open();
+        let m: PlumblineMeasureFn = Some(mono_measure);
+        let links_of = |greek: *const PlumblineEngine| {
+            let dl = plumbline_engine_layout_rows(
+                e,
+                greek,
+                c"John".as_ptr(),
+                3,
+                cfg(),
+                c"bible,greek".as_ptr(),
+                0,
+                m,
+                ptr::null_mut(),
+                100,
+                100,
+            );
+            let list: Value = serde_json::from_str(&take(plumbline_layout_to_json(dl)).unwrap()).unwrap();
+            plumbline_layout_free(dl);
+            let word = |text: &str| {
+                list["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|it| it["kind"] == "word" && it["text"] == text)
+                    .and_then(|it| it.get("links").cloned())
+                    .unwrap_or(Value::Null)
+            };
+            [word("so"), word("loved"), word("God"), word("ὁ"), word("Θεὸς")]
+        };
+        let mut err: *mut c_char = ptr::null_mut();
+
+        let plain = plumbline_engine_open_original(home_c.as_ptr(), c"grc".as_ptr(), &mut err);
+        assert_eq!(
+            links_of(plain),
+            [
+                Value::Null,
+                serde_json::json!([1]),
+                serde_json::json!([3]),
+                serde_json::json!([2]),
+                serde_json::json!([3])
+            ],
+            "with no alignment file the words are matched by number"
+        );
+        plumbline_engine_free(plain);
+
+        std::fs::write(home.join("data").join("tr1894-kjv1769.jsonl"), ALIGNED).unwrap();
+        let aligned = plumbline_engine_open_original(home_c.as_ptr(), c"grc".as_ptr(), &mut err);
+        let both = serde_json::json!([2, 3]);
+        assert_eq!(
+            links_of(aligned),
+            [serde_json::json!([1]), serde_json::json!([1]), both.clone(), both.clone(), both],
+            "the helper word joins its verb and the article joins its noun"
+        );
+        plumbline_engine_free(aligned);
+
+        std::fs::write(home.join("data").join("tr1894-kjv1769.jsonl"), ALIGNED.replace("[1,2]", "[1]")).unwrap();
+        let unfit = plumbline_engine_open_original(home_c.as_ptr(), c"grc".as_ptr(), &mut err);
+        assert_eq!(
+            links_of(unfit)[2],
+            serde_json::json!([3]),
+            "a verse that does not fit the text is matched by number"
+        );
+        plumbline_engine_free(unfit);
+
+        plumbline_engine_free(e);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
+
 #[test]
 fn the_greek_is_laid_out_with_the_bible_and_each_word_names_its_partner() {
     unsafe {

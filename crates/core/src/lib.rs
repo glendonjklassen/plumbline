@@ -1,4 +1,5 @@
 pub mod akjv;
+pub mod alignment;
 pub mod backup;
 pub mod canon;
 pub mod church;

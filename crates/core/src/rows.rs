@@ -118,9 +118,17 @@ fn word_of(code: &str) -> &str {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Pairing {
     pub of_bible: Vec<Vec<u16>>,
+    pub of_original: Vec<Vec<u16>>,
 }
 
 impl Pairing {
+    pub fn group(&self, original_token: usize) -> Vec<u16> {
+        match self.of_original.get(original_token) {
+            Some(group) if !group.is_empty() => group.clone(),
+            _ => vec![original_token as u16 + 1],
+        }
+    }
+
     pub fn partners(&self, bible_token: usize) -> &[u16] {
         self.of_bible.get(bible_token).map_or(&[], Vec::as_slice)
     }
@@ -209,7 +217,7 @@ pub fn pair(original: &[Token], bible: &[Token]) -> Pairing {
         partners.sort_unstable();
         partners.dedup();
     }
-    Pairing { of_bible: out }
+    Pairing { of_bible: out, of_original: Vec::new() }
 }
 
 pub fn is_tagged(tokens: &[Token]) -> bool {

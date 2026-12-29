@@ -343,6 +343,29 @@ python3 data-prep/tr/build-tr.py grctr_usfm.zip TR.zip --report
 python3 data-prep/tr/check-tr.py scrivener.zip
 ```
 
+## The Greek and King James alignment (`data/tr1894-kjv1769.jsonl`)
+
+The alignment says which Greek words each King James word renders. It is made
+by hand, one chapter at a time, and kept as one file per chapter under
+`data-prep/alignment/kjv-tr1894/<Book>/<chapter>.jsonl`. Each line is a verse
+holding its groups: `g` lists Greek token indexes, `e` lists King James token
+indexes, and `h` lists the King James words of the group that carry its
+meaning.
+
+```sh
+python3 data-prep/alignment/chapter.py show John 1
+python3 data-prep/alignment/chapter.py check John 1
+python3 data-prep/alignment/build.py
+```
+
+`show` prints a chapter's Greek and English words with their indexes. `check`
+holds a chapter file to the rules: every Greek word is in exactly one group, no
+English word is in two, and a group of two or more English words names its
+head. `build.py` joins every chapter file into `data/tr1894-kjv1769.jsonl` and
+refuses a verse that does not fit the shipped texts. Run `npm run pack:data`
+after it. A book with no chapter files is left out, and the reader matches its
+words by Strong's number as before.
+
 ## The French Bible (`data/ost1996.jsonl`)
 
 `data-prep/ostervald/build-ostervald.py` turns `fra-ostervald.osis.xml` (the

@@ -33,6 +33,8 @@ const REGISTRY = TABLES.languages;
 const BASE_LANG = REGISTRY.find((l) => l.code === "en");
 const EXTRA_LANGS = [...REGISTRY.filter((l) => l.code !== BASE_LANG.code && l.corpus), ...(TABLES.originals ?? [])];
 const LANG_FILES = new Set(EXTRA_LANGS.map((l) => l.corpus));
+const ALIGNED = (TABLES.originals ?? []).flatMap((o) => (o.alignments ?? []).map((file) => ({ file, role: o.alignmentRole })));
+const ALIGNMENT_FILES = new Set(ALIGNED.map((a) => a.file));
 
 const DATA_EXTS = new Set(["json", "jsonl", "akjvb"]);
 
@@ -45,6 +47,7 @@ const SOURCES = [
       !n.endsWith(".idxcache") &&
       n !== KJV_TEXT &&
       !LANG_FILES.has(n) &&
+      !ALIGNMENT_FILES.has(n) &&
       n !== AKJV_TEXT &&
       n !== AKJV_PACKED,
     false,
@@ -118,6 +121,12 @@ for (const lang of EXTRA_LANGS) {
   const raw = readFileSync(tmp);
   rmSync(tmp, { force: true });
   emit("data", lang.corpusCache, raw, { stage: "corpus", role: lang.corpusRole });
+}
+
+for (const aligned of ALIGNED) {
+  const src = join(repo, "data", aligned.file);
+  if (!existsSync(src)) continue;
+  emit("data", aligned.file, readFileSync(src), { stage: "corpus", role: aligned.role });
 }
 
 const suggestedDir = join(STOCK, "weaves", "suggested");
