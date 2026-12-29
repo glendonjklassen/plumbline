@@ -308,4 +308,34 @@ mod tests {
         assert!(!is_tagged(&plain));
         assert_eq!(pair(&greek, &plain).of_bible, [Vec::<u16>::new()]);
     }
+
+    #[test]
+    fn the_shipped_revelation_8_11_pairs_each_word_with_its_own_greek_word() {
+        use crate::corpus::load_corpus;
+        use crate::reference::VRef;
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (Ok(kjv), Ok(greek)) =
+            (load_corpus(repo.join("data/kjv.jsonl")), load_corpus(repo.join("data/tr1894.jsonl")))
+        else {
+            println!("no data pack; skipping");
+            return;
+        };
+        let at = VRef::new("Rev", 8, 11);
+        let bible = &kjv.verse(&at).unwrap().tokens;
+        let original = &greek.verse(&at).unwrap().tokens;
+        let pairing = pair(original, bible);
+        let partner = |nth: usize, word: &str| -> Vec<&str> {
+            let (i, _) = bible.iter().enumerate().filter(|(_, t)| t.word == word).nth(nth).unwrap();
+            pairing.partners(i).iter().map(|g| original[*g as usize - 1].word.as_str()).collect()
+        };
+        assert_eq!(partner(0, "Wormwood"), ["Ἄψινθος"]);
+        assert_eq!(partner(0, "wormwood"), ["ἄψινθον"]);
+        assert_eq!(partner(0, "waters"), ["ὑδάτων"]);
+        assert_eq!(partner(1, "waters"), ["ὑδάτων"]);
+        assert_eq!(partner(0, "many"), ["πολλοὶ"]);
+        assert_eq!(partner(0, "men"), ["ἀνθρώπων"]);
+        assert_eq!(partner(0, "died"), ["ἀπέθανον"]);
+        assert_eq!(partner(0, "bitter"), ["ἐπικράνθησαν"]);
+        assert_ne!(pairing.partners(15), pairing.partners(24), "each mention of the waters has its own Greek word");
+    }
 }
