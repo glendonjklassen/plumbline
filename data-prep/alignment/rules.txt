@@ -1,0 +1,62 @@
+WORD ALIGNMENT: Scrivener 1894 Textus Receptus (Greek) against the King James Version (English)
+
+Purpose: a Bible reader shows each verse's Greek above its English. When the reader taps a word, the app lights the
+words on the other side that render it. This file says which words those are. Accuracy matters more than speed; it
+needs real New Testament Greek, read verse by verse.
+
+INPUT (print it with the command you are given). Each verse has `## Book C:V`, a GREEK line and an ENGLISH line.
+Every word is `index:word<Strong's numbers>`. English words may have no numbers. An English word followed by `*` is
+printed in italics in the KJV: the translators supplied it and no Greek stands behind it. The numbers on the English
+words come from a source that is usually right but sometimes wrong or on the wrong word: treat them as a hint and
+trust your own reading of the Greek over them.
+
+OUTPUT: one JSON object per verse, one per line, in input order:
+{"ref":"Mark 5:1","groups":[{"g":[0],"e":[0]},{"g":[1],"e":[1,2,3],"h":[2]}, ...]}
+A group says: these Greek words (g, indexes) are rendered by these English words (e, indexes).
+"h" is required when e has two or more words: the subset of e that carries the meaning of the Greek word (the head).
+The other words of e are helpers: articles, auxiliaries (is, were, shall, have, did), a subject pronoun the verb
+ending implies, "of"/"to" that come from a case ending, "that"/"when"/"and" a participle or mood needs.
+"they were made bitter" for ἐπικράνθησαν: e is all four, h is [bitter]. "the third part" for τὸ τρίτον: h is [third, part]
+if both carry the sense. When every word of e carries meaning, h equals e.
+
+RULES
+1. Every Greek index appears in exactly one group. Every English word not in italics appears in exactly one group
+   unless it truly renders nothing in the Greek (uncommon). Italic words appear in no group.
+2. Keep groups as small as the translation allows: one Greek word with the English word or words that render it.
+   Helper words go with the word they help. A genitive's "of" goes with the noun; a dative's "to"/"unto" goes with the
+   noun or pronoun when no Greek preposition stands for it; when a Greek preposition is there, the English preposition
+   goes with the Greek preposition.
+3. The Greek article goes in the group of the word it governs (τοῦ ἀστέρος is one group), whether or not English says
+   "the"; an English "the" for it goes in that group as a helper. This holds when other words stand between article
+   and noun (ὁ πρῶτος ἄγγελος: ὁ with ἄγγελος, group g is non-adjacent, that is fine). In the repeated-article
+   construction (τὸ πνεῦμα τὸ ἀκάθαρτον) the second article goes with the adjective or phrase it introduces.
+   An article with an infinitive goes with the infinitive.
+4. An article with no noun, adjective, participle or infinitive of its own to govern is its own group:
+   used as a pronoun (ὁ δὲ εἶπεν, "and he said") with its English pronoun; before a prepositional phrase or adverb
+   (τοὺς μετ᾿ αὐτοῦ, "them that were with him") with the English words it yields ("them that were"); and with
+   "e":[] when English gives it nothing (τὸν ἀπὸ Ναζαρέθ, "of Nazareth"). An article with a participle goes with the
+   participle (οἱ κατοικοῦντες, "they that dwell", one group).
+5. A Greek word English does not render at all (untranslated particle, ἄν, recitative ὅτι, a preposition or καί that
+   leaves no trace) is a group with "e":[]. Do not force it onto a neighbour.
+6. Merge two Greek content words into one group only when English renders them together and cannot be divided
+   (διὰ παντός "always", εἰ μή "save", διὰ τοῦτο "therefore"). Otherwise keep them apart.
+7. Repeated words pair by sense, not blindly by position.
+8. When a helper word could go with either of two Greek words, prefer the choice that keeps the English words of a
+   group next to each other. One "of" over two genitives goes with the first. "that" before a clause with no ἵνα or
+   ὅτι goes with the clause's verb. "and"/"when"/"having" supplied to render a participle go with the participle when
+   they stand beside its English, otherwise with the verb they stand beside.
+9. Double negatives: each Greek negative gets the English negative word it yields; one that yields nothing is "e":[].
+
+Work through every verse; do not sample, skip, or generate the alignment by a heuristic over the Strong's numbers.
+
+Conventions settled while John was aligned. Follow them so every book matches:
+- τῇ ἐπαύριον ("the next day"): two groups. τῇ takes "the" and "day" (head: day); ἐπαύριον takes "next" or "following".
+- A relative with a supplied antecedent ("he that", "him of whom", "he whom"): one group on the relative, and the head is the relative word ("that", "whom"), not the supplied pronoun.
+- "every one that ..." (πᾶς ὁ + participle): "every one" goes with πᾶς; the article and participle take "that" and the verb.
+- A possessive phrase such as "the bridegroom's voice": a single English "the" goes with the nearer noun's group so each group's English words stay adjacent.
+- Recitative ὅτι, a redundant pronoun, ἄν, and a second δέ that the English does not render are groups with no English word.
+- οὐ μή: οὐ takes the negative, μή has no English, unless one English word ("never") renders a whole phrase, which is then one group.
+- Fixed pairs that one English word renders are one group: ἐὰν μή "except", εἰ μή "but", ἵνα μή "lest", ὃς ἄν "whosoever", ἐν τούτῳ "herein".
+- "the Holy Ghost" / "the Holy Spirit": when the Greek has its own article, the article takes "the"; when it has none, "the" goes with the noun πνεῦμα, not with ἅγιον.
+- διὰ τοῦτο "For this cause": two groups. διά takes "For" and "cause"; τοῦτο takes "this". When the English is the single word "therefore", it is one group.
+- The KJV sometimes prints a phrase in the verse before or after the one the Greek has it in. A group cannot cross a verse, so leave both sides unpaired and name the verse in your concerns, starting the line with "VERSE BOUNDARY:".
