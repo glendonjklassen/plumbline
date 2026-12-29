@@ -37,6 +37,14 @@ simply doesn't appear. The reader runs with `kjv.jsonl` and `strongs.json`.
   script rejoins them and re-indexes the token-addressed sidecar
   (`akjv.jsonl`); rebuild `akjv.akjvb` after it. A core test
   (`shipped_corpus_has_no_tag_split_words`) fails if a re-import skips it.
+  `python3 data-prep/kjv/fix-shifted-tags.py` runs after it. In thirteen New
+  Testament verses the module lays the Strong's numbers out in the Greek word
+  order, so each number sits on the wrong English word: in Revelation 8:11
+  "many" carried the number for "died". The script holds the corrected numbers
+  for every word of those verses, changes no word and no token index, and
+  writes nothing on a second run. A core test
+  (`the_shipped_revelation_8_11_pairs_each_word_with_its_own_greek_word`)
+  fails if a re-import skips it.
 
 ## The `plumbline-hydrate` tool
 

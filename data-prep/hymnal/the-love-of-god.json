@@ -1,0 +1,22 @@
+{
+  "id": "the-love-of-god",
+  "number": 116,
+  "tune": "LOVE OF GOD",
+  "meter": "8.8.8.8.8.6.8.6 with refrain",
+  "key": "D",
+  "texts": [
+    {
+      "lang": "en",
+      "title": "The Love of God",
+      "author": "Frederick M. Lehman",
+      "translator": null,
+      "year": 1917,
+      "stanzas": [
+        "The [D]love of God is [G]greater [D]far\nThan tongue or [A]pen can ever [D]tell;\nIt goes beyond the [G]highest [D]star,\nAnd reaches [A]to the lowest [D]hell;\nThe guilty pair, bowed [G]down with [D]care,\nGod gave His Son to [A]win;\nHis [D]erring child He [G]recon[D]ciled,\nAnd pardoned [A7]from his [D]sin.",
+        "When years of time shall pass away\nAnd earthly thrones and kingdoms fall,\nWhen men who here refuse to pray,\nOn rocks and hills and mountains call,\nGod's love so pure shall still endure,\nAll measureless and strong;\nRedeeming grace to Adam's race—\nThe saints' and angels' song.",
+        "Could we with ink the ocean fill\nAnd were the skies of parchment made,\nWere ev'ry stalk on earth a quill\nAnd ev'ry man a scribe by trade,\nTo write the love of God above\nWould drain the ocean dry;\nNor could the scroll contain the whole,\nTho' stretched from sky to sky."
+      ],
+      "chorus": "O [D]love of God, how [A]rich and pure!\nHow [A7]measureless and [D]strong!\nIt shall for[D7]evermore en[G]dure:\nThe [D]saints' and [A7]angels' [D]song!"
+    }
+  ]
+}

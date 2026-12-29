@@ -195,3 +195,34 @@ test("a single verse beside a passage is its own row, and each is one place in t
   await expect(page.locator(".card")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Review due (0)" })).toBeDisabled();
 });
+
+test("a list longer than a phone screen leaves the Memorize title whole above it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await boot(page);
+  const refs = [
+    "Gen 1:1", "Ps 1:1", "Ps 1:2", "Ps 23:1", "John 1:1", "John 1:2", "John 3:16",
+    "Rom 3:23", "Rom 6:23", "Rom 8:28", "Eph 2:8", "Eph 2:9", "Phil 4:13", "Heb 11:1",
+  ];
+  await page.evaluate(async (list) => {
+    const s = (window as unknown as { __plumbline: { author: (...a: string[]) => Promise<unknown> } }).__plumbline;
+    for (const r of list) await s.author("memoryAdd", r, new Date().toISOString());
+  }, refs);
+  for (const hidden of [false, true]) {
+    await page.evaluate((hide) => {
+      const s = (window as unknown as { __plumbline: Record<string, unknown> }).__plumbline;
+      s.config = { ...(s.config as object), hideTopBar: hide };
+      s.screen = "memorize";
+      s.memorize = { view: "hub" };
+    }, hidden);
+    const screen = page.locator('section[aria-label="Memorize"]');
+    await expect(screen.locator(".card")).toHaveCount(refs.length);
+    const box = async (sel: string) => (await screen.locator(sel).first().boundingBox())!;
+    const bar = await box(".bar");
+    const title = await box(".bar h2");
+    const list = await box(".content");
+    const where = hidden ? "with the top bar hidden" : "with the top bar shown";
+    expect(list.height, `the list must be the part that scrolls ${where}`).toBeLessThan(780);
+    expect(title.y + title.height, `the bar must hold its whole title ${where}`).toBeLessThanOrEqual(bar.y + bar.height);
+    expect(list.y, `the list must start under the title ${where}`).toBeGreaterThanOrEqual(title.y + title.height);
+  }
+});
