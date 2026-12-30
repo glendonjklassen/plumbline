@@ -14,6 +14,7 @@ pub enum Font {
     NotoSerifGurmukhi,
     NotoSerifDevanagari,
     NotoSerifTC,
+    FrankRuhlLibre,
 }
 
 impl Font {
@@ -28,6 +29,7 @@ impl Font {
             Font::NotoSerifGurmukhi => "noto-serif-gurmukhi",
             Font::NotoSerifDevanagari => "noto-serif-devanagari",
             Font::NotoSerifTC => "noto-serif-tc",
+            Font::FrankRuhlLibre => "frank-ruhl-libre",
         }
     }
 
@@ -42,6 +44,7 @@ impl Font {
             "noto-serif-gurmukhi" => Some(Font::NotoSerifGurmukhi),
             "noto-serif-devanagari" => Some(Font::NotoSerifDevanagari),
             "noto-serif-tc" => Some(Font::NotoSerifTC),
+            "frank-ruhl-libre" => Some(Font::FrankRuhlLibre),
             _ => None,
         }
     }
@@ -57,13 +60,19 @@ impl Font {
             Font::NotoSerifGurmukhi => "Noto Serif Gurmukhi",
             Font::NotoSerifDevanagari => "Noto Serif Devanagari",
             Font::NotoSerifTC => "Noto Serif TC",
+            Font::FrankRuhlLibre => "Frank Ruhl Libre",
         }
     }
 
     pub fn has_italic(self) -> bool {
         !matches!(
             self,
-            Font::FiraCode | Font::Amiri | Font::NotoSerifGurmukhi | Font::NotoSerifDevanagari | Font::NotoSerifTC
+            Font::FiraCode
+                | Font::Amiri
+                | Font::NotoSerifGurmukhi
+                | Font::NotoSerifDevanagari
+                | Font::NotoSerifTC
+                | Font::FrankRuhlLibre
         )
     }
 
@@ -80,6 +89,7 @@ impl Font {
             Font::NotoSerifGurmukhi => Script::Gurmukhi,
             Font::NotoSerifDevanagari => Script::Devanagari,
             Font::NotoSerifTC => Script::Han,
+            Font::FrankRuhlLibre => Script::Hebrew,
         }
     }
 
@@ -101,10 +111,11 @@ impl Font {
             Font::Amiri => 1.06,
             Font::NotoSerifGurmukhi | Font::NotoSerifDevanagari => 0.82,
             Font::NotoSerifTC => 0.95,
+            Font::FrankRuhlLibre => 1.0,
         }
     }
 
-    pub const ALL: [Font; 9] = [
+    pub const ALL: [Font; 10] = [
         Font::EbGaramond,
         Font::Literata,
         Font::Inter,
@@ -114,6 +125,7 @@ impl Font {
         Font::NotoSerifGurmukhi,
         Font::NotoSerifDevanagari,
         Font::NotoSerifTC,
+        Font::FrankRuhlLibre,
     ];
 }
 
@@ -147,10 +159,11 @@ mod tests {
             Font::NotoSerifGurmukhi,
             Font::NotoSerifDevanagari,
             Font::NotoSerifTC,
+            Font::FrankRuhlLibre,
         ] {
             assert!(Font::ALL.contains(&f), "{} is missing from Font::ALL", f.name());
         }
-        assert_eq!(Font::ALL.len(), 9);
+        assert_eq!(Font::ALL.len(), 10);
     }
 
     #[test]

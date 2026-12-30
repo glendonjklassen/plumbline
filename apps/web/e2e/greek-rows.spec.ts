@@ -192,3 +192,32 @@ test("the Bible has no switch, and the Greek is copied by its own menu row, neve
   await page.waitForTimeout(500);
   await expect(greekRow).toHaveCount(0);
 });
+
+test("the Old Testament shows the Hebrew from the right edge with its Latin letters under each word", async ({ page }) => {
+  await boot(page);
+  const dialog = await openReading(page);
+  await dialog.locator('[data-row="greek"]').check();
+  await dialog.locator('[data-row="roman"]').check();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window as any).__plumbline.navigate(0, "Gen", 1));
+
+  const inVerse = (items: Item[]) => items.filter((it) => it.kind === "word" && it.verse === "Gen 1:1");
+  await expect
+    .poll(async () => inVerse(await painted(page)).some((it) => it.row === "greek"), { timeout: 90_000 })
+    .toBe(true);
+  const items = inVerse(await painted(page));
+  const of = (row: string | undefined, text: string) => items.find((it) => it.row === row && it.text === text);
+  const hebrew = items.filter((it) => it.row === "greek").sort((l, r) => r.x - l.x);
+  const [first, second] = hebrew;
+  const said = of("roman", "beresheet");
+  const beginning = of(undefined, "beginning");
+  const opens = of(undefined, "In");
+  expect(first && second && said && beginning && opens).toBeTruthy();
+  expect(second!.x + second!.w).toBeLessThan(first!.x);
+  expect(said!.x + said!.w).toBeCloseTo(first!.x + first!.w, 3);
+  expect(said!.y).toBeGreaterThan(first!.y);
+  expect(beginning!.y).toBeGreaterThan(said!.y);
+  expect(opens!.x).toBeLessThan(beginning!.x);
+  expect(beginning!.links).toEqual(first!.links);
+  expect(items.filter((it) => it.row === "greek").every((it) => it.x >= opens!.x)).toBe(true);
+});

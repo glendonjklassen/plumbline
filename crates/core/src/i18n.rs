@@ -24,11 +24,12 @@ pub enum Script {
     Gurmukhi,
     Devanagari,
     Han,
+    Hebrew,
 }
 
 impl Script {
     pub fn is_rtl(self) -> bool {
-        matches!(self, Script::Arabic)
+        matches!(self, Script::Arabic | Script::Hebrew)
     }
 
     pub fn token(self) -> &'static str {
@@ -38,6 +39,7 @@ impl Script {
             Script::Gurmukhi => "gurmukhi",
             Script::Devanagari => "devanagari",
             Script::Han => "han",
+            Script::Hebrew => "hebrew",
         }
     }
 }
@@ -437,7 +439,7 @@ pub fn resolved(lang: Lang) -> Strings {
     merged(lang).clone()
 }
 
-pub const ENGLISH_ONLY: [&str; 1] = ["guide.greek."];
+pub const ENGLISH_ONLY: [&str; 2] = ["guide.greek.", "guide.hebrew."];
 
 pub fn missing(lang: Lang) -> Vec<String> {
     let en = catalog(Lang::En);

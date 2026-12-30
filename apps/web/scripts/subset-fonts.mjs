@@ -138,6 +138,16 @@ const FAMILIES = [
     },
     faces: [{ src: "NotoSerifCJKtc-Regular.otf", out: "NotoSerifTC", style: "normal", weight: "400" }],
   },
+  {
+    token: "frank-ruhl-libre",
+    script: "hebrew",
+    css: "Frank Ruhl Libre",
+    fallback: "serif",
+    scale: 1.0,
+    unicodes: ["U+0020-007E", "U+00A0-00FF", "U+0590-05FF", "U+200E-200F", "U+2000-206F", "U+25CC", "U+FB1D-FB4F"].join(","),
+    layoutFeatures: "*",
+    faces: [{ src: "FrankRuhlLibre.ttf", style: "normal" }],
+  },
 ];
 
 const SCRIPT_FALLBACK_TOKENS = FAMILIES.filter((f) => f.script !== "latin").map((f) => f.token);

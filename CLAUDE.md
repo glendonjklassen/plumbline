@@ -88,14 +88,39 @@ guidance lives.
   other way on. It is never offered as a pane's Bible or as the language of a
   shared link, and it asks for no pack of its own.
 
-### The Greek New Testament
+### The Greek and the Hebrew
 
-- The reader can show the Greek New Testament with each verse
+- The reader can show the original language with each verse: the Greek in the
+  New Testament and the Hebrew in the Old
   (`config.rows`, Settings › Reading, off until the reader turns it on). The
-  rows are the pane's Bible, the Greek and the Greek in Latin letters
-  (`rows::RowSet`). The Bible is always shown and has no switch; the Greek and
-  the Latin letters each have one. An absent or Bible-only `rows` is the plain
+  rows are the pane's Bible, the original and the original in Latin letters
+  (`rows::RowSet`). The Bible is always shown and has no switch; the original and
+  the Latin letters each have one, and one switch serves both languages. The
+  stored tokens stay `greek` and `roman`. An absent or Bible-only `rows` is the plain
   page, and a stored `rows` without the Bible reads as with it.
+- Each original text is a row of `original::ORIGINALS`, which names its books,
+  its direction and the function that spells it in Latin letters. Every book of
+  the canon has exactly one. The shell opens the text for the book on screen
+  and no other, so a reader of the New Testament never downloads the Hebrew.
+- The Hebrew is the Westminster Leningrad Codex with the lemma numbers of the
+  Open Scriptures Hebrew Bible (CC BY 4.0, credited in the Guide and in the
+  file's header). It is shown with its vowel points and without its
+  cantillation marks. A word written one way and read another is shown as it is
+  read. Nehemiah 7:68 is not in the codex and shows its Bible alone.
+- The Hebrew runs from right to left (`RowsConfig::original_rtl`). Each line
+  starts at the right edge, and each word's Latin letters sit under it, so the
+  Latin letters' words also run from right to left. The Bible paragraph keeps
+  its own direction.
+- The Hebrew's Latin letters give the sound of Hebrew as it is spoken in Israel
+  today (`hebrew::romanise`), with the same English spellings as the Greek: ee,
+  oo, kh, ts. Alef and ayin are silent, and an apostrophe parts two vowels they
+  stand between. The name of God is spelled as the King James spells it,
+  yehovah, and is never replaced by another word.
+- The Hebrew is matched by Strong's number alone until it has a hand alignment.
+  A Hebrew prefix has no number, so the Bible's "and", "the" and "in" are often
+  unmatched.
+- The Hebrew is drawn in Frank Ruhl Libre, a bundled face that every reading
+  face falls back to.
 - The Greek is Scrivener's 1894 Textus Receptus, as printed: its own words,
   accents and word order. No critical text and no other edition is shipped.
   Nothing in either text is reordered to match the other.
@@ -115,7 +140,8 @@ guidance lives.
   (`rows::FORMS`). A Bible without Strong's numbers shows the rows with no
   matching.
 - A verse with a hand alignment is matched by it instead
-  (`alignment::Alignment`). An alignment is a list of groups, each one or more
+  (`alignment::Alignment`). The alignment is machine generated, and the Guide and the
+  readme say so. An alignment is a list of groups, each one or more
   Greek words with the Bible words that render them. A group lights whole from
   a tap on any word in it, so an article lights with its noun and a helper
   word with the word it helps. A Greek word the Bible leaves out is a group
@@ -135,19 +161,22 @@ guidance lives.
   No colour or line is drawn until then. The first two matches after each
   open of the app say "Tap again for word study" in a toast
   (`reader/tapAgainHint.ts`). The count is not stored.
-- The Guide gains a section on the Greek alphabet while the rows are on, and
-  Settings says so beside the switches. That section is English in every
-  language (`i18n::ENGLISH_ONLY`).
+- The Guide gains a section on the Greek alphabet and one on the Hebrew while
+  the rows are on, and Settings says so beside the switches. Those sections are
+  English in every language (`i18n::ENGLISH_ONLY`).
 - Reading time counts the words of the pane's Bible, with or without the
   rows.
+- In the Old Testament the menu's row is Copy Hebrew, under the same rules as
+  Copy Greek.
 - While the Greek is shown, a verse's menu offers Copy and Copy Greek. Copy
   takes the Bible as it does on the plain page, and Copy Greek takes the
   Greek alone, in the same copy style with the same reference. The Latin
   letters are a reading help and are never copied. Copy Greek is not offered
   for a verse the Greek does not hold. Copy passage and Copy chapter take the
   Bible.
-- The Greek is its own corpus file in the pack, role `corpus:grc`
-  (`original::ORIGINALS`), opened as an engine of its own beside the pane's.
+- Each original is its own corpus file in the pack, role `corpus:grc` or
+  `corpus:hbo` (`original::ORIGINALS`), opened as an engine of its own beside
+  the pane's.
 
 ### The reader's own Bible
 
@@ -550,6 +579,10 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
 - **`tr1894.jsonl`** is the Greek New Testament in the corpus format, stamped
   `tr1894-tok1`. A word carries its Strong's number, and its form's own number
   after it where the King James tagging uses one.
+- **`wlc.jsonl`** is the Hebrew Old Testament in the corpus format, stamped
+  `wlc-tok1`, at the King James verse addresses. A word carries the Strong's
+  numbers of its lemma, a joining line or verse end is its `post`, and a psalm's
+  title carries flag `4`. `data-prep/hebrew/build-wlc.py` builds it.
 - **`tr1894-kjv1769.jsonl`** is the alignment of the Greek with the King
   James, format `plumbline-alignment-v1`. Line 1 is a header
   `{format, original, bible, verses}` naming both tokenization stamps; every

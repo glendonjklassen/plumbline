@@ -4,7 +4,7 @@
   import { dispatchLink } from "../study/links";
   import { refDisplay } from "./refname";
   import { hasChurch, shareUrl } from "../shell/church";
-  import { lang, t } from "../lib/i18n.svelte";
+  import { lang, originalOf, t } from "../lib/i18n.svelte";
   import { ttsSpeak, ttsSupported } from "./tts.svelte";
 
   const s = getSession();
@@ -23,12 +23,14 @@
   $effect(() => {
     const refKey = menu?.refKey;
     const style = copyStyle;
-    if (!refKey || !s.originalReady || !s.rowsOn) return;
+    if (!refKey || !s.rowsOn || !s.originalReadyFor(refKey.split(" ")[0])) return;
     void s.rpc.copy(refKey, null, style, true).then((text) => {
       if (text) greek = { refKey, text };
     });
   });
   const greekText = $derived(menu && s.rowsOn && greek?.refKey === menu.refKey ? greek.text : null);
+  const COPY_ORIGINAL: Record<string, string> = { grc: "menu.copyGreek", hbo: "menu.copyHebrew" };
+  const copyOriginalLabel = $derived(COPY_ORIGINAL[(menu && originalOf(menu.refKey.split(" ")[0])) || "grc"]);
 
   async function copy(kind: string, known: string | null = null): Promise<void> {
     const ref = menu!.refKey;
@@ -139,7 +141,7 @@
     <div class="ref">{shown}</div>
     <button onclick={() => copy(copyStyle)}>{t("menu.copy")}</button>
     {#if greekText}
-      <button data-copy="greek" onclick={() => copy(copyStyle, greekText)}>{t("menu.copyGreek")}</button>
+      <button data-copy="greek" onclick={() => copy(copyStyle, greekText)}>{t(copyOriginalLabel)}</button>
     {/if}
     <button onclick={copyPassage}>{t("menu.copyPassage")}</button>
     <button onclick={() => copy("chapter")}>{t("menu.copyChapter")}</button>

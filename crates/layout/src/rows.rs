@@ -1,5 +1,4 @@
-use plumbline_core::corpus::Verse;
-use plumbline_core::greek::romanise_token;
+use plumbline_core::corpus::{Token, Verse};
 use plumbline_core::rows::{pair, Pairing, Row, RowSet};
 use plumbline_core::VRef;
 
@@ -23,6 +22,8 @@ pub struct RowsConfig {
     pub word_space: f32,
     pub original_scale: f32,
     pub roman_scale: f32,
+    pub original_rtl: bool,
+    pub romanise: fn(&Token) -> String,
 }
 
 struct Unit {
@@ -66,7 +67,7 @@ fn original_units<M: Measure>(
         .enumerate()
         .filter(|(_, t)| !t.word.is_empty())
         .map(|(i, t)| {
-            let said = romanise_token(t);
+            let said = (rc.romanise)(t);
             let (top, top_w, under) = if rows.original {
                 let greek = t.render();
                 let w = m.text_width(&greek) * rc.original_scale;
@@ -233,10 +234,10 @@ pub fn layout_rows<M: Measure>(verses: &[RowVerse], m: &M, cfg: &LayoutConfig, r
             scale: rc.original_scale,
             under_scale: rc.roman_scale,
             space: rc.word_space,
-            mirror: false,
+            mirror: rc.original_rtl,
         }
     } else {
-        Band { row: Row::Roman, scale: rc.roman_scale, under_scale: 1.0, space: rc.word_space, mirror: false }
+        Band { row: Row::Roman, scale: rc.roman_scale, under_scale: 1.0, space: rc.word_space, mirror: rc.original_rtl }
     };
     let below = Band { row: Row::Bible, scale: 1.0, under_scale: 1.0, space: cfg.space_width, mirror: cfg.rtl };
 
@@ -358,8 +359,60 @@ mod tests {
             })
             .collect();
         let cfg = LayoutConfig { width, line_height: 20.0, space_width: 5.0, ..Default::default() };
-        let rc = RowsConfig { rows: RowSet::parse(rows), marked, word_space: 5.0, original_scale, roman_scale };
+        let rc = RowsConfig {
+            rows: RowSet::parse(rows),
+            marked,
+            word_space: 5.0,
+            original_scale,
+            roman_scale,
+            original_rtl: false,
+            romanise: plumbline_core::greek::romanise_token,
+        };
         layout_rows(&verses, &Mono, &cfg, &rc)
+    }
+
+    const HEBREW: &str = concat!(
+        r#"{"format":"x","tokenization":"wlc-tok1","verses":1}"#,
+        "\n",
+        r#"{"b":"Gen","c":1,"t":[["","בְּרֵאשִׁית","",["H7225"],0],["","בָּרָא","",["H1254"],0],["","אֱלֹהִים","",["H430"],0]],"v":1}"#,
+    );
+    const GENESIS: &str = concat!(
+        r#"{"format":"x","tokenization":"kjv1769-tok2","verses":1}"#,
+        "\n",
+        r#"{"b":"Gen","c":1,"t":[["","In","",[],0],["","the","",[],0],["","beginning","",["H7225"],0],["","God","",["H430"],0],["","created","",["H1254"],0]],"v":1}"#,
+    );
+
+    #[test]
+    fn a_right_to_left_original_starts_at_the_right_edge_and_the_bible_stays_at_the_left() {
+        let h = corpus::from_str(HEBREW).unwrap();
+        let e = corpus::from_str(GENESIS).unwrap();
+        let hebrew = h.chapter_verses("Gen", 1);
+        let verses: Vec<RowVerse> = e
+            .chapter_verses("Gen", 1)
+            .iter()
+            .map(|b| RowVerse { bible: b, original: hebrew.iter().find(|o| o.verse == b.verse), aligned: None })
+            .collect();
+        let cfg = LayoutConfig { width: 1_000.0, line_height: 20.0, space_width: 5.0, ..Default::default() };
+        let rc = RowsConfig {
+            rows: RowSet::parse("greek,roman,bible"),
+            marked: None,
+            word_space: 5.0,
+            original_scale: 1.0,
+            roman_scale: 1.0,
+            original_rtl: true,
+            romanise: plumbline_core::hebrew::romanise_token,
+        };
+        let dl = layout_rows(&verses, &Mono, &cfg, &rc);
+        let word = |row: Row, text: &str| dl.items.iter().find(|it| it.row == row && it.text == text).cloned().unwrap();
+        let first = word(Row::Original, "בְּרֵאשִׁית");
+        let second = word(Row::Original, "בָּרָא");
+        assert_eq!(first.x + first.w, 1_000.0);
+        assert!(second.x + second.w < first.x);
+        let said = word(Row::Roman, "beresheet");
+        assert_eq!(said.x + said.w, 1_000.0);
+        assert!(said.y > first.y);
+        assert!(word(Row::Bible, "In").x < word(Row::Bible, "the").x);
+        assert_eq!(first.links, word(Row::Bible, "beginning").links);
     }
 
     fn texts(dl: &DisplayList, row: Row, verse: u16) -> Vec<String> {

@@ -183,11 +183,11 @@
 
   const shownWeaveDots = $derived(s.config.weaveDotsOff === true ? undefined : weaveDots);
 
-  const rows = $derived(s.originalReady ? s.rowTokens.join(",") : "");
+  const rows = $derived(s.originalReadyFor(pane.book) ? s.rowTokens.join(",") : "");
   let marked = $state<{ chapter: number; verse: number } | null>(null);
   let match = $state.raw<(WordMatch & { chapter: number; word: string }) | null>(null);
   $effect(() => {
-    if (s.rowsOn) s.ensureOriginal();
+    if (s.rowsOn) s.ensureOriginal(pane.book);
   });
   $effect(() => {
     void pane.book;
