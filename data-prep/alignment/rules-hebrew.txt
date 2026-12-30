@@ -75,3 +75,15 @@ RULES
     "VERSE BOUNDARY:".
 
 Work through every verse; do not sample, skip, or generate the alignment by a heuristic over the Strong's numbers.
+
+Conventions settled while Genesis 1 to 4 was aligned. Follow them so every book matches:
+- בֵּין ... וּבֵין (or בֵּין ... לְ) for "divided X from Y": the first בֵּין has no English word and the second takes "from". When the KJV says "between X and Y", the first takes "between" and the second takes "and".
+- הָיָה with a participle that English renders as one verb ("and he builded", "and let it divide"): הָיָה takes its "and" and any auxiliary the English gives ("let", "was"); the participle takes the verb, with a subject pronoun as its helper.
+- "And the evening and the morning were the first day": the first וַיְהִי takes "And", the second takes "and" and "were" (head: were).
+- אֲשֶׁר with a later word that resumes it (בּוֹ, מִמֶּנּוּ, שָׁם, מִשָּׁם): one group when English gives them one word or phrase that cannot be divided ("wherein", "whereof", "where", "from whence"); two groups when English gives each its own ("in the which").
+- A causative verb rendered with "caused" or "made" ("caused it to rain", "made to grow"): one group, and the head is the stem's verb (rain, grow).
+- כֹּל with a participle ("every one that findeth me"): "every one" goes with כֹּל and "that" with the participle.
+- A construct participle with a preposition the English supplies ("such as dwell in tents"): the preposition goes with the participle, as "of" would.
+- An "also" or "then" that renders a word's וְ goes in that word's group. An English word with no Hebrew behind it at all, and not in italics, is left in no group.
+- A pair of words the KJV renders as one phrase in one place and word for word in another (נֶפֶשׁ חַיָּה: "life", "living creature") is one group in the first and two in the second.
+- A verb's object suffix takes its pronoun in the verb's group ("slew him"); a relative that stands for the same object ("whom") goes with the conjunction or relative the Hebrew has.
