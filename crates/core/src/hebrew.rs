@@ -294,13 +294,14 @@ pub const ALPHABET: [AlphabetRow; 22] = [
     AlphabetRow { letter: "ת", name: "tav", sound: "guide.hebrew.sound.tav" },
 ];
 
-pub const GUIDE_NOTES: [&str; 7] = [
+pub const GUIDE_NOTES: [&str; 8] = [
     "guide.hebrew.direction",
     "guide.hebrew.vowels",
     "guide.hebrew.shva",
     "guide.hebrew.dot",
     "guide.hebrew.letters",
     "guide.hebrew.name",
+    "guide.hebrew.lit",
     "guide.hebrew.alignment",
 ];
 

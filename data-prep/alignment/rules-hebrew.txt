@@ -1,0 +1,89 @@
+WORD ALIGNMENT: Westminster Leningrad Codex (Hebrew, with the Aramaic portions) against the King James Version (English)
+
+Purpose: a Bible reader shows each verse's Hebrew above its English. When the reader taps a word, the app lights the
+words on the other side that render it. This file says which words those are. Accuracy matters more than speed; it
+needs real Biblical Hebrew, read verse by verse.
+
+INPUT (print it with the command you are given). Each verse has `## Book C:V`, a HEBREW line and an ENGLISH line.
+Every word is `index:word<Strong's numbers>`. The Hebrew is in reading order: index 0 is the first word of the verse.
+A Hebrew word is a whole written word: its prefixes (the conjunction, the article, an inseparable preposition, the
+relative, the question prefix) and its pronoun suffix are part of it, and its numbers name only its stem. Words the
+Hebrew joins with a joining line are separate words here. A word written one way and read another is given as it is
+read. English words may have no numbers. An English word followed by `*` is printed in italics in the KJV: the
+translators supplied it and no Hebrew stands behind it. The numbers on the English words come from a source that is
+usually right but sometimes wrong or on the wrong word: treat them as a hint and trust your own reading of the Hebrew
+over them.
+
+OUTPUT: one JSON object per verse, one per line, in input order:
+{"ref":"Gen 1:1","groups":[{"g":[0],"e":[0,1,2],"h":[2]},{"g":[1],"e":[4]},{"g":[2],"e":[3]}, ...]}
+A group says: these Hebrew words (g, indexes) are rendered by these English words (e, indexes).
+"h" is required when e has two or more words: the subset of e that carries the meaning of the Hebrew word's stem (the
+head). The other words of e are helpers: whatever renders a prefix or suffix of the word ("and", "the", "in", "to",
+"from", "as", "which", "his", "them"), auxiliaries (is, was, shall, have, did, let, may), a subject pronoun the verb
+form implies, and an "of" that comes from the construct state.
+"In the beginning" for בְּרֵאשִׁית: e is all three, h is [beginning]. "and in his hand" for וּבְיָדוֹ: h is [hand].
+"And he said" for וַיֹּאמֶר: h is [said]. When every word of e carries meaning, h equals e.
+
+RULES
+1. Every Hebrew index appears in exactly one group. Every English word not in italics appears in exactly one group
+   unless it truly renders nothing in the Hebrew (uncommon). Italic words appear in no group.
+2. Keep groups as small as the translation allows: one Hebrew word with the English word or words that render it.
+   The English for a word's own prefixes and suffixes goes in that word's group, also when English order puts other
+   words between them ("And God said" for וַיֹּאמֶר אֱלֹהִים: "And" and "said" are one group, "God" another).
+3. An English article goes with the noun it stands before, whether the Hebrew word has the article, is made definite
+   by a suffix or by the construct chain, or has no mark of it at all. An adjective or participle with its own Hebrew
+   article keeps its own English words; a single "the" over noun and adjective goes with whichever it stands beside.
+4. The construct chain (דְּבַר יְהוָה, "the word of the LORD"): "of" goes with the first word, the one in the
+   construct state. The same holds for a possessive the KJV prints the other way round ("the LORD's house"): each
+   noun takes its own English noun, and "'s" stays with the word it is printed in.
+5. The object marker אֵת / אֶת with no suffix goes in the group of the word it marks (אֵת הַשָּׁמַיִם is one group
+   with "the heaven"), so g has two indexes. When it marks a chain or a list, it goes with the first word after it.
+   With a suffix (אֹתוֹ, "him") it is its own group with its pronoun. אֵת meaning "with" is a preposition and takes
+   its own English word.
+6. A separate preposition (עַל, אֶל, מִן, עַד, תַּחַת, לִפְנֵי) takes its English preposition. A preposition with a
+   suffix (לוֹ "unto him", עָלָיו "upon him") is one word: its group is both English words and h is both.
+   A compound preposition printed as one English preposition (מִפְּנֵי "from", עַל־פְּנֵי "upon the face of") is
+   paired as the English has it: when the KJV keeps the noun ("face"), the noun is the head; when it gives one plain
+   preposition, that preposition is the head.
+7. A Hebrew word English does not render at all (a particle such as נָא or הֲ that leaves no trace, a repeated
+   pronoun, a second וְ) is a group with "e":[]. Do not force it onto a neighbour.
+8. The infinitive absolute beside a verb of the same root (מוֹת תָּמוּת, "thou shalt surely die"): the infinitive
+   takes the adverb ("surely"), the verb takes the rest. When the English gives no word for the infinitive, it is a
+   group with "e":[].
+9. A noun the Hebrew repeats and the English says once, or says another way (אִישׁ אִישׁ "every man", דּוֹר וָדוֹר
+   "all generations"): one group. A cognate object ("dreamed a dream") is two groups.
+10. Merge two Hebrew words into one group only when English renders them together and cannot be divided
+    (עַל־כֵּן "therefore", כִּי אִם "but" or "except", a compound numeral printed as one word such as "thirteen",
+    a name of two words printed as one such as בֵּית־אֵל "Bethel"). Otherwise keep them apart: עַד עוֹלָם "for ever"
+    is two groups.
+11. Repeated words pair by sense, not blindly by position.
+12. When a helper word could go with either of two Hebrew words, prefer the choice that keeps the English words of a
+    group next to each other. "that", "which", "when" before a clause with no אֲשֶׁר or כִּי of its own goes with the
+    clause's verb. "is", "are", "was" in a clause with no verb, when not in italics, goes with the predicate.
+13. Negatives: לֹא, אַל, אֵין, בַּל, בִּלְתִּי each take the English negative they yield, with a "do" or "is" or
+    "there is" the English needs for it as helpers. אֵין with a suffix takes its pronoun too.
+14. יְהוָה is "the LORD" (head: LORD) or "GOD"; אֲדֹנָי יְהוִה "the Lord GOD" is two groups. הִנֵּה takes "behold" or
+    "lo", with its pronoun when it has a suffix. וַיְהִי "And it came to pass" is one group and h is [came, to, pass].
+    יֵשׁ takes "there is" (head: is).
+15. A pronoun the Hebrew writes out beside a verb that already implies it takes the English pronoun; the verb then
+    has no pronoun helper. When English says the pronoun once and the Hebrew has both, the separate pronoun takes it.
+16. A psalm's title is aligned like any other words. סֶלָה takes "Selah".
+17. The Aramaic portions (Daniel 2:4 to 7:28, Ezra 4:8 to 6:18 and 7:12 to 7:26, Jeremiah 10:11, two words of
+    Genesis 31:47) follow the same rules. The ending that makes an Aramaic noun definite is part of its word.
+18. The KJV sometimes prints a phrase in the verse before or after the one the Hebrew has it in. A group cannot cross
+    a verse, so leave both sides unpaired and name the verse in your concerns, starting the line with
+    "VERSE BOUNDARY:".
+
+Work through every verse; do not sample, skip, or generate the alignment by a heuristic over the Strong's numbers.
+
+Conventions settled while Genesis 1 to 4 was aligned. Follow them so every book matches:
+- בֵּין ... וּבֵין (or בֵּין ... לְ) for "divided X from Y": the first בֵּין has no English word and the second takes "from". When the KJV says "between X and Y", the first takes "between" and the second takes "and".
+- הָיָה with a participle that English renders as one verb ("and he builded", "and let it divide"): הָיָה takes its "and" and any auxiliary the English gives ("let", "was"); the participle takes the verb, with a subject pronoun as its helper.
+- "And the evening and the morning were the first day": the first וַיְהִי takes "And", the second takes "and" and "were" (head: were).
+- אֲשֶׁר with a later word that resumes it (בּוֹ, מִמֶּנּוּ, שָׁם, מִשָּׁם): one group when English gives them one word or phrase that cannot be divided ("wherein", "whereof", "where", "from whence"); two groups when English gives each its own ("in the which").
+- A causative verb rendered with "caused" or "made" ("caused it to rain", "made to grow"): one group, and the head is the stem's verb (rain, grow).
+- כֹּל with a participle ("every one that findeth me"): "every one" goes with כֹּל and "that" with the participle.
+- A construct participle with a preposition the English supplies ("such as dwell in tents"): the preposition goes with the participle, as "of" would.
+- An "also" or "then" that renders a word's וְ goes in that word's group. An English word with no Hebrew behind it at all, and not in italics, is left in no group.
+- A pair of words the KJV renders as one phrase in one place and word for word in another (נֶפֶשׁ חַיָּה: "life", "living creature") is one group in the first and two in the second.
+- A verb's object suffix takes its pronoun in the verb's group ("slew him"); a relative that stands for the same object ("whom") goes with the conjunction or relative the Hebrew has.

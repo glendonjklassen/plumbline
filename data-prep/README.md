@@ -386,6 +386,12 @@ refuses a verse that does not fit the shipped texts. Run `npm run pack:data`
 after it. A book with no chapter files is left out, and the reader matches its
 words by Strong's number as before.
 
+The Hebrew and King James alignment (`data/wlc-kjv1769.jsonl`) is made the same
+way. Its rules are in `alignment/rules-hebrew.txt` and its chapter files are
+under `data-prep/alignment/kjv-wlc/`. The same three commands serve both: they
+choose the Greek or the Hebrew by the book they are given, and `build.py`
+writes both files.
+
 ## The French Bible (`data/ost1996.jsonl`)
 
 `data-prep/ostervald/build-ostervald.py` turns `fra-ostervald.osis.xml` (the

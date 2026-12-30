@@ -116,9 +116,12 @@ guidance lives.
   oo, kh, ts. Alef and ayin are silent, and an apostrophe parts two vowels they
   stand between. The name of God is spelled as the King James spells it,
   yehovah, and is never replaced by another word.
-- The Hebrew is matched by Strong's number alone until it has a hand alignment.
-  A Hebrew prefix has no number, so the Bible's "and", "the" and "in" are often
-  unmatched.
+- The Hebrew's hand alignment covers the books aligned so far, and a release
+  ships the ones that are finished. Every other book is matched by Strong's
+  number alone. A Hebrew prefix has no number, so there the Bible's "and",
+  "the" and "in" are often unmatched. In an aligned verse the English of a
+  word's prefixes and suffixes is in that word's group, and the object marker
+  is in the group of the word it marks.
 - The Hebrew is drawn in Frank Ruhl Libre, a bundled face that every reading
   face falls back to.
 - The Greek is Scrivener's 1894 Textus Receptus, as printed: its own words,
@@ -150,6 +153,12 @@ guidance lives.
   Bible and every other language are matched by number. A verse the file does
   not hold, or whose groups do not fit the text's words, is matched by number
   too. The numbers on a marked verse stay one to a Greek word.
+- In a verse with a hand alignment a lit word shows its part (`rows::Part`).
+  The Bible words a group names in `h` are lit strongly and its other words
+  softly. The Greek article and the Hebrew object marker (`rows::MARKERS`) are
+  lit softly beside the word they are grouped with. A word with nothing
+  opposite it, in either text, has a dashed outline. A verse matched by number
+  is lit one way throughout. The Guide says what the three mean.
 - The Greek and its Latin letters each have a size (`config.greekSize`,
   `config.romanSize`), a percentage of the Bible's size from 50 to 100
   (`rows::row_percent`). Absent is 75. Each slider is shown only while
@@ -592,6 +601,9 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
   one group. It is built from the chapter files under
   `data-prep/alignment/kjv-tr1894/` by `data-prep/alignment/build.py`, and it
   is in the pack with role `align:grc`, fetched when the Greek is opened.
+- **`wlc-kjv1769.jsonl`** is the alignment of the Hebrew with the King James
+  in the same format, built from `data-prep/alignment/kjv-wlc/` and packed
+  with role `align:hbo`.
 - Every shipped corpus sits at the KJV's verse addresses, so `refKey` means
   one verse in all of them. A tradition's own numbering is only annotated
   (`core::versification`).

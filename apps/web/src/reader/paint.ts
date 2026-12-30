@@ -23,7 +23,11 @@ export interface LayoutItem {
   readonly strongs: readonly string[];
   readonly row?: "greek" | "roman";
   readonly links?: readonly number[];
+  readonly part?: string;
 }
+
+export const MATCH_FILL: Readonly<Record<string, number>> = { whole: 0.34, helper: 0.13 };
+export const ALONE_DASH: readonly number[] = [3, 2.5];
 
 export interface WordMatch {
   readonly verse: number;
@@ -280,16 +284,22 @@ export function paintChapter(
       continue;
     }
     ctx.direction = it.row ? "ltr" : baseDirection;
-    if (matchedAlone(it, ov.match)) {
-      ctx.strokeStyle = withAlpha(gold, 0.7);
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x - 2.5, y - 1.5, it.w + 5, fontPx * 1.2 + 3);
-    }
+    const tappedAlone = matchedAlone(it, ov.match);
     const matched = matches(it, ov.match);
-    if (matched) {
-      ctx.fillStyle = withAlpha(gold, 0.26);
+    if (tappedAlone || matched) {
       const scale = it.row === "greek" ? (o.greekScale ?? 1) : it.row === "roman" ? (o.romanScale ?? 1) : 1;
-      ctx.fillRect(x - 2, y - 1, it.w + 4, fontPx * scale * 1.2 + 2);
+      const tall = fontPx * scale * 1.2;
+      if (tappedAlone || it.part === "alone") {
+        ctx.save();
+        ctx.strokeStyle = withAlpha(gold, it.part === "alone" ? 0.9 : 0.7);
+        ctx.lineWidth = 1;
+        ctx.setLineDash(it.part === "alone" ? [...ALONE_DASH] : []);
+        ctx.strokeRect(x - 2.5, y - 1.5, it.w + 5, tall + 3);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = withAlpha(gold, MATCH_FILL[it.part ?? "whole"] ?? MATCH_FILL.whole);
+        ctx.fillRect(x - 2, y - 1, it.w + 4, tall + 2);
+      }
     }
     if (it.row === "roman") {
       ctx.font = rowFonts.roman;

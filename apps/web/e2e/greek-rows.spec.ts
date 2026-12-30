@@ -6,6 +6,7 @@ interface Item {
   verse: string | null;
   row?: string;
   links?: number[];
+  part?: string;
   x: number;
   y: number;
   w: number;
@@ -115,6 +116,11 @@ test("an aligned verse joins the article to its noun and a helper word to its ve
   expect(linksOf(bible, "God")).toEqual([article, article + 1]);
   expect(linksOf(bible, "he"), "the helper word carries no number of its own").toEqual(linksOf(bible, "gave"));
   expect(linksOf(bible, "gave")).toEqual(linksOf(greek, "ἔδωκεν,"));
+  const partOf = (row: Item[], text: string) => row.find((it) => it.text === text)?.part;
+  expect(partOf(greek, "ὁ"), "the article helps its noun").toBe("helper");
+  expect(partOf(greek, "Θεὸς")).toBeUndefined();
+  expect(partOf(bible, "he"), "a word the verb's form supplies helps the verb").toBe("helper");
+  expect(partOf(bible, "gave")).toBeUndefined();
 });
 
 test("a chapter the Greek does not hold is the plain page", async ({ page }) => {

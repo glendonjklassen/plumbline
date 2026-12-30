@@ -117,6 +117,9 @@ pub struct WireItem {
     pub row: Option<&'static str>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub part: Option<&'static str>,
 }
 
 fn row_to_wire(row: Row) -> Option<&'static str> {
@@ -150,6 +153,7 @@ pub fn display_list_to_wire(dl: &DisplayList) -> WireDisplayList {
                 strongs: it.strongs.clone(),
                 row: row_to_wire(it.row),
                 links: it.links.clone(),
+                part: it.part.token(),
             }
         })
         .collect();
