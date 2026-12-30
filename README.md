@@ -182,6 +182,12 @@ from Free Bibles India (CC BY-SA 4.0) — the rest public domain. Scripture rend
 (Amiri, Noto Serif) bundled the same way. The share-alike attributions are in
 **[BIBLIOGRAPHY.md](BIBLIOGRAPHY.md)**.
 
+The Greek shown with the New Testament is Scrivener's 1894 Textus Receptus
+(public domain). The Hebrew shown with the Old Testament is the Westminster
+Leningrad Codex with the tagging of the Open Scriptures Hebrew Bible (CC BY 4.0),
+drawn in Frank Ruhl Libre (OFL). The matching of Greek and Hebrew words with
+King James words is machine generated.
+
 ## Translation selection
 
 In English, this application uses the 1769 King James Version of the Bible, which

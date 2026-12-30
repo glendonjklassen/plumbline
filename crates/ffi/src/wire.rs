@@ -1725,6 +1725,17 @@ pub struct WireCatalog {
     pub lang: String,
     pub strings: std::collections::BTreeMap<String, String>,
     pub languages: Vec<WireLanguage>,
+    pub originals: Vec<WireOriginal>,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WireOriginal {
+    pub code: String,
+    pub label: String,
+    pub books: Vec<String>,
+    pub rtl: bool,
 }
 
 #[derive(Serialize)]
@@ -1751,6 +1762,15 @@ pub fn catalog_to_wire(lang: i18n::Lang) -> WireCatalog {
         lang: lang.code().to_string(),
         strings: i18n::resolved(lang),
         languages: all.into_iter().map(language_to_wire).collect(),
+        originals: plumbline_core::original::ORIGINALS
+            .iter()
+            .map(|o| WireOriginal {
+                code: o.code.to_string(),
+                label: o.corpus.label.to_string(),
+                books: o.book_ids().into_iter().map(str::to_string).collect(),
+                rtl: o.rtl,
+            })
+            .collect(),
     }
 }
 

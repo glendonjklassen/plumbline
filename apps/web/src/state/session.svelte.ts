@@ -18,7 +18,7 @@ import {
   type SharePreset,
   type ShareTarget,
 } from "../shell/church";
-import { lang, t, readerFace } from "../lib/i18n.svelte";
+import { lang, originalOf, t, readerFace } from "../lib/i18n.svelte";
 
 export interface PaneState {
   book: string;
@@ -1848,9 +1848,8 @@ export class Session {
   layoutEpoch = $state(0);
 
   static readonly ROWS = ["bible", "greek", "roman"] as const;
-  static readonly ORIGINAL = "grc";
-  originalReady = $state(false);
-  #originalAsked = false;
+  originalsReady = $state<Record<string, boolean>>({});
+  #originalAsked = new Set<string>();
   static readonly ORIGINAL_RETRY_MS = [2_000, 5_000, 15_000, 60_000];
   #originalTries = 0;
 
@@ -1861,21 +1860,26 @@ export class Session {
   get rowsOn(): boolean {
     return this.rowTokens.length > 0;
   }
-  ensureOriginal(): void {
-    if (this.#originalAsked) return;
-    this.#originalAsked = true;
+  originalReadyFor(book: string): boolean {
+    const code = originalOf(book);
+    return code !== null && this.originalsReady[code] === true;
+  }
+  ensureOriginal(book: string): void {
+    const code = originalOf(book);
+    if (code === null || this.#originalAsked.has(code)) return;
+    this.#originalAsked.add(code);
     this.rpc
-      .openOriginal(Session.ORIGINAL)
+      .openOriginal(code)
       .then(() => {
         this.#originalTries = 0;
-        this.originalReady = true;
+        this.originalsReady = { ...this.originalsReady, [code]: true };
       })
       .catch(() => {
         const waits = Session.ORIGINAL_RETRY_MS;
         const wait = waits[Math.min(this.#originalTries++, waits.length - 1)];
         setTimeout(() => {
-          this.#originalAsked = false;
-          if (this.rowsOn) this.ensureOriginal();
+          this.#originalAsked.delete(code);
+          if (this.rowsOn) this.ensureOriginal(book);
         }, wait);
       });
   }

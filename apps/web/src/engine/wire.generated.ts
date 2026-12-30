@@ -74,7 +74,7 @@ export type WireCanonSegment = { label: string, first: number, last: number, };
 
 export type WireCanonSegments = { segments: Array<WireCanonSegment>, otNtDivide: number, };
 
-export type WireCatalog = { lang: string, strings: { [key in string]: string }, languages: Array<WireLanguage>, };
+export type WireCatalog = { lang: string, strings: { [key in string]: string }, languages: Array<WireLanguage>, originals: Array<WireOriginal>, };
 
 export type WireChordMap = { pairs: Array<WireChordPair>, max: number, otNtDivide: number, bookCount: number, };
 
@@ -155,6 +155,8 @@ export type WireMemoryRow = { opening: string, ref: string, label: string, verse
 export type WireMemoryRun = { ref: string, label: string, total: number, learned: number, due: Array<string>, fresh: Array<string>, all: Array<string>, };
 
 export type WireMemoryToday = { refs: Array<string>, dueTotal: number, reviewedToday: number, cap: number, };
+
+export type WireOriginal = { code: string, label: string, books: Array<string>, rtl: boolean, };
 
 export type WireOutlineBlock = { kind: string, text: string, entry: number | null, };
 

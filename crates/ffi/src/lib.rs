@@ -890,6 +890,7 @@ fn lay_out(
             let (theirs, ours) = (o.corpus.tokenization_version(), engine.corpus.tokenization_version());
             o.alignments.iter().find(|a| a.joins(theirs, ours))
         });
+        let spec = original.and_then(|o| plumbline_core::original::for_tokenization(o.corpus.tokenization_version()));
         let stacked: Vec<plumbline_layout::RowVerse> = verses
             .iter()
             .map(|b| {
@@ -905,6 +906,8 @@ fn lay_out(
             word_space: ask.cfg.space_width,
             original_scale: plumbline_core::rows::row_scale(ask.greek_percent),
             roman_scale: plumbline_core::rows::row_scale(ask.roman_percent),
+            original_rtl: spec.is_some_and(|s| s.rtl),
+            romanise: spec.map_or(plumbline_core::greek::romanise_token, |s| s.romanise),
         };
         plumbline_layout::layout_rows(&stacked, &m, &layout, &rows)
     };

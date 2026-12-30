@@ -320,13 +320,14 @@ pub const ALPHABET: [AlphabetRow; 24] = [
     AlphabetRow { upper: 'Ω', lower: "ω", name: "ὠμέγα", sound: "guide.greek.sound.omega" },
 ];
 
-pub const GUIDE_NOTES: [&str; 6] = [
+pub const GUIDE_NOTES: [&str; 7] = [
     "guide.greek.vowels",
     "guide.greek.pairs",
     "guide.greek.glides",
     "guide.greek.clusters",
     "guide.greek.marks",
     "guide.greek.stops",
+    "guide.greek.alignment",
 ];
 
 #[cfg(test)]

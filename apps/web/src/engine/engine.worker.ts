@@ -92,7 +92,15 @@ let akjvOn = false;
 
 const altEngines = new Map<string, StudyEngine>();
 const originals = new Map<string, StudyEngine>();
-const ORIGINAL_OF_ROWS = "grc";
+let originalCodes: Map<string, string> | null = null;
+
+function originalOf(book: string): StudyEngine | undefined {
+  originalCodes ??= new Map(
+    (i18nCatalog(booted!.wasm, "", "")?.originals ?? []).flatMap((o) => o.books.map((b) => [b, o.code] as const)),
+  );
+  const code = originalCodes.get(book);
+  return code === undefined ? undefined : originals.get(code);
+}
 
 let corpusRoles: Map<string, string> | null = null;
 
@@ -131,7 +139,7 @@ interface LayoutReq {
 }
 
 function layoutChapter(m: LayoutReq): LaidOut | null {
-  const original = m.rows ? originals.get(ORIGINAL_OF_ROWS) : undefined;
+  const original = m.rows ? originalOf(m.book) : undefined;
   const rows = original
     ? { original, rows: m.rows!, marked: m.marked ?? 0, greekSize: m.greekSize ?? 0, romanSize: m.romanSize ?? 0 }
     : undefined;
@@ -609,7 +617,7 @@ self.onmessage = async (ev: MessageEvent) => {
         break;
       }
       case "copy": {
-        const e = m.original ? originals.get(ORIGINAL_OF_ROWS) : booted!.engine;
+        const e = m.original ? originalOf(String(m.from).split(" ")[0]) : booted!.engine;
         reply(
           timedCall("copy", () =>
             e ? (m.through ? e.copyRangeText(m.from, m.through, m.kind) : e.copyText(m.from, m.kind)) : null,

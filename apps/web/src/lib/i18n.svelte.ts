@@ -84,13 +84,24 @@ export interface LanguageChoice {
 }
 
 let choices = $state<LanguageChoice[]>([]);
+let originals = $state<{ code: string; books: string[] }[]>([]);
+
+export function originalOf(book: string): string | null {
+  return originals.find((o) => o.books.includes(book))?.code ?? null;
+}
 
 export function setCatalog(
-  cat: { lang?: string; strings?: Record<string, string>; languages?: W.WireLanguage[] } | null,
+  cat: {
+    lang?: string;
+    strings?: Record<string, string>;
+    languages?: W.WireLanguage[];
+    originals?: W.WireOriginal[];
+  } | null,
 ): void {
   if (!cat?.strings) return;
   strings = cat.strings;
   code = cat.lang ?? "en";
+  originals = (cat.originals ?? []).map((o) => ({ code: String(o.code), books: o.books.map(String) }));
   choices = (cat.languages ?? []).map((l) => ({
     code: String(l.code),
     endonym: String(l.endonym),

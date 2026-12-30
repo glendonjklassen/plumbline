@@ -10,6 +10,7 @@ pub mod devotional;
 pub mod export;
 pub mod font;
 pub mod greek;
+pub mod hebrew;
 pub mod home;
 pub mod hymnal;
 pub mod i18n;
