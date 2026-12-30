@@ -87,3 +87,11 @@ Conventions settled while Genesis 1 to 4 was aligned. Follow them so every book 
 - An "also" or "then" that renders a word's וְ goes in that word's group. An English word with no Hebrew behind it at all, and not in italics, is left in no group.
 - A pair of words the KJV renders as one phrase in one place and word for word in another (נֶפֶשׁ חַיָּה: "life", "living creature") is one group in the first and two in the second.
 - A verb's object suffix takes its pronoun in the verb's group ("slew him"); a relative that stands for the same object ("whom") goes with the conjunction or relative the Hebrew has.
+
+Conventions settled while Leviticus to Judges was aligned:
+- A preposition the English puts where the construct "of" would stand ("cities for refuge", "armed for war", "a land for cattle") goes with the construct word, as "of" does. When the first noun is not in the construct state (it has a suffix or its own article), the "of" goes with the second noun.
+- בַּחֹדֶשׁ ... לַחֹדֶשׁ, where the KJV says "month" once: one group.
+- לְפִי, כְּפִי and עַל פִּי "according to": one group, and the head is "according".
+- גַּם ... לֹא for "neither" or "nor", and כֹּל ... לֹא for "no" or "none": one group, though the words are apart.
+- הִנֵּה with a suffix ("behold he"): the head is "behold" and the pronoun is a helper.
+- אֲשֶׁר alone for "he that" or "they that": the head is "that".
