@@ -4,9 +4,11 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE = Path(__file__).resolve().parent / "kjv-tr1894"
-OUT = REPO / "data" / "tr1894-kjv1769.jsonl"
-GREEK = REPO / "data" / "tr1894.jsonl"
+HERE = Path(__file__).resolve().parent
+PAIRS = [
+    {"source": HERE / "kjv-tr1894", "text": REPO / "data" / "tr1894.jsonl", "out": REPO / "data" / "tr1894-kjv1769.jsonl"},
+    {"source": HERE / "kjv-wlc", "text": REPO / "data" / "wlc.jsonl", "out": REPO / "data" / "wlc-kjv1769.jsonl"},
+]
 BIBLE = REPO / "data" / "kjv.jsonl"
 FORMAT = "plumbline-alignment-v1"
 
@@ -33,12 +35,12 @@ def group_out(group):
     return out
 
 
-def main():
-    greek_tok, _, greek_sizes = read_text(GREEK)
-    bible_tok, order, bible_sizes = read_text(BIBLE)
+def build(pair, bible_tok, order, bible_sizes):
+    greek_tok, _, greek_sizes = read_text(pair["text"])
+    out = pair["out"]
     verses = []
     for book in order:
-        folder = SOURCE / book
+        folder = pair["source"] / book
         if not folder.is_dir():
             continue
         for path in sorted(folder.glob("*.jsonl")):
@@ -52,14 +54,20 @@ def main():
                 greek = sorted(g for group in row["groups"] for g in group["g"])
                 english = [e for group in row["groups"] for e in group.get("e", [])]
                 if greek != list(range(greek_sizes.get(key, -1))):
-                    sys.exit(f"{row['ref']}: the Greek words are not each named once")
+                    sys.exit(f"{row['ref']}: the original words are not each named once")
                 if len(set(english)) != len(english) or any(e >= bible_sizes.get(key, 0) for e in english):
                     sys.exit(f"{row['ref']}: an English word is named twice or is not in the verse")
                 verses.append({"b": name, "c": chapter, "v": verse, "groups": [group_out(g) for g in row["groups"]]})
     header = {"format": FORMAT, "original": greek_tok, "bible": bible_tok, "verses": len(verses)}
     lines = [json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in [header, *verses]]
-    OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    print(f"{OUT.relative_to(REPO)}: {len(verses)} verses")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(f"{out.relative_to(REPO)}: {len(verses)} verses")
+
+
+def main():
+    bible_tok, order, bible_sizes = read_text(BIBLE)
+    for pair in PAIRS:
+        build(pair, bible_tok, order, bible_sizes)
 
 
 main()

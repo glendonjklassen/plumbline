@@ -35,7 +35,11 @@ pub const ORIGINALS: [OriginalSpec; 2] = [
     OriginalSpec {
         code: "hbo",
         corpus: CorpusSpec { file: "wlc.jsonl", tokenization: "wlc-tok1", label: "Westminster Leningrad Codex" },
-        alignments: &[],
+        alignments: &[AlignmentSpec {
+            file: "wlc-kjv1769.jsonl",
+            bible_file: "kjv.jsonl",
+            bible_tokenization: "kjv1769-tok2",
+        }],
         first_book: 0,
         books: OT_NT_DIVIDE,
         rtl: true,

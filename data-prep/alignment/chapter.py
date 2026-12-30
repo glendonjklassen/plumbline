@@ -5,9 +5,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BIBLE = ROOT / "data" / "kjv.jsonl"
-GREEK = ROOT / "data" / "tr1894.jsonl"
-OUT = ROOT / "data-prep" / "alignment" / "kjv-tr1894"
+HERE = ROOT / "data-prep" / "alignment"
+ORIGINALS = [
+    {"name": "GREEK", "text": ROOT / "data" / "tr1894.jsonl", "out": HERE / "kjv-tr1894"},
+    {"name": "HEBREW", "text": ROOT / "data" / "wlc.jsonl", "out": HERE / "kjv-wlc"},
+]
 ITALIC = 1
+
+
+def books_of(path):
+    held = set()
+    with open(path, encoding="utf-8") as lines:
+        next(lines)
+        for line in lines:
+            held.add(line[6 : line.index('"', 6)])
+    return held
+
+
+def original_of(book):
+    for original in ORIGINALS:
+        if book in books_of(original["text"]):
+            return original
+    sys.exit(f"no original text holds {book}")
 
 
 def chapter_of(path, book, chapter):
@@ -21,8 +40,8 @@ def chapter_of(path, book, chapter):
     return verses
 
 
-def out_path(book, chapter):
-    return OUT / book / f"{chapter:02d}.jsonl"
+def out_path(original, book, chapter):
+    return original["out"] / book / f"{chapter:02d}.jsonl"
 
 
 def numbers(token):
@@ -30,13 +49,14 @@ def numbers(token):
 
 
 def show(book, chapter):
+    original = original_of(book)
     bible = chapter_of(BIBLE, book, chapter)
-    greek = chapter_of(GREEK, book, chapter)
+    greek = chapter_of(original["text"], book, chapter)
     for verse in sorted(greek):
         if verse not in bible:
             continue
         print(f"## {book} {chapter}:{verse}")
-        print("GREEK: " + " ".join(f"{i}:{t[1]}<{numbers(t)}>" for i, t in enumerate(greek[verse])))
+        print(f"{original['name']}: " + " ".join(f"{i}:{t[1]}<{numbers(t)}>" for i, t in enumerate(greek[verse])))
         print(
             "ENGLISH: "
             + " ".join(
@@ -48,10 +68,11 @@ def show(book, chapter):
 
 
 def check(book, chapter):
+    original = original_of(book)
     bible = chapter_of(BIBLE, book, chapter)
-    greek = chapter_of(GREEK, book, chapter)
+    greek = chapter_of(original["text"], book, chapter)
     want = [v for v in sorted(greek) if v in bible]
-    path = out_path(book, chapter)
+    path = out_path(original, book, chapter)
     if not path.exists():
         sys.exit(f"{path} does not exist")
     problems = []
@@ -86,9 +107,9 @@ def check(book, chapter):
             e = sorted(group.get("e", []))
             h = sorted(group.get("h", []))
             if not g:
-                problems.append(f"{ref}: a group has no Greek word")
+                problems.append(f"{ref}: a group has no original word")
             if any(not isinstance(i, int) or i < 0 or i >= g_count for i in g):
-                problems.append(f"{ref}: Greek index out of range in {g}")
+                problems.append(f"{ref}: original index out of range in {g}")
             if any(not isinstance(i, int) or i < 0 or i >= len(e_tokens) for i in e):
                 problems.append(f"{ref}: English index out of range in {e}")
                 continue
@@ -107,7 +128,7 @@ def check(book, chapter):
             groups.append(entry)
         if sorted(seen_g) != list(range(g_count)):
             lost = [i for i in range(g_count) if seen_g.count(i) != 1]
-            problems.append(f"{ref}: Greek words not covered exactly once: {lost}")
+            problems.append(f"{ref}: original words not covered exactly once: {lost}")
         twice = sorted({i for i in seen_e if seen_e.count(i) > 1})
         if twice:
             problems.append(f"{ref}: English words in more than one group: {twice}")
