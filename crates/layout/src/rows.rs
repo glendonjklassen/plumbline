@@ -1,5 +1,5 @@
 use plumbline_core::corpus::{Token, Verse};
-use plumbline_core::rows::{pair, Pairing, Row, RowSet};
+use plumbline_core::rows::{pair, Pairing, Part, Row, RowSet};
 use plumbline_core::VRef;
 
 use crate::{DisplayList, ItemKind, LayoutConfig, Measure, PlacedItem};
@@ -35,6 +35,7 @@ struct Unit {
     flags: u32,
     strongs: Vec<String>,
     links: Vec<u16>,
+    part: Part,
 }
 
 impl Unit {
@@ -87,6 +88,7 @@ fn original_units<M: Measure>(
                 flags: 0,
                 strongs: t.strongs.clone(),
                 links,
+                part: pairing.map_or(Part::Whole, |p| p.part_of_original(i, &verse.tokens)),
             }
         })
         .collect()
@@ -112,6 +114,7 @@ fn bible_units<M: Measure>(m: &M, verse: &Verse, pairing: Option<&Pairing>, mark
                 flags: t.flags,
                 strongs: t.strongs.clone(),
                 links,
+                part: pairing.map_or(Part::Whole, |p| p.part_of_bible(i)),
             })
         })
         .collect()
@@ -174,6 +177,7 @@ impl Flow<'_> {
                     strongs: Vec::new(),
                     row: top_row,
                     links: u.links.clone(),
+                    part: Part::Whole,
                 });
             }
             if let Some((text, uw)) = u.under {
@@ -188,6 +192,7 @@ impl Flow<'_> {
                     strongs: u.strongs.clone(),
                     row: Row::Roman,
                     links: u.links.clone(),
+                    part: u.part,
                 });
             }
             items.push(PlacedItem {
@@ -201,6 +206,7 @@ impl Flow<'_> {
                 strongs: u.strongs,
                 row: top_row,
                 links: u.links,
+                part: u.part,
             });
             x += w + space;
             started = true;
@@ -261,6 +267,7 @@ pub fn layout_rows<M: Measure>(verses: &[RowVerse], m: &M, cfg: &LayoutConfig, r
                 strongs: Vec::new(),
                 row: Row::Bible,
                 links: Vec::new(),
+                part: Part::Whole,
             });
         }
         let before = flow.y;
@@ -468,6 +475,8 @@ mod tests {
         let aligned = Pairing {
             of_bible: vec![vec![2], vec![4, 5], vec![1], vec![3], vec![6, 7], vec![6, 7]],
             of_original: vec![vec![1], vec![2], vec![3], vec![4, 5], vec![4, 5], vec![6, 7], vec![6, 7]],
+            bible_parts: vec![Part::Whole, Part::Whole, Part::Whole, Part::Whole, Part::Helper, Part::Whole],
+            original_parts: vec![Part::Whole; 7],
         };
         let dl = lay_aligned("greek,bible", Some(16), 10_000.0, (1.0, 1.0), Some(&aligned));
         let links = |row: Row, text: &str| {
@@ -478,6 +487,11 @@ mod tests {
         assert_eq!(links(Row::Bible, "God"), [4, 5]);
         assert_eq!(links(Row::Bible, "the"), [6, 7]);
         assert_eq!(links(Row::Original, "ἠγάπησεν"), [3]);
+        let part = |row: Row, text: &str| dl.items.iter().find(|it| it.row == row && it.text == text).unwrap().part;
+        assert_eq!(part(Row::Bible, "the"), Part::Helper);
+        assert_eq!(part(Row::Bible, "world,"), Part::Whole);
+        assert_eq!(part(Row::Original, "ὁ"), Part::Helper);
+        assert_eq!(part(Row::Original, "Θεὸς"), Part::Whole);
         let marks: Vec<String> = dl
             .items
             .iter()
@@ -487,6 +501,7 @@ mod tests {
         assert_eq!(marks, ["1", "2", "3", "4", "5", "6", "7"]);
         let unaligned = lay("greek,bible", None, 10_000.0);
         assert!(unaligned.items.iter().any(|it| it.row == Row::Original && it.links == [4]));
+        assert!(unaligned.items.iter().all(|it| it.part == Part::Whole));
     }
 
     #[test]

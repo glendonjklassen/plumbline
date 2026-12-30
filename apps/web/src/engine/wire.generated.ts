@@ -122,7 +122,7 @@ export type WireHymnalEntry = { id: string, number: number, texts: Array<WireHym
 
 export type WireHymnalText = { lang: string, title: string, firstLine: string, };
 
-export type WireItem = { x: number, y: number, w: number, h: number, text: string, kind: string, verse: string | null, verseDisplay: string | null, tokenIndex: number | null, verseNumber: number | null, flags: number, strongs: Array<string>, row?: string, links?: Array<number>, };
+export type WireItem = { x: number, y: number, w: number, h: number, text: string, kind: string, verse: string | null, verseDisplay: string | null, tokenIndex: number | null, verseNumber: number | null, flags: number, strongs: Array<string>, row?: string, links?: Array<number>, part?: string, };
 
 export type WireKind = { id: string, answerable: boolean, example: string, exampleLabel: string, };
 

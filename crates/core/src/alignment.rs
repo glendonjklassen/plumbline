@@ -4,7 +4,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::reference::VRef;
-use crate::rows::Pairing;
+use crate::rows::{Pairing, Part};
 
 pub const FORMAT: &str = "plumbline-alignment-v1";
 
@@ -80,6 +80,8 @@ impl Alignment {
         let mut seen = vec![false; original_words];
         let mut of_bible: Vec<Vec<u16>> = vec![Vec::new(); bible_words];
         let mut of_original: Vec<Vec<u16>> = vec![Vec::new(); original_words];
+        let mut bible_parts = vec![Part::Alone; bible_words];
+        let mut original_parts = vec![Part::Whole; original_words];
         for group in groups {
             let mut numbers: Vec<u16> = group.g.iter().map(|g| g + 1).collect();
             numbers.sort_unstable();
@@ -91,6 +93,9 @@ impl Alignment {
             }
             for g in &group.g {
                 of_original[*g as usize].clone_from(&numbers);
+                if group.e.is_empty() {
+                    original_parts[*g as usize] = Part::Alone;
+                }
             }
             for e in &group.e {
                 let partners = of_bible.get_mut(*e as usize)?;
@@ -98,9 +103,11 @@ impl Alignment {
                     return None;
                 }
                 partners.clone_from(&numbers);
+                let helps = !group.h.is_empty() && !group.h.contains(e);
+                bible_parts[*e as usize] = if helps { Part::Helper } else { Part::Whole };
             }
         }
-        seen.iter().all(|s| *s).then_some(Pairing { of_bible, of_original })
+        seen.iter().all(|s| *s).then_some(Pairing { of_bible, of_original, bible_parts, original_parts })
     }
 }
 
@@ -131,6 +138,39 @@ mod tests {
         assert_eq!(p.of_bible, vec![vec![1], vec![2, 3], vec![2, 3], vec![]]);
         assert_eq!(p.of_original, vec![vec![1], vec![2, 3], vec![2, 3], vec![4]]);
         assert_eq!(p.group(1), [2, 3]);
+    }
+
+    #[test]
+    fn a_head_word_is_whole_a_helper_helps_and_a_word_with_nothing_opposite_is_alone() {
+        let a = Alignment::parse(SMALL).unwrap();
+        let p = a.pairing(&john(), 4, 4).unwrap();
+        assert_eq!(p.bible_parts, [Part::Whole, Part::Helper, Part::Whole, Part::Alone]);
+        assert_eq!(p.original_parts, [Part::Whole, Part::Whole, Part::Whole, Part::Alone]);
+    }
+
+    #[test]
+    fn a_marker_word_helps_the_word_it_is_grouped_with_and_stands_whole_by_itself() {
+        let word = |code: &str| crate::corpus::Token {
+            pre: String::new(),
+            word: code.to_string(),
+            post: String::new(),
+            strongs: vec![code.to_string()],
+            flags: 0,
+        };
+        let a = Alignment::parse(SMALL).unwrap();
+        let p = a.pairing(&john(), 4, 4).unwrap();
+        let greek = [word("G3588"), word("G3588"), word("G3056"), word("G3588")];
+        assert_eq!(p.part_of_original(0, &greek), Part::Whole, "an article in a group of its own");
+        assert_eq!(p.part_of_original(1, &greek), Part::Helper, "an article grouped with its noun");
+        assert_eq!(p.part_of_original(2, &greek), Part::Whole);
+        assert_eq!(p.part_of_original(3, &greek), Part::Alone, "an article the Bible leaves out");
+        let hebrew = [word("H7225"), word("H853"), word("H8064"), word("H776")];
+        assert_eq!(p.part_of_original(1, &hebrew), Part::Helper);
+        let both = [word("H7225"), word("H853"), word("H853"), word("H776")];
+        assert_eq!(p.part_of_original(1, &both), Part::Whole, "two markers with no other word");
+        let by_number = crate::rows::pair(&greek, &greek);
+        assert_eq!(by_number.part_of_original(1, &greek), Part::Whole);
+        assert_eq!(by_number.part_of_bible(3), Part::Whole);
     }
 
     #[test]

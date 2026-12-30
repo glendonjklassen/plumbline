@@ -167,6 +167,69 @@ const ALIGNED: &str = concat!(
 );
 
 #[test]
+fn an_aligned_verse_says_which_words_help_and_which_have_nothing_opposite() {
+    unsafe {
+        let home = std::env::temp_dir().join(format!("plumbline-ffi-parts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("data")).unwrap();
+        std::fs::write(home.join("data").join("tr1894.jsonl"), GREEK).unwrap();
+        let home_c = std::ffi::CString::new(home.to_str().unwrap()).unwrap();
+        let e = open();
+        let m: PlumblineMeasureFn = Some(mono_measure);
+        let parts_of = |greek: *const PlumblineEngine| {
+            let dl = plumbline_engine_layout_rows(
+                e,
+                greek,
+                c"John".as_ptr(),
+                3,
+                cfg(),
+                c"bible,greek".as_ptr(),
+                0,
+                m,
+                ptr::null_mut(),
+                100,
+                100,
+            );
+            let list: Value = serde_json::from_str(&take(plumbline_layout_to_json(dl)).unwrap()).unwrap();
+            plumbline_layout_free(dl);
+            let word = |text: &str| {
+                list["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|it| it["kind"] == "word" && it["text"] == text)
+                    .and_then(|it| it.get("part").cloned())
+                    .unwrap_or(Value::Null)
+            };
+            [word("For"), word("so"), word("loved"), word("God"), word("ὁ"), word("Θεὸς")]
+        };
+        let mut err: *mut c_char = ptr::null_mut();
+
+        let plain = plumbline_engine_open_original(home_c.as_ptr(), c"grc".as_ptr(), &mut err);
+        assert_eq!(parts_of(plain), [const { Value::Null }; 6], "a verse matched by number names no parts");
+        plumbline_engine_free(plain);
+
+        std::fs::write(home.join("data").join("tr1894-kjv1769.jsonl"), ALIGNED).unwrap();
+        let aligned = plumbline_engine_open_original(home_c.as_ptr(), c"grc".as_ptr(), &mut err);
+        assert_eq!(
+            parts_of(aligned),
+            [
+                serde_json::json!("alone"),
+                serde_json::json!("helper"),
+                Value::Null,
+                Value::Null,
+                serde_json::json!("helper"),
+                Value::Null
+            ],
+            "the unpaired word is alone, the helper and the article help, and the head words carry no key"
+        );
+        plumbline_engine_free(aligned);
+        plumbline_engine_free(e);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
+
+#[test]
 fn an_alignment_beside_the_greek_replaces_the_matching_by_number_for_the_verses_it_holds() {
     unsafe {
         let home = std::env::temp_dir().join(format!("plumbline-ffi-aligned-{}", std::process::id()));

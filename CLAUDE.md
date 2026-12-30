@@ -150,6 +150,12 @@ guidance lives.
   Bible and every other language are matched by number. A verse the file does
   not hold, or whose groups do not fit the text's words, is matched by number
   too. The numbers on a marked verse stay one to a Greek word.
+- In a verse with a hand alignment a lit word shows its part (`rows::Part`).
+  The Bible words a group names in `h` are lit strongly and its other words
+  softly. The Greek article and the Hebrew object marker (`rows::MARKERS`) are
+  lit softly beside the word they are grouped with. A word with nothing
+  opposite it, in either text, has a dashed outline. A verse matched by number
+  is lit one way throughout. The Guide says what the three mean.
 - The Greek and its Latin letters each have a size (`config.greekSize`,
   `config.romanSize`), a percentage of the Bible's size from 50 to 100
   (`rows::row_percent`). Absent is 75. Each slider is shown only while

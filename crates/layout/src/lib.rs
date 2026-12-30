@@ -1,4 +1,5 @@
 use plumbline_core::corpus::{Verse, FLAG_PARA, FLAG_TITLE};
+use plumbline_core::rows::Part;
 use plumbline_core::VRef;
 
 pub mod memo;
@@ -62,6 +63,7 @@ pub struct PlacedItem {
     pub strongs: Vec<String>,
     pub row: Row,
     pub links: Vec<u16>,
+    pub part: Part,
 }
 
 impl PlacedItem {
@@ -174,6 +176,7 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
                 strongs: Vec::new(),
                 row: Row::Bible,
                 links: Vec::new(),
+                part: Part::Whole,
             });
             pen.x += lead;
             pen.line_started = true;
@@ -214,6 +217,7 @@ pub fn layout_chapter<M: Measure>(verses: &[Verse], m: &M, cfg: &LayoutConfig) -
                 strongs: token.strongs.clone(),
                 row: Row::Bible,
                 links: Vec::new(),
+                part: Part::Whole,
             });
             pen.x += w + cfg.space_width;
             pen.line_started = true;

@@ -115,13 +115,57 @@ fn word_of(code: &str) -> &str {
     FORMS.iter().find(|(base, forms)| *base == code || forms.contains(&code)).map_or(code, |(base, _)| *base)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Part {
+    #[default]
+    Whole,
+    Helper,
+    Alone,
+}
+
+pub const PARTS: [(Part, Option<&str>); 3] =
+    [(Part::Whole, None), (Part::Helper, Some("helper")), (Part::Alone, Some("alone"))];
+
+impl Part {
+    pub fn token(self) -> Option<&'static str> {
+        PARTS.iter().find(|(part, _)| *part == self).and_then(|(_, token)| *token)
+    }
+}
+
+pub const MARKERS: [&str; 2] = ["G3588", "H853"];
+
+fn is_marker(token: &Token) -> bool {
+    token.strongs.iter().any(|code| MARKERS.contains(&code.as_str()))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Pairing {
     pub of_bible: Vec<Vec<u16>>,
     pub of_original: Vec<Vec<u16>>,
+    pub bible_parts: Vec<Part>,
+    pub original_parts: Vec<Part>,
 }
 
 impl Pairing {
+    pub fn part_of_bible(&self, bible_token: usize) -> Part {
+        self.bible_parts.get(bible_token).copied().unwrap_or_default()
+    }
+
+    pub fn part_of_original(&self, original_token: usize, original: &[Token]) -> Part {
+        let Some(part) = self.original_parts.get(original_token).copied() else {
+            return Part::Whole;
+        };
+        let helped = |n: &u16| original.get(*n as usize - 1).is_some_and(|t| !is_marker(t));
+        let marks = part == Part::Whole
+            && original.get(original_token).is_some_and(is_marker)
+            && self.group(original_token).iter().any(helped);
+        if marks {
+            Part::Helper
+        } else {
+            part
+        }
+    }
+
     pub fn group(&self, original_token: usize) -> Vec<u16> {
         match self.of_original.get(original_token) {
             Some(group) if !group.is_empty() => group.clone(),
@@ -217,7 +261,7 @@ pub fn pair(original: &[Token], bible: &[Token]) -> Pairing {
         partners.sort_unstable();
         partners.dedup();
     }
-    Pairing { of_bible: out, of_original: Vec::new() }
+    Pairing { of_bible: out, of_original: Vec::new(), ..Pairing::default() }
 }
 
 pub fn is_tagged(tokens: &[Token]) -> bool {
