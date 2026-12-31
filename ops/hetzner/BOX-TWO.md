@@ -56,44 +56,40 @@ ops/hetzner/caddyfile.sh 77.42.10.193 | ssh deploy@B2V4 'sudo tee /etc/caddy/Cad
 ssh deploy@B2V4 'sudo journalctl -u caddy -n 50 -f'
 ```
 
-Wait for `certificate obtained successfully` for all four names, then Ctrl-C.
+Wait for `certificate obtained successfully` for both .ch names, then Ctrl-C.
 
 ## 4. Fill box two with the live site
 
 ```sh
 rsync -az deploy@77.42.10.193:/srv/plumbline/ /tmp/site/
 rsync -az --rsync-path="sudo -u release rsync" /tmp/site/ deploy@B2V4:/srv/plumbline/
-BACKEND=B2V4 ops/hetzner/check-site.sh https://plumblinebible.org
+BACKEND=B2V4 ops/hetzner/check-site.sh https://plumblinebible.ch
 ```
 
-The last line must end `OK https://plumblinebible.org via B2V4: ...`.
+The last line must end `OK https://plumblinebible.ch via B2V4: ...`.
 
-## 5. DNS: both zones
+## 5. DNS: the .ch zone
 
-Go to plumblinebible.org, DNS, Records in **Cloudflare**. Add four, all with proxy
-status **DNS only** (grey cloud) and TTL **1 min**:
+Go to Domains, plumblinebible.ch, DNS zone in **Infomaniak**. Add four, all
+with TTL **60**:
 
 | Type | Name | Content |
 |---|---|---|
-| A | `plumblinebible.org` | `B2V4` |
-| AAAA | `plumblinebible.org` | `B2V6` |
+| A | `plumblinebible.ch` | `B2V4` |
+| AAAA | `plumblinebible.ch` | `B2V6` |
 | A | `www` | `B2V4` |
 | AAAA | `www` | `B2V6` |
 
-Edit the four existing records (box one's) to TTL 1 min as well. DNSSEC
-stays on.
-
-Go to Domains, plumblinebible.ch, DNS zone in **Infomaniak**. Add the same
-four records with TTL 60, and set the existing four to TTL 60.
+Edit the four existing records (box one's) to TTL 60 as well. The .org is
+served by Cloudflare and gets no record for a box.
 
 Verify, a minute later:
 
 ```sh
-getent ahosts plumblinebible.org | awk '{print $1}' | sort -u
 getent ahosts plumblinebible.ch | awk '{print $1}' | sort -u
 ```
 
-Each prints the four addresses.
+It prints the four addresses.
 
 ## 6. GitHub: the secrets and the checker
 
@@ -101,7 +97,7 @@ Each prints the four addresses.
 gh secret set MIRROR2_HOST --body B2V4
 ssh-keyscan -H 77.42.10.193 B2V4 2>/dev/null | gh secret set MIRROR_KNOWN_HOSTS
 sed -i 's|^expect_addrs=.*|expect_addrs=${EXPECT_ADDRS:-77.42.10.193 2a01:4f9:c015:c326::1 B2V4 B2V6}|' ops/hetzner/check-site.sh
-ops/hetzner/check-site.sh https://plumblinebible.org
+ops/hetzner/check-site.sh https://plumblinebible.ch
 git commit -am "Box two is in DNS and the checker expects it" && git push
 ```
 
@@ -109,22 +105,7 @@ If `MIRROR_HOST` is a hostname rather than `77.42.10.193`, scan that name
 instead of the address on the second line. Merge the PR and tag the release;
 the site job uploads to both boxes and checks each by address.
 
-## 7. Optional: Cloudflare health checks on the .org
-
-Cloudflare, plumblinebible.org, Traffic, Load Balancing, enable (the base
-plan). Then:
-
-- **Monitor**: type HTTPS, path `/`, expected code 200, header
-  `Host: plumblinebible.org`, interval 60 s.
-- **Pool**: name `boxes`, origins `77.42.10.193` and `B2V4`, that monitor.
-- **Load balancer**: hostname `plumblinebible.org`, pool `boxes`,
-  **proxy off**, steering random. Make a second one for `www.plumblinebible.org`.
-
-Delete the plain A and AAAA records for those two names afterwards; the load
-balancer answers for them with whichever addresses are healthy. Leave the .ch
-alone: it fails differently, which is the point.
-
-## 8. The three logins
+## 7. The three logins
 
 Turn on two-factor with a hardware key on Cloudflare, Infomaniak and Hetzner. Those
 accounts are the only thing that can take both names away at once.

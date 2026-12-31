@@ -30,11 +30,16 @@ addrs() {
   fi | sort -u | tr '\n' ' '
 }
 
-want=$(printf '%s\n' $expect_addrs | sort -u | tr '\n' ' ')
-for name in "$host" "www.$host"; do
-  got=$(addrs "$name")
-  [ "$got" = "$want" ] || fail "$name: resolves to [${got% }], expected [${want% }]"
-done
+names="$host www.$host"
+[ "${WWW:-yes}" != no ] || names=$host
+
+if [ "$expect_addrs" != any ]; then
+  want=$(printf '%s\n' $expect_addrs | sort -u | tr '\n' ' ')
+  for name in $names; do
+    got=$(addrs "$name")
+    [ "$got" = "$want" ] || fail "$name: resolves to [${got% }], expected [${want% }]"
+  done
+fi
 
 get() {
   for try in 1 2 3; do
@@ -63,12 +68,14 @@ curl -sS $resolve --max-time 30 -D "$tmp/headers" -o /dev/null "$origin/pack/man
   fail "$origin/pack/manifest.json: no response"
 got_cc=$(tr -d '\r' < "$tmp/headers" | sed -n 's/^[Cc]ache-[Cc]ontrol: //p')
 [ "$got_cc" = "no-cache" ] ||
-  fail "$origin/pack/manifest.json: Cache-Control [$got_cc] must be [no-cache] — the box is not running the Caddyfile in cloud-init.yaml"
+  fail "$origin/pack/manifest.json: Cache-Control [$got_cc] must be [no-cache]: the host is not serving the headers in cloud-init.yaml"
 
 if [ -n "$sums" ]; then
   mkdir "$tmp/site"
+  awk -v skip=" ${SKIP:-} " 'index(skip, " " $2 " ") == 0' "$sums" > "$tmp/sums"
+  sums=$tmp/sums
   awk -v o="$origin" '{print "url = \"" o "/" $2 "\"\noutput = \"" $2 "\""}' "$sums" > "$tmp/curl.conf"
-  (cd "$tmp/site" && curl -sS $resolve --parallel --parallel-max 8 --create-dirs --max-time 120 -K "$tmp/curl.conf") || true
+  (cd "$tmp/site" && curl -sSL $resolve --parallel --parallel-max 8 --create-dirs --max-time 120 -K "$tmp/curl.conf") || true
   if ! (cd "$tmp/site" && sha256sum --check --quiet "$sums" 2>&1) > "$tmp/diff"; then
     sed 's/^/::error::/' "$tmp/diff"
     fail "$origin: $(grep -c FAILED "$tmp/diff") file(s) differ from SHA256SUMS"
@@ -89,7 +96,7 @@ else
   summary="all manifest files present (no SHA256SUMS: contents not checked)"
 fi
 
-for name in "$host" "www.$host"; do
+for name in $names; do
   curl -fsS $resolve --max-time 30 -o /dev/null "https://$name/" ||
     fail "https://$name/: no response"
   echo | openssl s_client -connect "${backend:-$name}:443" -servername "$name" 2>/dev/null |

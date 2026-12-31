@@ -89,23 +89,23 @@ STEP=4
 if [ "$from" -le 4 ]; then
   step "4. Box two: the real hostnames"
   say "Box two's Caddyfile still says ':80' (plain HTTP, no names). This puts the
-four names in, with the forward pointed at box one. Caddy then asks for its
+two .ch names in, with the forward pointed at box one. Caddy then asks for its
 certificates; DNS does not name box two yet, so every challenge reaches box
-one and is forwarded here. Expect all four names within a minute or two."
+one and is forwarded here. Expect both names within a minute or two."
   run "'$HERE/caddyfile.sh' $B1V4 | ssh deploy@$B2V4 '$CADDY_APPLY'"
-  say "Waiting for the four certificates (box two's Caddy log):"
+  say "Waiting for the two certificates (box two's Caddy log):"
   for _ in $(seq 1 30); do
     got=$(ssh "deploy@$B2V4" 'sudo journalctl -u caddy --since "-15min" --no-pager 2>/dev/null' |
       grep 'certificate obtained successfully' | grep -o '"identifier":"[^"]*"' | sort -u | wc -l)
-    printf '  %s of 4\n' "$got"
-    [ "$got" -ge 4 ] && break
+    printf '  %s of 2\n' "$got"
+    [ "$got" -ge 2 ] && break
     sleep 10
   done
-  if [ "$got" -lt 4 ]; then
+  if [ "$got" -lt 2 ]; then
     ssh "deploy@$B2V4" 'sudo journalctl -u caddy --since "-15min" --no-pager | tail -20'
     die "only $got certificates after five minutes; the log above says why. Resume with: $0 --from 4"
   fi
-  ok "box two holds certificates for all four names"
+  ok "box two holds certificates for both names"
 fi
 
 STEP=5
@@ -118,24 +118,23 @@ both ways: box one to this PC, this PC to box two."
   run "rsync -az --info=progress2 deploy@$B1V4:/srv/plumbline/ /tmp/site/"
   run "rsync -az --info=progress2 --rsync-path='sudo -u release rsync' /tmp/site/ deploy@$B2V4:/srv/plumbline/"
   say "The checker, pinned to box two by address (DNS still names only box one):"
-  run "BACKEND=$B2V4 '$HERE/check-site.sh' https://plumblinebible.org"
+  run "BACKEND=$B2V4 '$HERE/check-site.sh' https://plumblinebible.ch"
   ok "box two serves the site"
 fi
 
 STEP=6
 if [ "$from" -le 6 ]; then
-  step "6. DNS: both zones"
-  say "Cloudflare, plumblinebible.org, DNS, Records. Add four, proxy status
-DNS ONLY (grey cloud), TTL 1 min; and set the existing four to TTL 1 min:
-    A     plumblinebible.org   $B2V4
-    AAAA  plumblinebible.org   $B2V6
+  step "6. DNS: the .ch zone"
+  say "Infomaniak, Domains, plumblinebible.ch, DNS zone. Add four, TTL 60, and
+set the existing four to TTL 60:
+    A     plumblinebible.ch    $B2V4
+    AAAA  plumblinebible.ch    $B2V6
     A     www                  $B2V4
     AAAA  www                  $B2V6
-Infomaniak, Domains, plumblinebible.ch, DNS zone: the same four, TTL 60, and
-the existing four to TTL 60."
+The .org is served by Cloudflare and gets no record for a box."
   pause "Add them."
   want=$(printf '%s\n' "$B1V4" "$B1V6" "$B2V4" "$B2V6" | sort -u | tr '\n' ' ')
-  for name in plumblinebible.org www.plumblinebible.org plumblinebible.ch www.plumblinebible.ch; do
+  for name in plumblinebible.ch www.plumblinebible.ch; do
     for _ in $(seq 1 30); do
       got=$(getent ahosts "$name" | awk '{print $1}' | sort -u | tr '\n' ' ')
       [ "$got" = "$want" ] && break
@@ -151,7 +150,7 @@ STEP=7
 if [ "$from" -le 7 ]; then
   step "7. GitHub: the secrets and the checker"
   say "The release uploads to every box named by a secret, and the checker
-expects both names to resolve to exactly the boxes' addresses. MIRROR_HOST is
+expects the .ch and its www to resolve to exactly the boxes' addresses. MIRROR_HOST is
 box one as the secret names it (an address or a hostname); it is rescanned so
 MIRROR_KNOWN_HOSTS holds both boxes' host keys."
   mh=$(ask "MIRROR_HOST as stored in the repository secrets [$B1V4]:")
@@ -161,16 +160,13 @@ MIRROR_KNOWN_HOSTS holds both boxes' host keys."
   run "sed -i 's|^expect_addrs=.*|expect_addrs=\${EXPECT_ADDRS:-$B1V4 $B1V6 $B2V4 $B2V6}|' '$HERE/check-site.sh'"
   grep -n '^expect_addrs=' "$HERE/check-site.sh"
   say "The checker, unpinned, so the DNS test runs against the new expectation:"
-  run "'$HERE/check-site.sh' https://plumblinebible.org"
+  run "'$HERE/check-site.sh' https://plumblinebible.ch"
   run "cd '$ROOT' && git add ops/hetzner/check-site.sh && git commit -m 'Box two is in DNS and the checker expects it' && git push"
   ok "secrets set, checker updated, pushed"
 fi
 
 step "Done"
 say "Merge the PR and tag the release: the site job uploads to both boxes and
-checks each by address. Two things left, both optional and both by hand:
-  - Health-checked failover on the .org: Cloudflare, Traffic, Load Balancing
-    (BOX-TWO.md step 7). Proxy OFF on the load balancer, or Cloudflare becomes
-    the one company in every request.
+checks each by address. One thing is left, by hand:
   - Two-factor with a hardware key on Cloudflare, Infomaniak and Hetzner: the
     three logins are the only thing that can take both names away at once."

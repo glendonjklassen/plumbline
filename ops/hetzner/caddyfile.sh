@@ -8,5 +8,5 @@ awk '
   in_block && /^runcmd:/ { exit }
   in_block { sub(/^      /, ""); print }
 ' "$dir/cloud-init.yaml" |
-  sed -e 's/^:80 {$/plumblinebible.org, www.plumblinebible.org, plumblinebible.ch, www.plumblinebible.ch {/' \
+  sed -e 's/^:80 {$/plumblinebible.ch, www.plumblinebible.ch {/' \
       -e "s/<other box IPv4>/$other/"

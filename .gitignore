@@ -40,3 +40,6 @@ apps/web/fonts-src/NotoSerifCJKtc-Regular.otf
 
 test-results/
 playwright-report/
+
+ops/cloudflare/site/
+ops/cloudflare/.wrangler/

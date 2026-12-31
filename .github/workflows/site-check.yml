@@ -23,5 +23,10 @@ jobs:
           MIRROR2_HOST: ${{ secrets.MIRROR2_HOST }}
         run: |
           for box in ${MIRROR_HOST:-""} $MIRROR2_HOST; do
-            BACKEND=$box ops/hetzner/check-site.sh https://plumblinebible.org "$RUNNER_TEMP/SHA256SUMS"
+            BACKEND=$box ops/hetzner/check-site.sh https://plumblinebible.ch "$RUNNER_TEMP/SHA256SUMS"
           done
+      - name: Check the .org
+        env:
+          EXPECT_ADDRS: any
+          SKIP: archive.json plumbline-site.tar.gz
+        run: ops/hetzner/check-site.sh https://plumblinebible.org "$RUNNER_TEMP/SHA256SUMS"

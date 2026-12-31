@@ -12,7 +12,7 @@ guidance lives.
   it (`apps/web/scripts/no-comments.mjs`; `--fix` strips). Allowed: tool
   directives (`svelte-ignore`, `i18n-ignore`, `@ts-`, `eslint-`,
   `/// <reference>`, shebangs, `#cloud-config`), and the inline script in
-  `apps/web/index.html`, whose bytes are pinned by hash in the servers'
+  `apps/web/index.html`, whose bytes are pinned by hash in the hosts'
   Content-Security-Policy.
 - **Add no new Markdown files.** The same check holds the list of the ones that
   exist. Do not write planning, decision or analysis documents.
@@ -558,7 +558,8 @@ to its palette. Every link parses in the core (`plumbline_route_link_json`).
 - The performance flag (`engine/perf.ts`) must never gate the bug report.
 - `vite preview` serves the production Content-Security-Policy read from
   `ops/hetzner/cloud-init.yaml`, so the browser tests run under it. Changing
-  the inline script in `index.html` means updating both servers first.
+  the inline script in `index.html` means updating the Caddyfile on each box
+  first; Cloudflare's headers are generated from the same file at each deploy.
 
 ## Data formats (frozen)
 
@@ -686,8 +687,9 @@ request with the bump in `Cargo.toml`, `Cargo.lock` and
 (`gh pr merge <n> --auto --squash`). Every push to `main` runs
 `.github/workflows/release.yml`: when `v<version>` is not yet tagged it
 confirms the tree passed CI, creates the tag and the GitHub Release, and
-deploys the site to both servers (`ops/hetzner/`), then proves every served
-byte against the release's `SHA256SUMS`. Nobody pushes a tag by hand, and a
+deploys the site to the boxes that serve the .ch (`ops/hetzner/`) and to
+Cloudflare, which serves the .org (`ops/cloudflare/`), then proves every
+served byte against the release's `SHA256SUMS`. Nobody pushes a tag by hand, and a
 tag that exists is never moved. A red run is re-run once automatically. A
 manual `workflow_dispatch` run is a dry run.
 
