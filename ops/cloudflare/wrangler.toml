@@ -8,18 +8,9 @@ directory = "site"
 not_found_handling = "404-page"
 
 [[routes]]
-pattern = "plumblinebible.org"
-custom_domain = true
+pattern = "plumblinebible.org/*"
+zone_name = "plumblinebible.org"
 
 [[routes]]
-pattern = "www.plumblinebible.org"
-custom_domain = true
-
-[env.trial]
-name = "plumbline-trial"
-workers_dev = true
-routes = []
-
-[env.trial.assets]
-directory = "site"
-not_found_handling = "404-page"
+pattern = "www.plumblinebible.org/*"
+zone_name = "plumblinebible.org"

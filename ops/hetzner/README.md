@@ -28,7 +28,7 @@ It needs these repository secrets. A host with no secret is skipped.
 | `MIRROR_HOST` | the Hetzner server's hostname or IP |
 | `MIRROR_SSH_KEY` | the private half of the release key |
 | `MIRROR_KNOWN_HOSTS` | the output of `ssh-keyscan -H <host>` |
-| `CLOUDFLARE_API_TOKEN` | a token from the "Edit Cloudflare Workers" template, limited to the account and the .org zone |
+| `CLOUDFLARE_API_TOKEN` | a token with Workers Scripts edit on the account and Workers Routes edit on the .org zone |
 | `CLOUDFLARE_ACCOUNT_ID` | the account that holds the .org zone |
 
 ## The daily check
@@ -81,41 +81,10 @@ differs from `dist` in three ways:
   25 MiB. The Backup dialog on the .org downloads it from the .ch.
 - `CNAME` is left out.
 
-The Cloudflare workflow in the Actions tab uploads the latest release again
-without rebuilding it. With **trial** ticked it uploads to a test address on
-workers.dev and leaves the .org alone.
-
-### Moving the .org to Cloudflare
-
-The .org is served by the Hetzner server until these steps are done. Do them
-in one sitting, because a release between steps 1 and 4 fails.
-
-1. Set the two Cloudflare secrets:
-
-   ```sh
-   gh secret set CLOUDFLARE_API_TOKEN
-   gh secret set CLOUDFLARE_ACCOUNT_ID
-   ```
-
-2. In the .org zone's settings, turn Always Use HTTPS on. Turn Rocket Loader,
-   Email Address Obfuscation, the automatic Web Analytics snippet and HSTS
-   off.
-3. Run the Cloudflare workflow with **trial** ticked. Open the address it
-   prints and check it:
-
-   ```sh
-   gh release download --pattern SHA256SUMS --dir /tmp/plumbline-sums
-   WWW=no EXPECT_ADDRS=any SKIP="archive.json plumbline-site.tar.gz" \
-     ops/hetzner/check-site.sh https://plumbline-trial.<subdomain>.workers.dev /tmp/plumbline-sums/SHA256SUMS
-   ```
-
-4. Delete the A and AAAA records of `plumblinebible.org` and `www`. Then run
-   the Cloudflare workflow with trial unticked. The .org is down between the
-   two.
-5. Put the Caddyfile on the Hetzner server with the command under
-   [Changing a security header](#changing-a-security-header). It now names
-   only the .ch.
-6. Delete the `plumbline-trial` Worker.
+The Worker answers every request for the .org and its www
+(`routes` in wrangler.toml). For that the four DNS records of the .org must be
+set to Proxied in Cloudflare. Until they are, the Hetzner server answers for
+the .org as it did before.
 
 ## The Hetzner server
 

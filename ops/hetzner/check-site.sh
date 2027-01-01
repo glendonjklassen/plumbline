@@ -31,7 +31,6 @@ addrs() {
 }
 
 names="$host www.$host"
-[ "${WWW:-yes}" != no ] || names=$host
 
 if [ "$expect_addrs" != any ]; then
   want=$(printf '%s\n' $expect_addrs | sort -u | tr '\n' ' ')
