@@ -311,6 +311,7 @@ export class Session {
   }
   spotlight = $state<string | null>(null);
   demo = $state<Demo | null>(null);
+  prayerNew = $state(false);
   menuOpen = $state(false);
   screen = $state<
     | "read"

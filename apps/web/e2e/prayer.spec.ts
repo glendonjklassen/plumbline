@@ -34,6 +34,10 @@ test("a prayer is added, prayed for, answered, moved back and deleted", async ({
   await reminder.click();
   await expect(page.locator('section[aria-label="Prayer"]')).toBeVisible();
   await expect(page.locator(".bottom-nav button.on")).toHaveText(/Pray/);
+  const opened = page.getByRole("dialog", { name: "New prayer" });
+  await expect(opened).toBeVisible();
+  await opened.getByRole("button", { name: "Cancel" }).click();
+  await expect(opened).toHaveCount(0);
 
   const list = page.locator('[data-surface="prayer-list"] .item');
   await expect(page.locator('section[aria-label="Prayer"] .empty')).toHaveText("No prayers yet.", { timeout: 30_000 });

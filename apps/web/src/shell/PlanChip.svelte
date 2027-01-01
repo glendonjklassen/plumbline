@@ -259,6 +259,7 @@
           onclick={() => {
             s.dismissTransient();
             s.screen = "prayer";
+            s.prayerNew = "add" in prayerTile;
           }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.prayer} /></svg>

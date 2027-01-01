@@ -172,3 +172,28 @@ test("the hub and the review log are paged and can be searched", async ({ page }
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAttribute("data-ref", "Ps 119:26");
 });
+
+test("a verse is added for memorization by typing its reference on the Memorize page", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.memorize = { view: "hub" };
+    s.screen = "memorize";
+  });
+  const add = page.locator('[data-surface="memorize-add"]');
+  const field = add.getByLabel("Add a verse");
+  await expect(field).toBeVisible({ timeout: 30_000 });
+  await expect(add.getByRole("button", { name: "Add" })).toBeDisabled();
+
+  await field.fill("John 3");
+  await field.press("Enter");
+  await expect(add).toContainText("Type one verse, such as John 3:16.");
+  await expect(page.locator('[data-surface="memorize-hub"] .card')).toHaveCount(0);
+
+  await field.fill("john 3:16");
+  await add.getByRole("button", { name: "Add" }).click();
+  const card = page.locator('[data-surface="memorize-hub"] .card');
+  await expect(card).toHaveCount(1, { timeout: 30_000 });
+  await expect(card).toHaveAttribute("data-ref", "John 3:16");
+  await expect(field).toHaveValue("");
+});
