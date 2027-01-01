@@ -49,3 +49,16 @@ test("Present's picker keeps the theme; only the presentation pulls the chrome t
   await expect(page.locator(".present.picking")).toBeVisible();
   await chromeFollows(page, ".present", "dark");
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a home that never chose a theme follows a ${scheme} device`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
+    const seen = await page.evaluate(() => {
+      const s = (window as any).__plumbline;
+      return { choice: s.themeChoice as string, dark: s.chrome.dark as boolean };
+    });
+    expect(seen).toEqual({ choice: "system", dark: scheme === "dark" });
+  });
+}

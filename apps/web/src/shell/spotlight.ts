@@ -89,6 +89,13 @@ export const BASICS: Feature = {
 
 export const FEATURES: Feature[] = [
   {
+    id: "textSize",
+    go: (s) => {
+      s.settingsPage = "appearance";
+      s.showSettings = true;
+    },
+  },
+  {
     id: "search",
     go: (s) => {
       s.searchScope = "all";

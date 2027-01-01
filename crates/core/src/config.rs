@@ -423,7 +423,7 @@ fn default_mode_token() -> String {
 fn default_body_size() -> f64 {
     Config::default().body_size
 }
-pub const DEFAULT_THEME: ThemeChoice = ThemeChoice::Nord;
+pub const DEFAULT_THEME: ThemeChoice = ThemeChoice::System;
 
 fn default_theme_token() -> String {
     DEFAULT_THEME.token().to_string()
@@ -1206,7 +1206,7 @@ mod tests {
   "versePerLine": false,
   "verseNumbers": true,
   "addedItalics": true,
-  "theme": "nord",
+  "theme": "system",
   "textFont": "eb-garamond",
   "chromeFont": "eb-garamond",
   "copyStyle": "verseRef",

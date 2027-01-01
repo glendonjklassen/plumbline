@@ -417,6 +417,11 @@ guidance lives.
   entropy and the core turns it into a verse, so the choice is deterministic
   under test.
 - A verse's own actions are one row: add note, tag verse, add to thread.
+- A page that lists what the reader made must offer a way to make one. The
+  Memorize page, the Notes list and the Tags page each have a field that takes
+  one verse by its reference (`lib/VerseBox.svelte`) and adds it, starts its
+  note or opens its tag picker. A chip that says Add opens the form it names.
+- Text size is the first setting on Settings › Appearance.
 - The tag picker is a text server first: typing narrows, Enter takes or makes
   the tag of that name, and the eight most recent tags are chips once there
   are nine tags. Rename, category, merge and delete are on each tag's menu on
@@ -445,7 +450,9 @@ guidance lives.
 ### Themes and glow
 
 - Nord is the dark theme and Nord Light the light one; `System` resolves to
-  those, and a home that never chose opens in Nord (`config::DEFAULT_THEME`).
+  those by the device's setting, and a home that never chose is on `System`
+  (`config::DEFAULT_THEME`). A device that states no preference gets Nord
+  Light.
   Retired tokens read as their nearest survivor (`Theme::parse`,
   `RETIRED_THEMES`).
 - The list is curated: one quiet theme per paper, at most one loud partner.

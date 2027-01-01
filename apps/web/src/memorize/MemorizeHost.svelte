@@ -6,6 +6,7 @@
   import { localDay, nowStamp } from "../engine/StudyEngine";
   import { dispatchLink } from "../study/links";
   import ScreenBar from "../lib/ScreenBar.svelte";
+  import VerseBox from "../lib/VerseBox.svelte";
   import { dateLocale, plural, t } from "../lib/i18n.svelte";
 
   const MAX_BLANK_LEVEL = 4;
@@ -34,20 +35,9 @@
     s.showToast(err ?? t("memorize.removed", { label }));
   }
 
-  let addText = $state("");
-  let addMissed = $state(false);
-  async function addVerse(e: SubmitEvent): Promise<void> {
-    e.preventDefault();
-    const typed = addText.trim();
-    if (!typed) return;
-    const hit = await s.rpc.callIn(s.panes[s.activePane]?.lang ?? "", "search", typed);
-    if (hit?.kind !== "goto" || hit.verse == null) {
-      addMissed = true;
-      return;
-    }
-    const err = await s.author("memoryAdd", `${hit.book} ${hit.chapter}:${hit.verse}`, nowStamp());
-    s.showToast(err ?? t("menu.memorizing", { passage: hit.display }));
-    if (!err) addText = "";
+  async function addVerse(refKey: string, display: string): Promise<void> {
+    const err = await s.author("memoryAdd", refKey, nowStamp());
+    s.showToast(err ?? t("menu.memorizing", { passage: display }));
   }
 
   function close(): void {
@@ -289,23 +279,7 @@
           </button>
           <button onclick={() => (s.memorize = { view: "stats" })}>{t("memorize.stats")}</button>
         </div>
-        <form class="add" data-surface="memorize-add" onsubmit={addVerse}>
-          <label for="memorize-add">{t("memorize.add")}</label>
-          <div class="add-row">
-            <input
-              id="memorize-add"
-              class="find"
-              type="text"
-              enterkeyhint="done"
-              autocomplete="off"
-              placeholder={t("memorize.addExample")}
-              bind:value={addText}
-              oninput={() => (addMissed = false)}
-            />
-            <button class="primary" type="submit" disabled={!addText.trim()}>{t("memorize.addButton")}</button>
-          </div>
-          {#if addMissed}<p class="empty" role="status">{t("memorize.addNone")}</p>{/if}
-        </form>
+        <VerseBox id="memorize-add" label={t("memorize.add")} action={t("memorize.addButton")} onverse={addVerse} />
         {#if cards.length === 0}
           <p class="empty">{t("memorize.empty")}</p>
         {:else}
@@ -533,39 +507,6 @@
     border-color: var(--gold, #9e7d38);
   }
   .actions .primary:disabled {
-    opacity: 0.45;
-  }
-  .add {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-  .add label {
-    font-size: calc(14px * var(--uiScale, 1));
-    font-weight: 600;
-    color: var(--ink, #211f1a);
-  }
-  .add-row {
-    display: flex;
-    gap: 8px;
-  }
-  .add-row .find {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: calc(16px * var(--uiScale, 1));
-    padding: 10px 12px;
-  }
-  .add-row .primary {
-    flex: 0 0 auto;
-    padding: 10px 18px;
-    border: 1px solid var(--gold, #9e7d38);
-    border-radius: 7px;
-    background: var(--gold, #9e7d38);
-    color: #fff;
-    font-size: calc(15px * var(--uiScale, 1));
-  }
-  .add-row .primary:disabled {
     opacity: 0.45;
   }
   .empty {

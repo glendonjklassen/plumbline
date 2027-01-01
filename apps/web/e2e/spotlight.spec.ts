@@ -169,5 +169,17 @@ test("the next tip skips a feature the reader uses, Open goes there, and the lis
 
   await page.evaluate(() => (window as any).__plumbline.goRead());
   await place(page, { week: "2000-01-03", id: "offline", last: "offline", done: true, count: 13 });
-  await expect(chip).toHaveAttribute("data-spotlight", "search", { timeout: 30_000 });
+  await expect(chip).toHaveAttribute("data-spotlight", "textSize", { timeout: 30_000 });
+
+  await chip.click();
+  await page.locator('[data-surface="spotlight"]').getByRole("button", { name: "Open" }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings.locator('input[type="range"]').first()).toBeVisible();
+  expect(
+    await settings.evaluate((el) => {
+      const slider = el.querySelector('input[type="range"]');
+      const theme = el.querySelector('[data-surface="theme-picker"]');
+      return !!slider && !!theme && !!(slider.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
+  ).toBe(true);
 });
