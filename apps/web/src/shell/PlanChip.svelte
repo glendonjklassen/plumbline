@@ -3,7 +3,7 @@
   import { chapterSpan, firstUnread, remaining, todayPlans, type TodayPlan } from "./planToday";
   import { planColorStyle, planIconPath } from "./planLook";
   import { SEATING_ICONS } from "./seatingIcons";
-  import { FEATURE_BY_ID, nextFeature, weekKey, type SpotlightState } from "./spotlight";
+  import { FEATURE_BY_ID, nextTip, tipDue, type SpotlightState } from "./spotlight";
   import { plural, t } from "../lib/i18n.svelte";
   import { localDay } from "../engine/StudyEngine";
 
@@ -134,14 +134,13 @@
     });
   });
 
-  const week = weekKey();
+  const today = localDay();
   const spot = $derived((s.config.spotlight ?? null) as SpotlightState | null);
-  const needsPick = $derived(spot?.week !== week);
+  const needsPick = $derived(tipDue(spot, today));
   $effect(() => {
     if (!needsPick || !s.seated) return;
-    const id = nextFeature(spot?.id ?? null, s);
-    if (id == null) return;
-    s.config.spotlight = { week, id, done: false };
+    const tip = nextTip(spot, today, s);
+    if (tip) s.config.spotlight = tip;
   });
   const spotTile = $derived(!needsPick && spot && !spot.done && FEATURE_BY_ID[spot.id] ? spot.id : null);
 
@@ -170,6 +169,18 @@
 {#if (planTiles.length > 0 || devotionalTiles.length > 0 || slotTiles.length > 0 || memoryTile || memoryFind || prayerTile || answerTile !== null || spotTile) && !s.inConceptStudy}
   <div class="plan-chip-row">
     <div class="tiles">
+      {#if spotTile}
+        <button
+          class="spot-chip"
+          data-spotlight={spotTile}
+          aria-label="{t('spotlight.title')} · {t(`spotlight.${spotTile}.name`)}"
+          title="{t('spotlight.title')} · {t(`spotlight.${spotTile}.name`)}"
+          onclick={() => (s.spotlight = spotTile)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.spotlight} /></svg>
+          <span class="ref">{t(`spotlight.${spotTile}.name`)}</span>
+        </button>
+      {/if}
       {#each planTiles as p (p.key)}
         <button
           class="plan-chip"
@@ -266,18 +277,6 @@
           <span class="ref">{tile.passage}</span>
         </button>
       {/each}
-      {#if spotTile}
-        <button
-          class="spot-chip"
-          data-spotlight={spotTile}
-          aria-label="{t('spotlight.title')} · {t(`spotlight.${spotTile}.name`)}"
-          title="{t('spotlight.title')} · {t(`spotlight.${spotTile}.name`)}"
-          onclick={() => (s.spotlight = spotTile)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.spotlight} /></svg>
-          <span class="ref">{t(`spotlight.${spotTile}.name`)}</span>
-        </button>
-      {/if}
     </div>
   </div>
 {/if}

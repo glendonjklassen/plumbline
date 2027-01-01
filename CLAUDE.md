@@ -433,9 +433,14 @@ guidance lives.
 - A monthly backup reminder (`shell/backupReminder.ts`) lives in
   `localStorage`, as does the backup phrase: facts about a device are not
   restored onto another.
-- A weekly feature tile (`shell/spotlight.ts`) appears once a week, skips
-  features the reader already uses, and keeps its position in
-  `config.spotlight`.
+- A tip (`shell/spotlight.ts`) is the first chip of the row under the text.
+  The first seven come one a day, the next four three days apart, and the rest
+  a week apart. The first tip and every fourth after it is Words and verses,
+  which says how to open a word's study and a verse's menu, and its two
+  buttons open each one on the first word on screen. The other tips skip
+  features the reader already uses. The position and the count are kept in
+  `config.spotlight`, and a position without a count is read as a settled
+  reader's.
 
 ### Themes and glow
 

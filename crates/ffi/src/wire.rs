@@ -1392,6 +1392,8 @@ pub fn config_from_wire(w: &WireConfigState) -> Config {
             week: sp.week.trim().to_string(),
             id: sp.id.trim().to_string(),
             done: sp.done,
+            count: sp.count,
+            last: sp.last.trim().to_string(),
         }),
     }
 }

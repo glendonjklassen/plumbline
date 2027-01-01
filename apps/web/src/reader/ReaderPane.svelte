@@ -773,6 +773,29 @@
     if (!hit.row) onWordStudy?.(hit.verse, hit.tokenIndex, pane.lang);
     else if (hit.strongs.length) onCodeStudy?.(hit.strongs[0]);
   }
+  function firstWordOnScreen(): { item: LayoutItem; x: number; y: number } | null {
+    const rect = canvas.getBoundingClientRect();
+    for (const seg of segs)
+      for (const it of seg.items) {
+        if (it.kind !== "word" || it.row || it.verse == null || it.tokenIndex == null || !it.strongs.length) continue;
+        const top = seg.top + it.y + MARGIN - pane.scrollY;
+        if (top < 0 || top + it.h > cssH) continue;
+        return { item: it, x: rect.left + marginX + it.x + it.w / 2, y: rect.top + top + it.h / 2 };
+      }
+    return null;
+  }
+  $effect(() => {
+    const demo = s.demo;
+    if (!demo || s.activePane !== paneIdx || s.screen !== "read" || !segs.length || cssH <= 0) return;
+    untrack(() => {
+      s.demo = null;
+      const found = firstWordOnScreen();
+      if (!found?.item.verse || found.item.tokenIndex == null) return;
+      if (demo === "menu") s.contextMenu = { x: found.x, y: found.y, refKey: found.item.verse };
+      else onWordStudy?.(found.item.verse, found.item.tokenIndex, pane.lang);
+    });
+  });
+
   function onClick(e: MouseEvent): void {
     if (suppressClick) {
       suppressClick = false;

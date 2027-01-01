@@ -116,6 +116,11 @@ pub struct Spotlight {
     pub id: String,
     #[serde(default)]
     pub done: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub count: Option<u32>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub last: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -923,7 +928,13 @@ mod tests {
                 },
             ],
             share_origin: "https://plumblinebible.ch/".to_string(),
-            spotlight: Some(Spotlight { week: "2026-10-26".into(), id: "tags".into(), done: true }),
+            spotlight: Some(Spotlight {
+                week: "2026-10-26".into(),
+                id: "tags".into(),
+                done: true,
+                count: Some(5),
+                last: "tags".into(),
+            }),
             church: Church {
                 name: "Grace Bible Church".into(),
                 service: Some(10 * 60),
@@ -1039,12 +1050,26 @@ mod tests {
         std::fs::write(&path, r#"{"studyMode":"simple","spotlight":{"week":"2026-10-26","id":"tags","done":true}}"#)
             .unwrap();
         let (cfg, _) = load_from(&path);
-        assert_eq!(cfg.spotlight, Some(Spotlight { week: "2026-10-26".into(), id: "tags".into(), done: true }));
+        assert_eq!(
+            cfg.spotlight,
+            Some(Spotlight { week: "2026-10-26".into(), id: "tags".into(), done: true, ..Spotlight::default() })
+        );
 
         save_to(&path, &cfg).unwrap();
         let json = std::fs::read_to_string(&path).unwrap();
         assert!(json.contains(r#""id": "tags""#), "the save dropped the spotlight: {json}");
         assert_eq!(load_from(&path).0.spotlight, cfg.spotlight);
+        assert!(!json.contains("count") && !json.contains("last"), "an older record gained a key: {json}");
+
+        std::fs::write(
+            &path,
+            r#"{"studyMode":"simple","spotlight":{"week":"2027-01-01","id":"wordStudy","count":5,"last":"plans"}}"#,
+        )
+        .unwrap();
+        let (counted, _) = load_from(&path);
+        save_to(&path, &counted).unwrap();
+        let kept = load_from(&path).0.spotlight.unwrap();
+        assert_eq!((kept.count, kept.last.as_str()), (Some(5), "plans"));
 
         std::fs::write(&path, r#"{"studyMode":"simple","spotlight":{"week":"2026-10-26","id":"search"}}"#).unwrap();
         assert!(!load_from(&path).0.spotlight.unwrap().done);

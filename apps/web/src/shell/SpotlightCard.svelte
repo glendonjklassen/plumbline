@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getSession } from "../state/session.svelte";
-  import { FEATURE_BY_ID } from "./spotlight";
+  import { FEATURE_BY_ID, type Demo } from "./spotlight";
   import { modal } from "../lib/modal";
   import { t } from "../lib/i18n.svelte";
 
@@ -14,11 +14,17 @@
     s.spotlightDone();
     close();
   }
+  const feature = $derived(id ? (FEATURE_BY_ID[id] ?? null) : null);
+
   function open(): void {
-    const f = id ? FEATURE_BY_ID[id] : null;
+    const f = feature;
     s.spotlightDone();
     close();
     f?.go(s);
+  }
+  function show(demo: Demo): void {
+    close();
+    s.showDemo(demo);
   }
 </script>
 
@@ -39,7 +45,11 @@
     <p class="where">{t(`spotlight.${id}.where`)}</p>
     <div class="row">
       <button onclick={done}>{t("spotlight.done")}</button>
-      <button class="go" onclick={open}>{t("spotlight.open")}</button>
+      {#each feature?.demos ?? [] as d (d.demo)}
+        <button class="go" data-demo={d.demo} onclick={() => show(d.demo)}>{t(d.label)}</button>
+      {:else}
+        <button class="go" onclick={open}>{t("spotlight.open")}</button>
+      {/each}
     </div>
   </div>
 {/if}
@@ -92,6 +102,7 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
   }

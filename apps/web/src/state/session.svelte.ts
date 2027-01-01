@@ -1,6 +1,7 @@
 import type * as W from "../engine/wire.generated";
 import type { EngineAnswer, EngineArgs, EngineMethod } from "../engine/StudyEngine";
 import type { StaticAnswer, StaticArgs, StaticName } from "../engine/worker-client";
+import type { Demo } from "../shell/spotlight";
 import { backupReminderDue, restartBackupClock } from "../shell/backupReminder";
 import { precacheShell } from "../engine/precache";
 import { updateAvailable } from "../engine/update";
@@ -309,6 +310,7 @@ export class Session {
     this.backupDue = false;
   }
   spotlight = $state<string | null>(null);
+  demo = $state<Demo | null>(null);
   menuOpen = $state(false);
   screen = $state<
     | "read"
@@ -1362,6 +1364,11 @@ export class Session {
         best = v;
       }
     return best && best > 1 ? best : undefined;
+  }
+
+  showDemo(demo: Demo): void {
+    this.goRead();
+    this.demo = demo;
   }
 
   spotlightDone(): void {
