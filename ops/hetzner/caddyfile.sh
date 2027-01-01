@@ -7,4 +7,11 @@ awk '
   in_block && /^runcmd:/ { exit }
   in_block { sub(/^      /, ""); print }
 ' "$dir/cloud-init.yaml" |
-  sed 's/^:80 {$/plumblinebible.ch, www.plumblinebible.ch {/'
+  sed 's/^:80 {$/plumblinebible.ch {/'
+cat <<'END'
+
+www.plumblinebible.ch {
+    import security
+    redir https://plumblinebible.ch{uri} 308
+}
+END
