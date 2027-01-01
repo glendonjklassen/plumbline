@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getSession } from "../state/session.svelte";
-  import { FEATURE_BY_ID, type Demo } from "./spotlight";
+  import { FEATURE_BY_ID } from "./spotlight";
   import { modal } from "../lib/modal";
   import { t } from "../lib/i18n.svelte";
 
@@ -10,21 +10,23 @@
   function close(): void {
     s.spotlight = null;
   }
+  const feature = $derived(id ? (FEATURE_BY_ID[id] ?? null) : null);
+  const actions = $derived(feature?.actions?.filter((a) => a.when?.() ?? true) ?? null);
+
   function done(): void {
-    s.spotlightDone();
+    if (feature?.done) feature.done();
+    else s.spotlightDone();
     close();
   }
-  const feature = $derived(id ? (FEATURE_BY_ID[id] ?? null) : null);
-
   function open(): void {
     const f = feature;
     s.spotlightDone();
     close();
     f?.go(s);
   }
-  function show(demo: Demo): void {
+  function act(run: (s: ReturnType<typeof getSession>) => void): void {
     close();
-    s.showDemo(demo);
+    run(s);
   }
 </script>
 
@@ -42,14 +44,16 @@
     <p class="eyebrow">{t("spotlight.title")}</p>
     <h2>{t(`spotlight.${id}.name`)}</h2>
     <p class="body">{t(`spotlight.${id}.body`)}</p>
-    <p class="where">{t(`spotlight.${id}.where`)}</p>
+    <p class="where">{t(feature?.where?.() ?? `spotlight.${id}.where`)}</p>
     <div class="row">
       <button onclick={done}>{t("spotlight.done")}</button>
-      {#each feature?.demos ?? [] as d (d.demo)}
-        <button class="go" data-demo={d.demo} onclick={() => show(d.demo)}>{t(d.label)}</button>
+      {#if actions}
+        {#each actions as a (a.id)}
+          <button class="go" data-demo={a.id} onclick={() => act(a.run)}>{t(a.label)}</button>
+        {/each}
       {:else}
         <button class="go" onclick={open}>{t("spotlight.open")}</button>
-      {/each}
+      {/if}
     </div>
   </div>
 {/if}

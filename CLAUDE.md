@@ -435,6 +435,11 @@ guidance lives.
   `config.sundayService` to 3 hours after. A named seating shows a mark; a
   double tap dismisses it for that window. `config.serviceDetectionOff` turns
   it off.
+- A device that can put the app on its home screen and has not done so is
+  asked to, by the chip after the tip (`shell/installHint.svelte.ts`). An
+  iPhone or iPad is given the steps, and a browser that offers to install is
+  given an Install button. Done hides the chip for two days, and it is gone
+  once the app is installed. Its day is kept in `localStorage`.
 - A monthly backup reminder (`shell/backupReminder.ts`) lives in
   `localStorage`, as does the backup phrase: facts about a device are not
   restored onto another.

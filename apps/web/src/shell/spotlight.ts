@@ -1,5 +1,6 @@
 import { Session } from "../state/session.svelte";
 import { dayStamp } from "../engine/StudyEngine";
+import { install, installHintSeen, promptInstall } from "./installHint.svelte";
 
 export interface SpotlightState {
   week: string;
@@ -17,7 +18,9 @@ export interface Feature {
   id: string;
   used?: Signal;
   go: (s: Session) => void;
-  demos?: readonly { label: string; demo: Demo }[];
+  actions?: readonly { id: string; label: string; run: (s: Session) => void; when?: () => boolean }[];
+  where?: () => string;
+  done?: () => void;
 }
 
 function after(stamp: unknown, since: string): boolean {
@@ -81,9 +84,19 @@ const threads = (s: Session): void => {
 export const BASICS: Feature = {
   id: "wordStudy",
   go: (s) => s.goRead(),
-  demos: [
-    { label: "spotlight.showWord", demo: "word" },
-    { label: "spotlight.showMenu", demo: "menu" },
+  actions: [
+    { id: "word", label: "spotlight.showWord", run: (s) => s.showDemo("word") },
+    { id: "menu", label: "spotlight.showMenu", run: (s) => s.showDemo("menu") },
+  ],
+};
+
+export const INSTALL: Feature = {
+  id: "install",
+  go: () => undefined,
+  where: () => `spotlight.install.${install.kind ?? "ios"}`,
+  done: installHintSeen,
+  actions: [
+    { id: "install", label: "spotlight.installNow", when: () => install.kind === "prompt", run: () => void promptInstall() },
   ],
 };
 
@@ -131,7 +144,7 @@ export const FEATURES: Feature[] = [
   { id: "offline", go: (s) => (s.showSettings = true) },
 ];
 
-export const FEATURE_BY_ID: Record<string, Feature> = Object.fromEntries([BASICS, ...FEATURES].map((f) => [f.id, f]));
+export const FEATURE_BY_ID: Record<string, Feature> = Object.fromEntries([BASICS, INSTALL, ...FEATURES].map((f) => [f.id, f]));
 
 const BASICS_EVERY = 4;
 const PACE: readonly { before: number; days: number }[] = [

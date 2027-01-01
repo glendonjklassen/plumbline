@@ -3,7 +3,8 @@
   import { chapterSpan, firstUnread, remaining, todayPlans, type TodayPlan } from "./planToday";
   import { planColorStyle, planIconPath } from "./planLook";
   import { SEATING_ICONS } from "./seatingIcons";
-  import { FEATURE_BY_ID, nextTip, tipDue, type SpotlightState } from "./spotlight";
+  import { FEATURE_BY_ID, INSTALL, nextTip, tipDue, type SpotlightState } from "./spotlight";
+  import { installHintDue } from "./installHint.svelte";
   import { plural, t } from "../lib/i18n.svelte";
   import { localDay } from "../engine/StudyEngine";
 
@@ -21,6 +22,7 @@
     other:
       "M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z",
     ...SEATING_ICONS,
+    install: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
     spotlight:
       "M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z",
     plan: "M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z",
@@ -144,6 +146,8 @@
   });
   const spotTile = $derived(!needsPick && spot && !spot.done && FEATURE_BY_ID[spot.id] ? spot.id : null);
 
+  const installTile = $derived(installHintDue());
+
   function goPlan(tile: (typeof planTiles)[number]): void {
     s.showToast(t("bookmarks.going", { name: tile.name }));
     s.navigate(s.activePane, tile.target.book, tile.target.chapter);
@@ -166,7 +170,7 @@
   }
 </script>
 
-{#if (planTiles.length > 0 || devotionalTiles.length > 0 || slotTiles.length > 0 || memoryTile || memoryFind || prayerTile || answerTile !== null || spotTile) && !s.inConceptStudy}
+{#if (planTiles.length > 0 || devotionalTiles.length > 0 || slotTiles.length > 0 || memoryTile || memoryFind || prayerTile || answerTile !== null || spotTile || installTile) && !s.inConceptStudy}
   <div class="plan-chip-row">
     <div class="tiles">
       {#if spotTile}
@@ -179,6 +183,18 @@
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.spotlight} /></svg>
           <span class="ref">{t(`spotlight.${spotTile}.name`)}</span>
+        </button>
+      {/if}
+      {#if installTile}
+        <button
+          class="spot-chip"
+          data-install
+          aria-label={t("spotlight.install.name")}
+          title={t("spotlight.install.name")}
+          onclick={() => (s.spotlight = INSTALL.id)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.install} /></svg>
+          <span class="ref">{t("spotlight.install.name")}</span>
         </button>
       {/if}
       {#each planTiles as p (p.key)}
