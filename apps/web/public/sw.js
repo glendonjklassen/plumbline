@@ -12,6 +12,11 @@ self.addEventListener("activate", (e) =>
 
 const shellKey = () => new URL("./index.html", location.href).href;
 
+const unredirected = (res) =>
+  res && res.redirected
+    ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers })
+    : res;
+
 function mayCache(req, url) {
   if (req.cache === "no-store" || req.cache === "no-cache") return false;
   const shellPaths = [new URL("./index.html", location.href).pathname, new URL("./", location.href).pathname];
@@ -65,11 +70,11 @@ self.addEventListener("fetch", (event) => {
           return res;
         } catch {
           const hit = await caches.match(req, MATCH);
-          if (hit) return hit;
+          if (hit) return unredirected(hit);
           if (req.mode !== "navigate") return Response.error();
           return (
-            (await caches.match(new URL("./index.html", location.href).href, MATCH)) ??
-            (await caches.match(new URL("./", location.href).href, MATCH)) ??
+            unredirected(await caches.match(shellKey(), MATCH)) ??
+            unredirected(await caches.match(new URL("./", location.href).href, MATCH)) ??
             Response.error()
           );
         }

@@ -156,8 +156,8 @@ test("a cold boot says what it is downloading and why; a warm boot claims nothin
   ).toBe(true);
   expect(
     cold,
-    "a first visit never said what the wait costs or that it is one-time",
-  ).toContain("3 MB download");
+    "a first visit never said that the wait is one-time",
+  ).toContain("One-time download");
 
   await page.goto("/");
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
@@ -173,8 +173,8 @@ test("a cold boot says what it is downloading and why; a warm boot claims nothin
     "a warm boot reported a download it never made",
   ).toEqual([]);
   expect(
-    warm.filter((t) => t.startsWith("≈3 MB")),
-    "a warm boot billed the reader for a download that already happened",
+    warm.filter((t) => t === "One-time download"),
+    "a warm boot announced a download that already happened",
   ).toEqual([]);
 });
 

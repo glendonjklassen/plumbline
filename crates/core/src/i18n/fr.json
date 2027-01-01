@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline n'a pas pu démarrer. Recharger résout généralement le problème ; sinon, les détails ci-dessous sont ce dont un rapport de bogue a besoin.",
   "boot.error.wasm": "Le moteur de Plumbline n'a pas démarré dans ce navigateur. Fermer les autres onglets et recharger vaut la peine d'être essayé ; si cela persiste, le navigateur est peut-être trop ancien pour WebAssembly.",
   "boot.mishap": "Un problème est survenu — recharger",
-  "boot.oneTime": "téléchargement de 3 Mo",
+  "boot.oneTime": "téléchargement unique",
   "boot.phase.download": "Récupération des données bibliques — {percent} %",
   "boot.phase.open": "Ouverture du texte…",
   "boot.phase.prepare": "Préparation du moteur d'étude…",

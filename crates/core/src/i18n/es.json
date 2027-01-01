@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline no pudo iniciarse. Recargar suele resolverlo; si no, los detalles de abajo son lo que necesita un informe de error.",
   "boot.error.wasm": "El motor de Plumbline no arrancó en este navegador. Vale la pena cerrar otras pestañas y recargar; si sigue ocurriendo, puede que el navegador sea demasiado antiguo para WebAssembly.",
   "boot.mishap": "Algo salió mal — recargue",
-  "boot.oneTime": "descarga de 3 MB",
+  "boot.oneTime": "descarga única",
   "boot.phase.download": "Obteniendo los datos de la Escritura — {percent}%",
   "boot.phase.open": "Abriendo el texto…",
   "boot.phase.prepare": "Preparando el motor de estudio…",

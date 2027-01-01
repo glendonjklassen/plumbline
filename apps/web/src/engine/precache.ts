@@ -46,9 +46,13 @@ export async function precacheShell(): Promise<string[]> {
 
     if (!complete || !manifest) return [];
 
-    const res = await fetch(indexUrl, { cache: "no-store" });
+    const res = await fetch(base, { cache: "no-store" });
     if (!res.ok) return [];
-    for (const key of docs) await cache.put(key, res.clone());
+    const html = await res.arrayBuffer();
+    const headers = new Headers(res.headers);
+    headers.delete("content-encoding");
+    headers.delete("content-length");
+    for (const key of docs) await cache.put(key, new Response(html.slice(0), { headers }));
 
     void requestPersistence();
 

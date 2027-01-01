@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline başlatılamadı. Yeniden yüklemek genellikle sorunu giderir; gidermezse aşağıdaki ayrıntılar hata bildirimi için gereklidir.",
   "boot.error.wasm": "Plumbline'ın motoru bu tarayıcıda başlamadı. Diğer sekmeleri kapatıp yeniden yüklemeyi deneyin; sorun sürerse tarayıcı WebAssembly için fazla eski olabilir.",
   "boot.mishap": "Bir sorun oluştu — yeniden yükleyin",
-  "boot.oneTime": "3 MB indirme",
+  "boot.oneTime": "tek seferlik indirme",
   "boot.phase.download": "Kutsal Kitap verileri indiriliyor — %{percent}",
   "boot.phase.open": "Metin açılıyor…",
   "boot.phase.prepare": "İnceleme motoru hazırlanıyor…",

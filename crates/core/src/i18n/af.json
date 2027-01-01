@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline kon nie begin nie. Herlaai los dit gewoonlik op; indien nie, bevat die besonderhede hieronder wat 'n foutverslag nodig het.",
   "boot.error.wasm": "Plumbline se enjin wou nie in hierdie blaaier begin nie. Maak ander oortjies toe en herlaai; as dit aanhou gebeur, is die blaaier dalk te oud vir WebAssembly.",
   "boot.mishap": "Iets het verkeerd geloop — herlaai",
-  "boot.oneTime": "3 MB-aflaai",
+  "boot.oneTime": "Eenmalige aflaai",
   "boot.phase.download": "Bybeldata word afgelaai — {percent}%",
   "boot.phase.open": "Die teks word oopgemaak…",
   "boot.phase.prepare": "Die studie-enjin word voorberei…",

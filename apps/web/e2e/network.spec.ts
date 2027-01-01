@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 
 const UPSTREAM = "http://127.0.0.1:4173";
 
-function stallableOrigin(): Promise<{
+function stallableOrigin(opts: { redirectIndex?: boolean } = {}): Promise<{
   url: string;
   stall: (match: string | null) => void;
   close: () => Promise<void>;
@@ -15,6 +15,11 @@ function stallableOrigin(): Promise<{
   const server = http.createServer((req, res) => {
     if (stalled && req.url?.includes(stalled)) {
       held.push(res);
+      return;
+    }
+    if (opts.redirectIndex && req.url?.split("?")[0] === "/index.html") {
+      res.writeHead(307, { location: "/" });
+      res.end();
       return;
     }
     const up = http.request(
@@ -137,6 +142,73 @@ test("boots offline after ONE visit — the whole promise of the thing", async (
         { timeout: 60_000, message: "the shell precache never finished, so going offline proves nothing yet" },
       )
       .toBeNull();
+
+    await origin.close();
+    dead = true;
+    await timedReload(page);
+  } finally {
+    if (!dead) await origin.close();
+  }
+});
+
+async function shellStored(page: Page): Promise<void> {
+  await expect
+    .poll(async () => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 })
+    .toBe(true);
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async () => {
+          const m = await (await fetch("shell-manifest.json")).json();
+          const cache = await caches.open("plumbline-v1");
+          for (const f of m.files)
+            if (!(await cache.match(new URL(f, location.href).href, { ignoreVary: true }))) return f;
+          return null;
+        }),
+      { timeout: 60_000, message: "the shell precache never finished, so going offline proves nothing yet" },
+    )
+    .toBeNull();
+}
+
+test("boots offline after one visit to a host that redirects index.html", async ({ page }) => {
+  const origin = await stallableOrigin({ redirectIndex: true });
+  let dead = false;
+  try {
+    await firstVisit(page, origin.url);
+    await shellStored(page);
+    const redirected = await page.evaluate(async () => {
+      const cache = await caches.open("plumbline-v1");
+      const keys = [new URL("./", location.href).href, new URL("./index.html", location.href).href];
+      const hits = await Promise.all(keys.map((k) => cache.match(k, { ignoreVary: true })));
+      return hits.map((h) => (h ? h.redirected : null));
+    });
+    expect(redirected, "a stored shell page that came through a redirect cannot load a page").toEqual([
+      false,
+      false,
+    ]);
+
+    await origin.close();
+    dead = true;
+    await timedReload(page);
+  } finally {
+    if (!dead) await origin.close();
+  }
+});
+
+test("a shell page already stored through a redirect still boots offline", async ({ page }) => {
+  const origin = await stallableOrigin({ redirectIndex: true });
+  let dead = false;
+  try {
+    await firstVisit(page, origin.url);
+    await shellStored(page);
+    const stored = await page.evaluate(async () => {
+      const cache = await caches.open("plumbline-v1");
+      const res = await fetch("index.html?stored-through-a-redirect", { cache: "no-store" });
+      for (const key of [new URL("./", location.href).href, new URL("./index.html", location.href).href])
+        await cache.put(key, res.clone());
+      return res.redirected;
+    });
+    expect(stored, "the origin did not redirect index.html, so this proves nothing").toBe(true);
 
     await origin.close();
     dead = true;
