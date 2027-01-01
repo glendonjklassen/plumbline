@@ -119,7 +119,6 @@ jobs:
     if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     env:
       MIRROR_HOST: ${{ secrets.MIRROR_HOST }}
-      MIRROR2_HOST: ${{ secrets.MIRROR2_HOST }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     permissions:
@@ -188,7 +187,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ needs.version.outputs.tag }}" "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"
-      - name: Upload the site to every box
+      - name: Upload the site to the .ch server
         if: github.event_name != 'workflow_dispatch' && env.MIRROR_HOST != ''
         env:
           MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
@@ -198,18 +197,13 @@ jobs:
           printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror
           printf '%s\n' "$MIRROR_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/mirror ~/.ssh/known_hosts
-          for box in $MIRROR_HOST $MIRROR2_HOST; do
-            rsync -az --delete --delay-updates --exclude CNAME \
-              -e "ssh -i ~/.ssh/mirror -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
-              apps/web/dist/ "release@${box}:/"
-          done
+          rsync -az --delete --delay-updates --exclude CNAME \
+            -e "ssh -i ~/.ssh/mirror -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            apps/web/dist/ "release@${MIRROR_HOST}:/"
 
-      - name: Check every box is serving this release
+      - name: Check the .ch server is serving this release
         if: github.event_name != 'workflow_dispatch' && env.MIRROR_HOST != ''
-        run: |
-          for box in $MIRROR_HOST $MIRROR2_HOST; do
-            BACKEND=$box ops/hetzner/check-site.sh https://plumblinebible.ch "$RUNNER_TEMP/SHA256SUMS"
-          done
+        run: ops/hetzner/check-site.sh https://plumblinebible.ch "$RUNNER_TEMP/SHA256SUMS"
 
       - name: Deploy the .org to Cloudflare
         if: github.event_name != 'workflow_dispatch' && env.CLOUDFLARE_API_TOKEN != ''

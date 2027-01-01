@@ -17,7 +17,6 @@ const MARKDOWN = new Set([
   "data-prep/README.md",
   "data-prep/hymnal/FORMAT.md",
   "docs/GUIDE.md",
-  "ops/hetzner/BOX-TWO.md",
   "ops/hetzner/README.md",
 ]);
 
