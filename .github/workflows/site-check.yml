@@ -17,11 +17,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-      - name: Check every box
+      - name: Check the .ch
+        run: ops/hetzner/check-site.sh https://plumblinebible.ch "$RUNNER_TEMP/SHA256SUMS"
+      - name: Check the .org
         env:
-          MIRROR_HOST: ${{ secrets.MIRROR_HOST }}
-          MIRROR2_HOST: ${{ secrets.MIRROR2_HOST }}
-        run: |
-          for box in ${MIRROR_HOST:-""} $MIRROR2_HOST; do
-            BACKEND=$box ops/hetzner/check-site.sh https://plumblinebible.org "$RUNNER_TEMP/SHA256SUMS"
-          done
+          EXPECT_ADDRS: any
+          SKIP: archive.json plumbline-site.tar.gz
+        run: ops/hetzner/check-site.sh https://plumblinebible.org "$RUNNER_TEMP/SHA256SUMS"

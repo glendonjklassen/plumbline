@@ -212,13 +212,6 @@ write_files:
   - path: /etc/caddy/Caddyfile
     defer: true
     content: |
-      http://plumblinebible.org, http://www.plumblinebible.org, http://plumblinebible.ch, http://www.plumblinebible.ch {
-          handle /.well-known/acme-challenge/* {
-              reverse_proxy <other box IPv4>:80
-          }
-          redir https://{host}{uri} 308
-      }
-
       (security) {
           header {
               X-Content-Type-Options nosniff

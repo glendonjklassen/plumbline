@@ -1,0 +1,16 @@
+name = "plumbline"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "site"
+not_found_handling = "404-page"
+
+[[routes]]
+pattern = "plumblinebible.org/*"
+zone_name = "plumblinebible.org"
+
+[[routes]]
+pattern = "www.plumblinebible.org/*"
+zone_name = "plumblinebible.org"
