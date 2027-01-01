@@ -10,7 +10,3 @@ not_found_handling = "404-page"
 [[routes]]
 pattern = "plumblinebible.org/*"
 zone_name = "plumblinebible.org"
-
-[[routes]]
-pattern = "www.plumblinebible.org/*"
-zone_name = "plumblinebible.org"

@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline无法启动。重新加载通常可以解决问题；如果仍然无法解决，故障报告需要用到下面的详细信息。",
   "boot.error.wasm": "Plumbline的引擎无法在此浏览器中启动。可以尝试关闭其他标签页后重新加载；如果问题持续出现，可能是浏览器版本过旧，不支持WebAssembly。",
   "boot.mishap": "出了点问题——重新加载",
-  "boot.oneTime": "3MB下载",
+  "boot.oneTime": "一次性下载",
   "boot.phase.download": "正在获取经文数据——{percent}%",
   "boot.phase.open": "正在打开文本…",
   "boot.phase.prepare": "正在准备研经引擎…",

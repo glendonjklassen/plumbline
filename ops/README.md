@@ -8,6 +8,10 @@
 Both addresses serve the same build. The .org's domain and DNS are at
 Cloudflare, and the .ch's are at Infomaniak.
 
+Each `www` name redirects to the name without it, so a reader's notes are
+never split between the two. On the .ch the Caddyfile does it. On the .org a
+Redirect Rule in the Cloudflare dashboard does it.
+
 ## Releases
 
 A release (`.github/workflows/release.yml`) builds the site and then:

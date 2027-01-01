@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline konnte nicht starten. Neuladen behebt das meistens; falls nicht, sind die Details unten das, was ein Fehlerbericht braucht.",
   "boot.error.wasm": "Die Engine von Plumbline ließ sich in diesem Browser nicht starten. Andere Tabs schließen und neu laden ist einen Versuch wert; tritt es weiter auf, ist der Browser vielleicht zu alt für WebAssembly.",
   "boot.mishap": "Etwas ist schiefgelaufen — neu laden",
-  "boot.oneTime": "3 MB Download",
+  "boot.oneTime": "Einmaliger Download",
   "boot.phase.download": "Bibeldaten werden geladen — {percent} %",
   "boot.phase.open": "Der Text wird geöffnet…",
   "boot.phase.prepare": "Die Studien-Engine wird vorbereitet…",

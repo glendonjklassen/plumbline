@@ -50,7 +50,7 @@
   "boot.error.unknown": "Plumbline could not start. Reloading usually clears it; if it does not, the details below are what a bug report needs.",
   "boot.error.wasm": "Plumbline's engine would not start in this browser. Closing other tabs and reloading is worth trying; if it keeps happening, the browser may be too old for WebAssembly.",
   "boot.mishap": "Something went wrong — reload",
-  "boot.oneTime": "3 MB download",
+  "boot.oneTime": "One-time download",
   "boot.phase.download": "Fetching scripture data — {percent}%",
   "boot.phase.open": "Opening the text…",
   "boot.phase.prepare": "Preparing the study engine…",

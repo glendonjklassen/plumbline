@@ -116,7 +116,7 @@
   "boot.error.unknown": "Plumbline 無法啟動。重新載入通常就能解決；如果沒有，回報問題時會需要下面的細節。",
   "boot.error.wasm": "Plumbline 的引擎無法在這個瀏覽器啟動。可以試著關閉其他分頁後重新載入；如果問題持續發生，可能是瀏覽器版本太舊，不支援 WebAssembly。",
   "boot.mishap": "發生錯誤——重新載入",
-  "boot.oneTime": "下載 3 MB",
+  "boot.oneTime": "一次性下載",
   "boot.phase.download": "正在下載聖經資料——{percent}%",
   "boot.phase.open": "正在開啟經文…",
   "boot.phase.prepare": "正在準備研經引擎…",
