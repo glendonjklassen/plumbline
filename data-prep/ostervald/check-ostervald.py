@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""Prove data/ost1996.jsonl against its claims — and against its source.
-
-    python3 data-prep/ostervald/check-ostervald.py [fra-ostervald.osis.xml]
-
-Eleven claims, in the `check-indic.py` mould. A textual finding counts only if
-a script produced it from a local file; this is that script for French.
-
-Two claims deliberately do NOT port from the Indic checker:
-
-  - "NFD is a no-op" — false for accented Latin by design: é decomposes. The
-    claim here is NFC-only (the corpus is composed), which is what the search
-    fold expects.
-  - "pre/post hold no letters" — French elision lives in `pre` ("l'homme" =
-    `l'` + `homme`) so the search index holds the word a reader types. The
-    claim becomes: `post` holds no letters, and every letter-bearing `pre` is
-    optional leading punctuation plus one whitelisted elision prefix.
-"""
-
 import json
 import re
 import sys
@@ -218,6 +200,6 @@ def main(src: str | None) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) > 2:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/ostervald/check-ostervald.py [fra-ostervald.osis.xml]", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1] if len(sys.argv) == 2 else None))

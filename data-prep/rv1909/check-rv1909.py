@@ -1,38 +1,4 @@
 #!/usr/bin/env python3
-"""Prove data/rv1909.jsonl is what it claims to be.
-
-    python3 data-prep/rv1909/check-rv1909.py [spa-rv1909.usfx.xml]
-
-`build-rv1909.py` makes a set of claims, and a script that only ran the builder
-would be trusting all of them. This checks each against evidence, and with the
-original source in hand it checks the most important one: that no word of
-scripture was lost on the way through.
-
-  1. THE ADDRESSES ARE THE KJV'S. Same 66 books, same chapter counts, same
-     last-verse numbers, same 31,102 refKeys — nothing more, nothing missing.
-     This is what makes `refKey` mean one verse in all three corpora, and it is
-     also what entitles Spanish to no `numbering` row in the language registry:
-     a reader's printed Reina-Valera agrees with the address on screen.
-  2. TOKENS REASSEMBLE. `pre + word + post` concatenated in order is the verse.
-     A tokenizer that drops a comma or eats a word passes every other check here.
-  3. WORDS ARE WHOLE. `pre` and `post` hold punctuation and never letters — a
-     tokenizer that peels a letter off a word reassembles perfectly and breaks
-     every tap target. Spanish opens its questions, so ¿ and ¡ must be `pre` and
-     never swallowed into a word.
-  4. THE DIVINE NAME IS MARKED, and only where it should be: flag 2 on "Jehová",
-     never on "Señor" and never on the compound place names.
-  5. TRANSLATOR-SUPPLIED WORDS ARE MARKED. Flag 1 on what the source wraps in
-     `<add>`, and on a plausible number of words — the italics carry the same
-     meaning here as in the KJV, and the reader's setting acts on both.
-  6. THE STRONG'S TAGS ARE SOUND. Every code resolves in data/strongs.json,
-     Hebrew codes only in the OT and Greek only in the NT, and there are enough
-     of them that the tagging visibly survived — the source carries ~390k tagged
-     spans, one code on the head word of each, so a corpus with far fewer means
-     a broken parse, not a leaner text.
-  7. NOTHING WAS LOST (needs the source file). Every verse's letters and digits,
-     ignoring whitespace and markup, are the source's.
-"""
-
 import json
 import re
 import sys

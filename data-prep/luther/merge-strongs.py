@@ -1,55 +1,4 @@
 #!/usr/bin/env python3
-"""Merge Strong's tags into data/luther1912.jsonl from the Zefania XML
-"Luther 1912 mit Strongs".
-
-    python3 data-prep/luther/merge-strongs.py "SF_2022-02-27_GER_LUTH1912_(LUTHER_1912_mit_Strongs).xml"
-
-Source: the Zefania XML project's Luther 1912 with Strong's numbers —
-SF_2022-02-27_GER_LUTH1912_Strongs_xml_220227.zip from
-https://sourceforge.net/projects/zefania-sharp/files/Bibles/GER/Lutherbibel/Luther%201912/
-(creator/publisher www.toledot.info; the file's own header declares
-"This Text is in the Public Domain").
-
-THE TOKENS DO NOT CHANGE. `luther1912-tok1` is frozen for the same reason
-`kjv1769-tok2` is — token-anchored reader data (weave spans) — so this script
-only fills each token's empty Strong's slot and touches nothing else. It
-asserts exactly that before writing.
-
-WHY ALIGNMENT IS BY BOOK, NOT BY VERSE ADDRESS. The two editions differ in two
-ways that verse addressing cannot bridge:
-
-  - VERSIFICATION. Our corpus sits at KJV addresses; the Zefania file uses
-    German numbering, and its verse boundaries shift in more places than the
-    inline-number record in german-numbering.tsv covers (1Kgs 4/5, 1Chr 6,
-    Neh 4, Ezek 21, Zech 2, ...). Aligning each book as ONE token stream in
-    reading order makes the numbering irrelevant: the words come in the same
-    order however the verse fences fall.
-  - ORTHOGRAPHY. Ours keeps the old spelling ("daß", "thun"); the Zefania text
-    is modernized ("dass", "tun"). Words are compared through a normalizing
-    fold (ß→ss, th→t, ey→ei, apostrophes out), plus handling for joined words
-    (our corpus has a few missing-space artifacts like "zornigüber") and
-    contractions ("wenn's" vs "wenn es").
-
-Words the alignment cannot confidently pair keep an EMPTY Strong's slot — a
-missing tag is honest, a guessed tag is not. The measured transfer rate is
-~98.3% of the source's ~350k tags; the script fails if it falls below the
-FLOOR, because a big drop means one of the editions changed under us.
-
-The source tags carry their own imperfections (an occasional tag lands on a
-neighbouring function word where Luther's German restructures the sentence).
-Those are transferred as-is; the tagging is the source's claim, not ours.
-
-ONE CLASS OF TAG IS DROPPED, after the merge: a code the KJV verse at the same
-address does not carry at all. Both texts render the same Hebrew and Greek, so
-a Strong's number that is nowhere in the KJV's verse cannot be in Luther's
-either — it is a source error (Ezra 2:7 tagged "Elam" with H1254, which is the
-verse's "a thousand two hundred fifty and four" read as a code) or a
-book-stream alignment that slid a word. Left in, the original-word lens of the
-word study bolded "Elam" under bara', "create" (maintainer, 2026-10-24). About
-1.6% of the transferred tags. `--prune` runs this pass alone over the shipped
-file, for a corpus merged before the rule existed.
-"""
-
 import json
 import sys
 import unicodedata
@@ -69,7 +18,6 @@ SOURCE = (
 PUNCT = ".,;:!?()[]»«„“”\"'’…-"
 
 def norm(word: str) -> str:
-    """Orthography-insensitive comparison form for the 1912 old/new spellings."""
     w = unicodedata.normalize("NFC", word).strip(PUNCT).lower()
     w = w.replace("ß", "ss").replace("th", "t").replace("ey", "ei")
     return w.replace("'", "").replace("’", "")
@@ -86,9 +34,6 @@ def osis_order() -> list[str]:
     return order
 
 def zefania_streams(xml: Path, order: list[str]):
-    """book → [(word, codes-or-None), ...] in reading order. Codes get their
-    testament prefix here (the file's numbers are bare), matching strongs.json
-    keys ("H7225"/"G26")."""
     tree = ElementTree.parse(xml)
     books = {}
     for book in tree.getroot().iter("BIBLEBOOK"):
@@ -113,7 +58,6 @@ def zefania_streams(xml: Path, order: list[str]):
     return books
 
 def align_book(our_words: list[str], zef):
-    """→ {our_stream_index: [codes]}, plus (transferred, tagged) counts."""
     a = [norm(w) for w in our_words]
     b = [norm(w) for (w, _) in zef]
     sm = SequenceMatcher(None, a, b, autojunk=False)
@@ -161,8 +105,6 @@ def align_book(our_words: list[str], zef):
     return out, transferred, tagged
 
 def kjv_codes() -> dict[tuple[str, int, int], set[str]]:
-    """Verse address → the KJV's own code set: the ground truth a transferred
-    tag has to sit inside."""
     codes: dict[tuple[str, int, int], set[str]] = {}
     with (ROOT / "data" / "kjv.jsonl").open(encoding="utf-8") as f:
         next(f)
@@ -172,9 +114,6 @@ def kjv_codes() -> dict[tuple[str, int, int], set[str]]:
     return codes
 
 def prune_foreign(rows, codes) -> int:
-    """Drop every tag the KJV verse at the same address does not carry (see the
-    module doc). Returns how many were dropped. Tokens, flags and the tags that
-    belong are untouched."""
     dropped = 0
     for r in rows:
         allowed = codes.get((r["b"], r["c"], r["v"]), set())
@@ -252,6 +191,6 @@ def main(src: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/luther/merge-strongs.py \"SF_2022-02-27_GER_LUTH1912_(LUTHER_1912_mit_Strongs).xml\"", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(prune_only() if sys.argv[1] == "--prune" else main(sys.argv[1]))

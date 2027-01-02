@@ -1,37 +1,4 @@
 #!/usr/bin/env python3
-"""Build data/luther1912.jsonl from the Unbound Bible's Luther 1912 export.
-
-    python3 data-prep/luther/build-luther.py luther_1912.json
-
-Source: https://github.com/kesaranb/luther1912 (a mirror of The Unbound Bible's
-`luther_1912` module, Biola University). The module's own metadata says
-`"copyright": 0, "copyright_statement": "This Bible is in the Public Domain."`
-and `"strongs": 0` — there is no Strong's tagging in it, which the language
-project's scope already accepts (docs/I18N.md).
-
-WHY THIS SOURCE, and it is the whole reason a German Bible is tractable at all:
-it has ALREADY BEEN MAPPED TO KJV VERSIFICATION. All 66 books, every chapter
-count and every last-verse number match `data/kjv.jsonl` exactly — 31,102
-verses. German tradition numbers about 350 verses differently (Joel and Malachi
-split chapters, Exodus and Numbers shift within them), and rather than renumber,
-the Unbound editors moved the text to the KJV address and LEFT THE GERMAN NUMBER
-IN THE VERSE as a `3:19 ` prefix. So `refKey` means the same verse in both
-corpora, and nothing the reader has written needs migrating.
-
-Those prefixes have to come out — they are an editorial artifact, not scripture —
-and `check-luther.py` proves they are gone. They are also the exact data a
-"show German verse numbers" feature would want, so this script writes them to
-`data-prep/luther/german-numbering.tsv` on the way past instead of discarding
-them.
-
-The output is `kjv.jsonl`'s frozen shape (CLAUDE.md §Data formats): a header
-line, then one verse per line with positional tokens
-`[pre, word, post, [strongs], flags]`. Strong's is always empty here — a
-SEPARATE later pass, `merge-strongs.py`, fills the slots from the Zefania
-tagged edition, so a rebuild from this source must be followed by a re-merge.
-Of the flag bits only DIVINE NAME (2) is set — see `divine_name` below.
-"""
-
 import json
 import re
 import sys
@@ -57,12 +24,6 @@ POST = ".,;:!?)]»“”\"'…"
 PRE = "([«„\"'"
 
 def osis_order(kjv: Path) -> list[str]:
-    """The 66 OSIS ids in canon order, taken from the KJV corpus itself.
-
-    Read rather than restated: this script's whole claim is that its output sits
-    at the same addresses as `kjv.jsonl`, and a hand-typed list here would be a
-    second source for that fact.
-    """
     order: list[str] = []
     with kjv.open() as f:
         next(f)
@@ -74,23 +35,10 @@ def osis_order(kjv: Path) -> list[str]:
     return order
 
 def divine_name(word: str) -> bool:
-    """Whether this word is Luther's rendering of the Tetragrammaton."""
     bare = word.strip("".join(set(POST) | set(PRE)))
     return bare in DIVINE
 
 def tokenize(text: str) -> list:
-    """Split a verse into `[pre, word, post, [], flags]` tokens.
-
-    Whitespace-split, then punctuation peeled off each end. That is the whole
-    algorithm, and it is enough because the invariant the format actually needs
-    is that `pre + word + post` concatenated back in order reproduces the verse —
-    which `check-luther.py` asserts for all 31,102 of them rather than trusting
-    it here.
-
-    German hyphenated compounds and apostrophes stay INSIDE the word
-    ("Gefängnis", "Juda's", "Bath-Seba"): a reader tapping one wants the whole
-    word, and splitting on the hyphen would make two words out of one name.
-    """
     tokens = []
     for raw in text.split():
         pre = ""
@@ -152,6 +100,6 @@ def main(src: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/luther/build-luther.py luther_1912.json", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1]))

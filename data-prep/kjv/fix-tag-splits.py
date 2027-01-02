@@ -1,34 +1,4 @@
 #!/usr/bin/env python3
-"""Rejoin KJV words the SWORD import split at a markup boundary.
-
-The eBible `engKJV2006eb` module closes a Strong's `<w>` tag in the middle of
-some words (`<w lemma="strong:G4314">agains</w>t`, `<w>who</w><w>soever</w>`),
-and the overlay importer treats every tag boundary as a word boundary, so the
-corpus carried "agains t", "who soever", "mid night" and 44 more two-piece
-words — every one in the New Testament, where the module's tagging is denser.
-Eight further readings are spaced in the module itself ("what soever",
-"can not") though the 1769 text prints them as one word and the corpus prints
-them joined everywhere else; they are listed separately below.
-
-This script merges those pieces into one token (Strong's refs concatenated,
-flags OR-ed, the first piece's `pre` and the last piece's `post` kept) and
-re-indexes the sidecar addressed by token index:
-
-  - data/akjv.jsonl   spans `[start, end, text]` — shifted; a span that now
-                      matches the KJV text letter for letter is dropped, a
-                      verse left with no spans is dropped, and the header's
-                      verse count follows
-
-Run from the repo root once, after a re-import; it refuses to write when any
-listed verse no longer carries its pieces (a corpus already fixed), so a second
-run cannot damage anything. Rebuild the packed overlay afterwards:
-
-    cargo run --release -p plumbline-hydrate -- akjvb --from data/akjv.jsonl
-
-Derivation: `grep -nE '</w>[A-Za-z’]|[A-Za-z’]<w |</w><w ' data/raw/kjv.imp`
-over the module dump in the overlay checkout, plus a bigram scan of the corpus
-for two-piece words whose join is a common corpus word.
-"""
 import json
 import sys
 from pathlib import Path
@@ -102,8 +72,6 @@ def ref_of(v):
     return f'{v["b"]} {v["c"]}:{v["v"]}'
 
 def find_runs(tokens, pieces):
-    """Start indices where `pieces` sit as adjacent tokens with nothing but a
-    possessive apostrophe between them."""
     out = []
     n = len(pieces)
     for i in range(len(tokens) - n + 1):

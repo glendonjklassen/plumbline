@@ -1,35 +1,4 @@
 #!/usr/bin/env python3
-"""Prove data/luther1912.jsonl is what it claims to be.
-
-    python3 data-prep/luther/check-luther.py [luther_1912.json]
-
-`build-luther.py` makes four claims, and a script that only ran the builder
-would be trusting all of them. This checks each one against evidence, and with
-the original export in hand it checks the fifth and most important: that no word
-of scripture was lost on the way through.
-
-  1. THE ADDRESSES ARE THE KJV'S. Same 66 books, same chapter counts, same
-     last-verse numbers, same 31,102 refKeys — nothing more, nothing missing.
-     This is the claim the whole language project rests on: it is what makes
-     `refKey` mean one verse in both corpora and a versification map unnecessary.
-  2. TOKENS REASSEMBLE. `pre + word + post` concatenated in order is the verse.
-     A tokenizer that drops a comma or eats a word passes every other check here.
-  3. NO ARTIFACTS SURVIVE. No inline `n:n` German verse numbers, no `{}`, no
-     leading dashes, no doubled spaces.
-  4. WORDS ARE WHOLE. `pre` and `post` hold punctuation and never letters — a
-     tokenizer that peels a letter off a word reassembles perfectly and breaks
-     every tap target.
-  5. THE DIVINE NAME IS MARKED, and only where it should be: flag 2 on caps
-     HERR/HERRN/HERRE, never on the ordinary word "Herr".
-  6. NOTHING WAS LOST (needs the source file). Every verse's letters and digits,
-     ignoring whitespace and the stripped artifacts, are the source's.
-  7. THE STRONG'S TAGS ARE SOUND (merge-strongs.py's claims): every code
-     resolves in data/strongs.json, Hebrew codes only in the OT and Greek only
-     in the NT, and there are enough of them that the merge visibly ran — the
-     source carries ~350k tags, so a corpus with under 300k means a broken or
-     skipped merge, not a smaller edition.
-"""
-
 import json
 import re
 import sys

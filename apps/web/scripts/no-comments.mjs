@@ -151,9 +151,17 @@ function pythonComments(text) {
   const out = [];
   const n = text.length;
   let i = 0;
+  let depth = 0;
+  const alone = (from, to) => {
+    const before = text.slice(text.lastIndexOf("\n", from - 1) + 1, from);
+    let end = text.indexOf("\n", to);
+    if (end < 0) end = n;
+    return /^\s*[rRbBuU]{0,2}$/.test(before) && /^\s*$/.test(text.slice(to, end));
+  };
   while (i < n) {
     const c = text[i];
     if (c === '"' || c === "'") {
+      const from = i;
       if (text.startsWith(c.repeat(3), i)) {
         let j = i + 3;
         while (j < n && !text.startsWith(c.repeat(3), j)) j += text[j] === "\\" ? 2 : 1;
@@ -163,12 +171,17 @@ function pythonComments(text) {
         while (j < n && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
         i = j + 1;
       }
+      if (depth === 0 && alone(from, i)) out.push([from, i]);
     } else if (c === "#") {
       let j = text.indexOf("\n", i);
       if (j < 0) j = n;
       out.push([i, j]);
       i = j;
-    } else i++;
+    } else {
+      if (c === "(" || c === "[" || c === "{") depth++;
+      else if (c === ")" || c === "]" || c === "}") depth = Math.max(0, depth - 1);
+      i++;
+    }
   }
   return out;
 }

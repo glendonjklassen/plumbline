@@ -1,52 +1,4 @@
 #!/usr/bin/env python3
-"""Prove data/pan-fbi.jsonl and data/hin-fbi.jsonl are what they claim to be.
-
-    python3 data-prep/indic/check-indic.py pa [Punjabi_Bible-master]
-    python3 data-prep/indic/check-indic.py hi [Hindi_Bible-master]
-
-Each numbered check is a claim `build-indic.py` makes, tested against evidence.
-With the source in hand, check 11 tests the one that matters most: that no word
-of scripture was lost on the way through.
-
-  1. THE ADDRESSES ARE THE KJV'S. Same 66 books, chapter counts, last-verse
-     numbers and 31,102 refKeys — what makes a refKey mean one verse in every
-     corpus.
-  2. THE TWO SPLITS WERE MERGED IN THE RIGHT DIRECTION. A build that appended
-     both keeps every word, passes checks 1, 4 and 11, and prints Rev 13:1 with
-     its first clause last.
-  3. IT IS A TEXTUS RECEPTUS NEW TESTAMENT. Twenty readings a critical text
-     omits or brackets must be present AND carry real words — an edition can
-     keep the verse number and empty the verse.
-  4. TOKENS REASSEMBLE. `pre + word + post` in order is the verse. A tokenizer
-     that drops a danda passes every other check here.
-  5. WORDS ARE WHOLE. No `pre`/`post` holds a letter, and no word begins with a
-     combining mark — that is a split inside a grapheme cluster, which
-     reassembles perfectly, renders as a dotted circle and matches no search.
-     Tested on category M, not Mn: these vowel signs are half Mc (spacing), so
-     an Mn-only test misses half of them. A word ENDING in a virama is ordinary
-     and is not checked.
-  6. THE TEXT WAS NOT NORMALISED. NFC and NFD must both be no-ops. Normalising
-     Gurmukhi rewrites letters — the precomposed nukta forms are on Unicode's
-     composition exclusion list, so NFC decomposes them — and Devanagari is on
-     the same list. Checked because the offending line is one call a later
-     maintainer could add by habit.
-  7. THE DIVINE NAME IS MARKED, at a rate near the KJV's own 6,892, and only on
-     the bare name.
-  8. SUPERSCRIPTIONS AND PARAGRAPHS ARE MARKED. Flag 4 on psalm titles, folded
-     into verse 1; flag 8 at a rate near the KJV's, never on a flag-4 token.
-  9. THERE ARE NO STRONG'S CODES AND NO ITALICS. Both absences are deliberate,
-     and a check is what keeps a deliberate absence from becoming an accidental
-     presence later.
- 10. THE CORPUS IS ONE TEXT. A sentence terminator accounting for more than 1%
-     of the corpus's terminators must be used by at least 90% of its books.
-     This catches a source assembled by splicing a modern translation into an
-     older one, which passes every other check on this list: the two texts
-     punctuate differently and no book uses both conventions. The 1% floor
-     keeps the rule off the handful of odd terminators a clean source carries.
- 11. NOTHING WAS LOST (needs the source). Every verse's letters and marks,
-     ignoring whitespace and punctuation, are the source's.
-"""
-
 import collections
 import json
 import re
@@ -110,21 +62,12 @@ def load(path: Path) -> tuple[dict, dict]:
     return header, rows
 
 def letters(s: str) -> str:
-    """Letters and their marks — no punctuation, no whitespace.
-
-    THE MARKS ARE KEPT. In these scripts a mark is not decoration: ि is the
-    vowel, and a pass that reordered or dropped one would leave every word
-    looking about right and every search for it failing. Whitespace and
-    punctuation are ignored, because the build deliberately re-spaces the text
-    around the markers it drops.
-    """
     return "".join(c for c in s if unicodedata.category(c)[0] in ("L", "M"))
 
 def render(toks: list) -> str:
     return "".join(a + b + c for a, b, c, _, _ in toks)
 
 def read_source(src: str) -> list[str]:
-    """The 66 USFM files' text, in filename order. Not normalised — claim 6."""
     p = Path(src)
     if p.is_dir():
         names = sorted(f for f in p.rglob("*") if f.suffix.lower() in (".usfm", ".sfm"))
@@ -301,6 +244,6 @@ def main(code: str, src: str | None) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/indic/check-indic.py pa [Punjabi_Bible-master]\n       python3 data-prep/indic/check-indic.py hi [Hindi_Bible-master]", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None))
