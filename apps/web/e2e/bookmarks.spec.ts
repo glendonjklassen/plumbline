@@ -33,8 +33,9 @@ test("several chips are visible at once, not one page at a time", async ({ page 
     await s.author("planStart", "nt-90", new Date().toISOString());
     await s.author("planStart", "bible-365", new Date().toISOString());
   });
-  const chips = page.locator(".plan-chip-row .plan-chip, .plan-chip-row .bm-tile");
-  await expect(chips).toHaveCount(2, { timeout: 10_000 });
+  await expect(page.locator(".plan-chip-row .plan-chip")).toHaveCount(2, { timeout: 10_000 });
+  const chips = page.locator(".plan-chip-row .spot-chip, .plan-chip-row .plan-chip, .plan-chip-row .bm-tile");
+  await expect(chips.nth(0)).toHaveAttribute("data-spotlight", "wordStudy");
   await expect(chips.nth(0)).toBeInViewport({ ratio: 1 });
   await expect(chips.nth(1)).toBeInViewport({ ratio: 1 });
   await chips.last().scrollIntoViewIfNeeded();

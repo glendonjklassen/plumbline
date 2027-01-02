@@ -227,7 +227,7 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
     await run("memoryGrade", "John 3:16", "easy", stamp(ago(20)));
     await run("memoryGrade", "John 3:16", "easy", stamp(ago(10)));
     await run("prayerAdd", "Daily bread", "request", stamp(ago(20)));
-    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying.find((p: any) => p.title === "Daily bread").id as string;
     await run("prayerPrayed", id, local(ago(10)));
     return id;
   });
@@ -289,7 +289,7 @@ test("level with the period before is a tick, and today draws no down arrow", as
       if (err) throw new Error(err);
     };
     await run("prayerAdd", "Daily bread", "request", ago(20).toISOString().replace(/\.\d{3}Z$/, "Z"));
-    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying.find((p: any) => p.title === "Daily bread").id as string;
     await run("prayerPrayed", id, local(ago(10)));
     await run("prayerPrayed", id, local(ago(3)));
   });
@@ -427,7 +427,7 @@ test("prayer kept up puts a glint under the mark", async ({ page }) => {
       if (err) throw new Error(err);
     };
     await run("prayerAdd", "Daily bread", "request", ago(20).toISOString().replace(/\.\d{3}Z$/, "Z"));
-    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying.find((p: any) => p.title === "Daily bread").id as string;
     for (let d = 6; d >= 0; d--) await run("prayerPrayed", id, local(ago(d)));
   });
   await openStudy(page);
