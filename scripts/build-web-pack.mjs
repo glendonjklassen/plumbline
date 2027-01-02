@@ -143,17 +143,6 @@ if (existsSync(suggestedDir)) {
   });
 }
 
-const akjvTmp = join(tmpdir(), `plumbline-akjvb-${process.pid}`);
-execFileSync(
-  "cargo",
-  ["run", "--release", "--locked", "-q", "-p", "plumbline-hydrate", "--", "akjvb",
-   "--from", join(repo, "data", AKJV_TEXT), "--out", akjvTmp],
-  { cwd: repo, stdio: ["ignore", "inherit", "inherit"] },
-);
-const akjvRaw = readFileSync(akjvTmp);
-rmSync(akjvTmp, { force: true });
-emit("data", AKJV_PACKED, akjvRaw);
-
 files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 const manifest = {
   formatVersion: 2,

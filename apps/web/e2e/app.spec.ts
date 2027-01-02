@@ -120,83 +120,18 @@ test("after a relaunch, the first word study is already warm", { tag: "@perf" },
   ).toBe(settled.study);
 });
 
-test("the AKJV overlay re-words the reader, and only the reader", async ({ page }) => {
+test("the plain-English overlay is not offered", async ({ page }) => {
   await boot(page);
-  await page.waitForFunction(() => (window as any).__plumbline.akjvAvailable === true, null, {
-    timeout: 90_000,
-  });
-
-  expect(await page.evaluate(() => (window as any).__plumbline.config.akjvOverlay)).toBeFalsy();
-
-  await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(true));
-
-  const spans = await page.evaluate(async () => {
+  await page.evaluate(() => {
     const s = (window as any).__plumbline;
-    const out: any[] = [];
-    for (const i of [4, 6, 7]) out.push(await s.engine.akjvToken("John 3:3", i));
-    return out;
+    s.config.akjvOverlay = true;
+    s.settingsPage = "reading";
+    s.showSettings = true;
   });
-  expect(spans[0]).toEqual({ akjv: "to", kjv: "unto" });
-  expect(spans[1]).toEqual({ akjv: "Truly, truly", kjv: "Verily, verily," });
-  expect(spans[2]).toEqual(spans[1]);
-  expect(await page.evaluate(() => (window as any).__plumbline.engine.akjvToken("John 3:3", 0))).toBeNull();
-
-  const kept = await page.evaluate(async () => {
-    const s = (window as any).__plumbline;
-    return {
-      verse: (await s.engine.verse("John 3:3"))?.body,
-      copied: await s.engine.copyText("John 3:3", "verse"),
-      drill: (await s.engine.memoryDrill("John 3:3", 0))?.text,
-    };
-  });
-  expect(kept.verse).toContain("Verily, verily");
-  expect(kept.verse).not.toContain("Truly");
-  expect(kept.copied).toContain("Verily, verily");
-  expect(kept.copied).not.toContain("Truly");
-  expect(kept.drill).toContain("Verily, verily");
-
-  await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(false));
-  expect(await page.evaluate(() => (window as any).__plumbline.config.akjvOverlay)).toBe(false);
-});
-
-test("flipping the overlay re-lays the page immediately", async ({ page }) => {
-  await boot(page);
-  await page.waitForFunction(() => (window as any).__plumbline.akjvAvailable === true, null, {
-    timeout: 90_000,
-  });
-  const wordsOnScreen = async () =>
-    page.evaluate(async () => {
-      const s = (window as any).__plumbline;
-      const raw = await s.rpc.layout("John", 3, { font: 18, width: 700, lineSpacing: 1.35, versePerLine: false });
-      return (raw?.items ?? []).filter((i: any) => i.kind === "word").map((i: any) => i.text).join(" ");
-    });
-
-  const before = await wordsOnScreen();
-  expect(before).toContain("Verily");
-
-  await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(true));
-  const after = await wordsOnScreen();
-  expect(after).toContain("Truly");
-  expect(after).not.toContain("Verily");
-
-  await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(false));
-  expect(await wordsOnScreen()).toContain("Verily");
-
-  const layouts = await page.evaluate(() => {
-    const s = (window as any).__plumbline;
-    (window as any).__layoutCalls = 0;
-    const real = s.rpc.layout.bind(s.rpc);
-    s.rpc.layout = (...a: unknown[]) => {
-      (window as any).__layoutCalls++;
-      return real(...a);
-    };
-    return (window as any).__layoutCalls;
-  });
-  expect(layouts).toBe(0);
-  await page.evaluate(() => (window as any).__plumbline.setAkjvOverlay(true));
-  await expect
-    .poll(() => page.evaluate(() => (window as any).__layoutCalls), { timeout: 10_000 })
-    .toBeGreaterThan(0);
+  await expect(page.getByText("Original languages", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Wording", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__plumbline.rpc.call("akjvAvailable"))).toBe(false);
+  expect(await page.evaluate(() => (window as any).__plumbline.engine.akjvToken("John 3:3", 4))).toBeNull();
 });
 
 test("menus open promptly after boot (freeze regression)", { tag: "@perf" }, async ({ page }) => {
