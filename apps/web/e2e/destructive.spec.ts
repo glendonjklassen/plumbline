@@ -89,7 +89,7 @@ test("deleting a weave from its compare card asks, and Cancel keeps it", async (
   ).toContain("DoomedWeave");
 
   await del.click();
-  await confirm(page).getByRole("button", { name: "Delete weave" }).click();
+  await confirm(page).getByRole("button", { name: "Delete linked passages" }).click();
   await expect
     .poll(async () => (await weaves()).map((w: any) => w.name), { timeout: 15_000 })
     .not.toContain("DoomedWeave");

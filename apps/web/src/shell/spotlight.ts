@@ -68,7 +68,7 @@ const hasPlans: Signal = (s) => {
 };
 const hasCards: Signal = (s) => {
   const cards = s.q("memoryCoverage", dayStamp())?.cards ?? null;
-  return cards == null ? null : cards.length > 0;
+  return cards == null ? null : cards.length > 1 || cards.some((c) => c.reps > 0);
 };
 const overlayOnOrAbsent: Signal = (s) => !s.akjvAvailable || !!s.config.akjvOverlay;
 

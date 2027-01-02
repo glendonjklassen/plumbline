@@ -506,10 +506,10 @@ fn constellation_caption(n_pins: usize, free_total: usize, page: usize) -> Strin
     let body = if free_lanes == 0 {
         "all lanes pinned — unpin one to page".to_string()
     } else if free_total == 0 {
-        "no free weaves".to_string()
+        "no more sets".to_string()
     } else {
         format!(
-            "weaves {}–{} of {} · largest first · click the ▪ to pin a lane",
+            "sets {}–{} of {} · largest first · click the ▪ to pin a lane",
             page * free_lanes + 1,
             free_total.min((page + 1) * free_lanes),
             free_total

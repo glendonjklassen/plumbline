@@ -1,21 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { topBar } from "./chrome-helpers";
 
-async function open(page: Page): Promise<void> {
+async function boot(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await topBar(page);
   await expect(page.locator(".pane canvas").first()).toBeVisible({ timeout: 90_000 });
-}
-
-async function boot(page: Page): Promise<void> {
-  await open(page);
-  await page.evaluate(async () => {
-    const s = (window as any).__plumbline;
-    const d = new Date();
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    for (const p of (await s.fetchQ("prayers", day)).praying) await s.author("prayerDelete", p.id);
-  });
 }
 
 function tool(page: Page, name: "Filter" | "Edit" | "Add a prayer") {
@@ -35,20 +25,6 @@ async function openPrayer(page: Page): Promise<void> {
   await page.locator(".bottom-nav").getByRole("button", { name: "Pray", exact: true }).click();
   await expect(page.locator('section[aria-label="Prayer"]')).toBeVisible();
 }
-
-test("a new home has one prayer, Psalm 119:18, kept as ongoing", async ({ page }) => {
-  await open(page);
-  const reminder = page.locator(".plan-chip-row [data-prayer]");
-  await expect(reminder).toHaveText("1 prayer", { timeout: 30_000 });
-  await reminder.click();
-  const list = page.locator('[data-surface="prayer-list"] .item');
-  await expect(list).toHaveCount(1, { timeout: 30_000 });
-  await expect(list.first().locator(".title")).toHaveText(
-    "Open thou mine eyes, that I may behold wondrous things out of thy law. (Psalm 119:18)",
-  );
-  await expect(list.first().getByRole("button", { name: "Prayed", exact: true })).toBeVisible();
-  await expect(list.first().getByRole("button", { name: "Answered", exact: true })).toHaveCount(0);
-});
 
 test("a prayer is added, prayed for, answered, moved back and deleted", async ({ page }) => {
   await boot(page);

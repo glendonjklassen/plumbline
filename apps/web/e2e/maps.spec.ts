@@ -232,7 +232,7 @@ test("the constellation draws its lanes, names a star, pages and pins", async ({
 
   const caption = page.locator(".popup .bar .caption");
   const resting = (await caption.textContent()) ?? "";
-  expect(resting, "the frame's caption carries the engine's paging summary").toMatch(/weaves 1–\d+ of \d+/);
+  expect(resting, "the frame's caption carries the engine's paging summary").toMatch(/sets 1–\d+ of \d+/);
 
   await page.mouse.move(...(await pointAt(page, star.x, star.y, star.W, star.H)));
   await expect(caption, `hovering ${star.display} should name it`).toHaveText(`${star.display} · ${star.lane}`);
@@ -257,7 +257,7 @@ test("the constellation draws its lanes, names a star, pages and pins", async ({
   await expect(pageCount).toHaveText(/^1 \/ \d+$/);
   await page.locator('.popup .pager button[aria-label="Next page"]').click();
   await expect(pageCount).toHaveText(/^2 \/ \d+$/);
-  await expect(caption).toHaveText(/weaves 19–\d+ of \d+/);
+  await expect(caption).toHaveText(/sets 19–\d+ of \d+/);
   const p2 = await drawnProfile(page, { plot: [0.135, 0, 1, 1] });
   expect(p2.columns, "page two should be drawn across the canon too").toBe(COLUMNS);
   expect(p2.bands.plot, "page two should have lanes on it").toBeGreaterThan(0.005);

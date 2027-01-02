@@ -80,7 +80,7 @@ test("merging asks first, names both sides, and deletes the source", async ({ pa
   await openTags(page);
 
   await act(page, "Zeta mercy", "Merge into another topic");
-  const into = page.getByRole("dialog", { name: /Choose the tag to merge/ });
+  const into = page.getByRole("dialog", { name: /Choose the topic to merge/ });
   await expect(into.getByRole("button", { name: "Zeta mercy" })).toHaveCount(0);
   await into.getByRole("button", { name: "Zeta grace" }).click();
 
@@ -105,7 +105,7 @@ test("backing out of the merge question changes nothing", async ({ page }) => {
   await openTags(page);
 
   await act(page, "Zeta mercy", "Merge into another topic");
-  await page.getByRole("dialog", { name: /Choose the tag to merge/ }).getByRole("button", { name: "Zeta grace" }).click();
+  await page.getByRole("dialog", { name: /Choose the topic to merge/ }).getByRole("button", { name: "Zeta grace" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
 
   const names = await tagNames(page);

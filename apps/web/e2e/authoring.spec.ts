@@ -84,15 +84,15 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
   await expect(makeWeave, "a two-verse tag offers the conversion").toBeVisible({ timeout: 30_000 });
   await makeWeave.click();
 
-  const sheet = page.getByRole("dialog").filter({ hasText: "Make a weave" });
+  const sheet = page.getByRole("dialog").filter({ hasText: "Link the passages in" });
   await expect(sheet, "the sheet defaults to every member checked").toContainText("2 of 2 passages");
-  await sheet.getByRole("button", { name: "Create weave" }).click();
+  await sheet.getByRole("button", { name: "Link passages" }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator(".toast", { hasText: "2 passages chained" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".toast", { hasText: "Linked 2 passages" })).toBeVisible({ timeout: 30_000 });
 
   await page.locator("nav.browse").getByRole("button", { name: "Study" }).click();
   await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
-  await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Browse linked passages/ }).click();
   await expect(
     panel.locator("p", { hasText: TAG }),
     "two chained passages are one link, and it is in the weave library",

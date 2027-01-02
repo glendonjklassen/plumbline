@@ -124,7 +124,7 @@ test("Weaves opens a page holding the library and the review queue", async ({ pa
   await expect(page.locator(".bar h2")).toHaveText("Linked passages");
   await expect(page.locator(".ex-card", { hasText: /^Review suggested/ })).toBeVisible();
 
-  await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Browse linked passages/ }).click();
   await expect(page.locator("aside.panel")).toContainText("Linked passages");
 
   await page.keyboard.press("Escape");

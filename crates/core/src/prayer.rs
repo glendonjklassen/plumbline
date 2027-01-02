@@ -372,6 +372,11 @@ mod tests {
         assert!(p.title.ends_with("(Psalm 119:18)"), "{}", p.title);
         assert_eq!(p.kind, REQUEST);
         assert!(p.ongoing && !p.pinned && p.answered.is_none() && p.prayed.is_empty());
+        assert_eq!(
+            (p.created.as_str(), p.updated.as_str()),
+            ("{now}", "{now}"),
+            "the shell stamps it when it is seeded"
+        );
     }
 
     #[test]

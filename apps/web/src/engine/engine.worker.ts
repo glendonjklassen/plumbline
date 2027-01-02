@@ -23,6 +23,7 @@ import {
 } from "./pack";
 import { depotBytes, depotDelete, depotHas, depotKeys } from "./depot";
 import { PERF } from "./perf";
+import { startNewHome } from "./starter";
 import { backupMerge, backupOpen, backupPhrase, backupSeal } from "./backupCrypto";
 import { OWN_TABLE_PATHS, ownSummary, readOwnMeta, removeOwnFiles, storeOwnFiles } from "./ownBible";
 import { measureFor, readerFont, fontExtent, readerFontToken, setReaderFont } from "../reader/measure";
@@ -46,6 +47,7 @@ import {
   sessionSlot,
   sessionSlotAt,
   StudyEngine,
+  nowStamp,
   type LayoutCfg,
   utcOffsetMinutes,
 } from "./StudyEngine";
@@ -508,6 +510,7 @@ self.onmessage = async (ev: MessageEvent) => {
           m.locale ?? "",
           m.lang ?? "",
           m.sharedLang ?? "",
+          m.starters !== false,
         );
         syncZone();
         const w0 = performance.now();
@@ -522,6 +525,7 @@ self.onmessage = async (ev: MessageEvent) => {
           refreshAlts();
           self.postMessage({ type: "authored" });
         };
+        if (booted.home.isNew) startNewHome(booted.engine, nowStamp());
         booted.engine.onReadingWrite = () => {
           void booted!.home.persistUserDir("reading").catch((e) => {
             persistFailing = true;

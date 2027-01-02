@@ -4,6 +4,7 @@
   import { isOwnChoice } from "./engine/ownBible";
   import { DEFAULT_FONT, FONT_CSS_FAMILY, FONT_FILES } from "./engine/fonts.generated";
   import { EngineRpc, type WorkerProgress } from "./engine/worker-client";
+  import { startersWanted } from "./engine/starter";
   import {
     churchFromQuery,
     hasChurch,
@@ -118,6 +119,7 @@
           lang: ownHint() ? "en" : linkLang && !langChosen() ? linkLang : lastLang(),
           sharedLang: linkLang,
           textFont: hinted,
+          starters: startersWanted(),
         }),
         ...documentFaces(hinted),
       ]);

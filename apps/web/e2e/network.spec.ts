@@ -506,6 +506,7 @@ test("a release that adds a TEXT-stage file reaches the session that discovers i
 
     const name = (await catalogue())[0];
     await page.evaluate(() => ((window as any).__plumbline.screen = "plans"));
+    await page.locator('[data-tab="start"]').click();
     await expect(page.locator(".plan-builtin", { hasText: name })).toBeVisible({ timeout: 30_000 });
 
     await expect

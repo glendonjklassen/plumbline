@@ -266,7 +266,7 @@ test("phones keep ONE pane (no split; weaves navigate instead)", async ({ page }
   await expect(page.locator(".nav button[title='Split pane']")).toHaveCount(0);
   await page.locator(".bottom-nav").getByRole("button", { name: "Study", exact: true }).click();
   await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
-  await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Browse linked passages/ }).click();
   await page.locator("aside.panel button.link").first().click();
   await expect(page.locator(".pane canvas")).toHaveCount(1);
   const panes = await page.evaluate(() => (window as any).__plumbline.panes.length);
@@ -306,7 +306,7 @@ test("opening a weave splits to its passages; verse clicks stay responsive (free
   await boot(page);
   await page.getByRole("button", { name: "Study", exact: true }).click();
   await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
-  await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Browse linked passages/ }).click();
   await expect(page.locator("aside.panel")).toBeVisible();
   await page.locator("aside.panel button.link").first().click();
   await expect(page.locator(".pane canvas")).toHaveCount(2);

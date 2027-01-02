@@ -1,5 +1,6 @@
 import { Directory, File } from "@bjorn3/browser_wasi_shim";
 import { idbApply, idbEntries, idbGet } from "./idb";
+import { NEW_HOME_ONLY } from "./starter";
 
 const USER_DIRS = ["tags", "threads", "weaves", "notes", "memory", "reading", "plans", "devotionals", "hymnal", "prayers", "deleted", ".config"];
 const IDXCACHE = "data/kjv.jsonl.idxcache";
@@ -15,6 +16,7 @@ export async function dropLegacyIdxcache(): Promise<number> {
 
 export interface VirtualHome {
   root: Map<string, Directory | File>;
+  isNew: boolean;
   hadIdxcache: boolean;
   addFiles(files: Map<string, Uint8Array>): void;
   evict(paths: string[]): number;
@@ -84,6 +86,14 @@ function ensureDir(root: Map<string, Directory | File>, path: string): Directory
     contents = next.contents as Map<string, Directory | File>;
   }
   return dir!;
+}
+
+export function stampStock(bytes: Uint8Array, at: Date): Uint8Array {
+  const text = dec.decode(bytes);
+  if (!text.includes("{now}") && !text.includes("{today}")) return bytes;
+  const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+  const now = at.toISOString().replace(/\.\d{3}Z$/, "Z");
+  return enc.encode(text.replaceAll("{now}", now).replaceAll("{today}", day));
 }
 
 function insertFile(root: Map<string, Directory | File>, path: string, bytes: Uint8Array): void {
@@ -187,6 +197,7 @@ function decodeLangs(langs: Uint8Array | undefined, german: Uint8Array | undefin
 export async function buildHome(
   pack: Map<string, Uint8Array>,
   stockPaths: Set<string> = new Set(),
+  starters = true,
 ): Promise<VirtualHome> {
   const root = new Map<string, Directory | File>();
   const [userFiles, seededFlag, seededPathsFlag, bundledFlag, suggestedFlag, langsFlag, germanFlag] =
@@ -209,15 +220,23 @@ export async function buildHome(
         ? LEGACY_STOCK_PATHS
         : [],
   );
+  const isNew = starters && userFiles.size === 0 && !seededFlag && !seededPathsFlag;
   const toSeed = new Set<string>();
-  if (bundledOn) for (const p of stockPaths) if (pack.has(p) && !seededPaths.has(p)) toSeed.add(p);
+  const held = new Set<string>();
+  if (bundledOn) {
+    for (const p of stockPaths) {
+      if (!pack.has(p) || seededPaths.has(p)) continue;
+      if (isNew || !NEW_HOME_ONLY.some((dir) => p.startsWith(dir))) toSeed.add(p);
+      else held.add(p);
+    }
+  }
 
   const pristineStock = new Map<string, Uint8Array>();
   for (const [path, bytes] of pack) if (stockPaths.has(path)) pristineStock.set(path, bytes);
 
   for (const [path, bytes] of pack) {
     if (stockPaths.has(path) && !toSeed.has(path)) continue;
-    insertFile(root, path, bytes);
+    insertFile(root, path, toSeed.has(path) ? stampStock(bytes, new Date()) : bytes);
   }
 
   for (const d of USER_DIRS) ensureDir(root, d);
@@ -236,7 +255,7 @@ export async function buildHome(
     return run;
   }
 
-  if (toSeed.size > 0 || (seededFlag && !seededPathsFlag)) {
+  if (toSeed.size > 0 || held.size > 0 || (seededFlag && !seededPathsFlag)) {
     const seeded = new Map<string, Uint8Array>();
     for (const p of toSeed) {
       const bytes = readFile(root, p);
@@ -244,12 +263,14 @@ export async function buildHome(
     }
     if (seeded.size > 0) await idbApply("user", seeded);
     for (const p of toSeed) seededPaths.add(p);
+    for (const p of held) seededPaths.add(p);
     await idbApply("cache", new Map([[STOCK_SEEDED_PATHS, enc.encode(JSON.stringify([...seededPaths].sort()))]]));
     for (const [path, bytes] of seeded) synced.set(path, fingerprint(bytes));
   }
 
   return {
     root,
+    isNew,
     hadIdxcache: [...pack.keys()].some((p) => p.endsWith(".idxcache")),
     addFiles(files: Map<string, Uint8Array>) {
       for (const [path, bytes] of files) insertFile(root, path, bytes);

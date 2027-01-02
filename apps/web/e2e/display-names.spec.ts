@@ -38,7 +38,7 @@ test("the thread sheet names the book in full, and the thread still holds the re
   const sheet = page.locator('[data-surface="thread picker"]');
   await expect(sheet).toBeVisible({ timeout: 15_000 });
   await expect(sheet.locator("h2"), "the thread sheet is reading out an OSIS id").toHaveText(
-    `Add ${SHOWN} to a thread`,
+    `Add ${SHOWN} to a passage list`,
   );
 
   const name = "The greater gifts";

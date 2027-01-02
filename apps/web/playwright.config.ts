@@ -38,6 +38,10 @@ export default defineConfig({
   workers: 4,
   use: {
     baseURL: "http://localhost:4173",
+    storageState: {
+      cookies: [],
+      origins: [{ origin: "http://localhost:4173", localStorage: [{ name: "plumbline:starter", value: "off" }] }],
+    },
   },
   projects: [
     {

@@ -488,7 +488,16 @@ guidance lives.
   cannot read is never written over a readable one.
 - The stock study set (`stock/`) is seeded once; the reader's edits and
   deletions stick. Stock tags ship empty. The set ships one prayer, Psalm
-  119:18 in the King James's words, kept as ongoing.
+  119:18 in the King James's words, kept as ongoing. A stock file may ask for
+  the instant or the day it is seeded (`{now}`, `{today}`), and the shell fills
+  those in (`home.stampStock`).
+- A new home starts with three things in place (`engine/starter.ts`): the stock
+  prayer, John 3:16 as a memory card, and Bible in a year under way. They are
+  added once, on the first open of a home that holds nothing, through the same
+  calls the reader's own buttons make, so they are ordinary items the reader
+  can work, change or delete. A home that already holds anything never gets
+  them. The browser tests start without them (`plumbline:starter` set to `off`
+  in `localStorage`).
 
 ## Layout of the tree
 
