@@ -42,6 +42,8 @@ pub enum ImportError {
     Damaged(String),
     #[error("the numbering tables could not be read")]
     Tables,
+    #[error("the module is missing verses")]
+    MissingVerses,
 }
 
 impl ImportError {
@@ -58,6 +60,7 @@ impl ImportError {
             ImportError::Empty => "empty",
             ImportError::Damaged(_) => "damaged",
             ImportError::Tables => "tables",
+            ImportError::MissingVerses => "missingVerses",
         }
     }
 
@@ -292,6 +295,25 @@ pub fn import(archive: &[u8], canons: &Canons, maps: &Maps) -> Result<Imported, 
     finish(&conf, system_name, maps, placed)
 }
 
+const REQUIRED: [(&str, u16, u16); 16] = [
+    ("Matt", 17, 21),
+    ("Matt", 18, 11),
+    ("Matt", 23, 14),
+    ("Mark", 7, 16),
+    ("Mark", 9, 44),
+    ("Mark", 9, 46),
+    ("Mark", 11, 26),
+    ("Mark", 15, 28),
+    ("Luke", 17, 36),
+    ("Luke", 23, 17),
+    ("John", 5, 4),
+    ("Acts", 8, 37),
+    ("Acts", 15, 34),
+    ("Acts", 24, 7),
+    ("Acts", 28, 29),
+    ("Rom", 16, 24),
+];
+
 fn finish(conf: &conf::Conf, system: &str, maps: &Maps, mut placed: Placed) -> Result<Imported, ImportError> {
     let mut present: BTreeSet<usize> = placed.body.keys().map(|k| k.0).collect();
     present.extend(placed.titles.keys().map(|k| k.0));
@@ -300,6 +322,15 @@ fn finish(conf: &conf::Conf, system: &str, maps: &Maps, mut placed: Placed) -> R
     }
     if !present.iter().any(|&bi| bi >= FIRST_NEW_TESTAMENT_BOOK) {
         return Err(ImportError::OldTestamentOnly);
+    }
+    let dropped = REQUIRED.iter().any(|&(book, chapter, verse)| {
+        canon::book_order(book).is_some_and(|bi| {
+            !placed.body.contains_key(&(bi, chapter, verse))
+                && placed.body.range((bi, chapter, 0)..=(bi, chapter, u16::MAX)).next().is_some()
+        })
+    });
+    if dropped {
+        return Err(ImportError::MissingVerses);
     }
     let mut verses: Vec<Verse> = Vec::new();
     let mut printed = Vec::new();

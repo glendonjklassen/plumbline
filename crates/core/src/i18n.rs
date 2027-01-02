@@ -84,7 +84,7 @@ static SPECS: [LangSpec; Lang::COUNT] = [
         script: Script::Latin,
         catalog: include_str!("i18n/en.json"),
         corpus: Some(CorpusSpec { file: "kjv.jsonl", tokenization: crate::canon::TOKENIZATION_VERSION, label: "KJV" }),
-        modernization: Some("akjv.jsonl"),
+        modernization: None,
         gospel: true,
         tagged: true,
         numbering: None,

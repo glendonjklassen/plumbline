@@ -1810,52 +1810,15 @@ fn tier0_endpoints_via_abi() {
 }
 
 #[test]
-fn akjv_overlay_loads_with_stage_two() {
+fn the_overlay_is_not_loaded_even_when_its_file_is_in_the_home() {
     use std::ffi::CString;
     const OVERLAY: &str = concat!(
         r#"{"format":"overlay-akjv-v1","tokenization":"kjv1769-tok2","source":"AKJV"}"#,
         "\n",
         r#"{"b":"John","c":3,"v":16,"d":[[4,4,"this"]]}"#,
     );
-    for (stamp, expect) in [("kjv1769-tok2", true), ("kjv1611-tok1", false)] {
-        unsafe {
-            let home = std::env::temp_dir().join(format!("plumbline-ffi-akjv-{}-{stamp}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&home);
-            std::fs::create_dir_all(home.join("data")).unwrap();
-            std::fs::write(home.join("data").join("kjv.jsonl"), KJV).unwrap();
-            std::fs::write(home.join("data").join("strongs.json"), STRONGS).unwrap();
-            std::fs::write(home.join("data").join("akjv.jsonl"), OVERLAY.replace("kjv1769-tok2", stamp)).unwrap();
-
-            let home_c = CString::new(home.to_str().unwrap()).unwrap();
-            let mut err: *mut c_char = ptr::null_mut();
-            let e = plumbline_engine_open(home_c.as_ptr(), &mut err);
-            assert!(!e.is_null(), "engine opened");
-            let eng = &*e;
-            assert!(eng.akjv().is_none(), "overlay is not on the boot path");
-            eng.load_core_data();
-            let got = eng.akjv();
-            assert_eq!(got.is_some(), expect, "stamp {stamp}");
-            if let Some(a) = got {
-                let v = VRef::new("John", 3, 16);
-                assert_eq!(a.span_at(&v, 4).map(|s| s.text.as_str()), Some("this"));
-                assert_eq!(a.span_at(&v, 3), None);
-            }
-            plumbline_engine_free(e);
-            let _ = std::fs::remove_dir_all(&home);
-        }
-    }
-}
-
-#[test]
-fn akjv_overlay_relays_the_chapter_and_keeps_hit_testing() {
-    use std::ffi::CString;
-    const OVERLAY: &str = concat!(
-        r#"{"format":"overlay-akjv-v1","tokenization":"kjv1769-tok2","source":"AKJV"}"#,
-        "\n",
-        r#"{"b":"John","c":3,"v":16,"d":[[5,5,"earth"]]}"#,
-    );
     unsafe {
-        let home = std::env::temp_dir().join(format!("plumbline-ffi-akjvlay-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("plumbline-ffi-akjv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join("data")).unwrap();
         std::fs::write(home.join("data").join("kjv.jsonl"), KJV).unwrap();
@@ -1865,44 +1828,11 @@ fn akjv_overlay_relays_the_chapter_and_keeps_hit_testing() {
         let home_c = CString::new(home.to_str().unwrap()).unwrap();
         let mut err: *mut c_char = ptr::null_mut();
         let e = plumbline_engine_open(home_c.as_ptr(), &mut err);
-        assert!(!e.is_null());
-        (*e).load_core_data();
-        assert!(plumbline_engine_akjv_available(e), "the home carries one");
-
-        let words = |e: *const PlumblineEngine| -> Vec<String> {
-            let dl =
-                plumbline_engine_layout_chapter(e, c"John".as_ptr(), 3, cfg(), Some(mono_measure), ptr::null_mut());
-            assert!(!dl.is_null());
-            let json = take(plumbline_layout_to_json(dl)).unwrap();
-            plumbline_layout_free(dl);
-            let v: serde_json::Value = serde_json::from_str(&json).unwrap();
-            v["items"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|i| i["kind"] == "word")
-                .map(|i| i["text"].as_str().unwrap().trim().to_string())
-                .collect()
-        };
-
-        let plain = words(e);
-        assert!(plain.contains(&"world.".to_string()), "KJV by default: {plain:?}");
-
-        plumbline_engine_set_akjv_overlay(e, true);
-        let over = words(e);
-        assert!(over.contains(&"earth.".to_string()), "overlaid: {over:?}");
-        assert!(!over.contains(&"world.".to_string()));
-        assert_eq!(plain.len(), over.len());
-
-        let j = take(plumbline_engine_akjv_token_json(e, c"John 3:16".as_ptr(), 5)).unwrap();
-        let t: serde_json::Value = serde_json::from_str(&j).unwrap();
-        assert_eq!(t["akjv"], "earth");
-        assert_eq!(t["kjv"], "world.");
-        assert!(plumbline_engine_akjv_token_json(e, c"John 3:16".as_ptr(), 1).is_null());
-
-        plumbline_engine_set_akjv_overlay(e, false);
-        assert!(words(e).contains(&"world.".to_string()), "toggles back off");
-
+        assert!(!e.is_null(), "engine opened");
+        let eng = &*e;
+        eng.load_core_data();
+        assert!(eng.akjv().is_none(), "no language names an overlay, so none is loaded");
+        assert!(!plumbline_engine_akjv_available(e));
         plumbline_engine_free(e);
         let _ = std::fs::remove_dir_all(&home);
     }

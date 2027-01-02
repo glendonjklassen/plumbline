@@ -181,6 +181,26 @@ fn each_refusal_is_its_own_error() {
 }
 
 #[test]
+fn a_bible_that_prints_a_chapter_without_one_of_its_verses_is_not_taken() {
+    let (canons, maps) = tables();
+    let take =
+        |texts: &[(&str, u16, u16, &str)]| import(&module(&canons, "KJV", "", texts), &canons, &maps).map(|_| ());
+    let before = ("Acts", 8, 36, "See, here is water; what doth hinder me to be baptized?");
+    let after = ("Acts", 8, 38, "And he commanded the chariot to stand still");
+    let whole = [before, ("Acts", 8, 37, "If thou believest with all thine heart, thou mayest."), after];
+    assert!(take(&whole).is_ok());
+    assert_eq!(take(&[before, after]).unwrap_err().code(), "missingVerses");
+    assert_eq!(
+        take(&[("Rom", 16, 23, "Gaius mine host saluteth you."), whole[1]]).unwrap_err().code(),
+        "missingVerses"
+    );
+    assert!(
+        take(&[("John", 3, 16, "For God so loved the world")]).is_ok(),
+        "a chapter the module does not hold asks nothing"
+    );
+}
+
+#[test]
 fn a_kjva_module_holding_only_the_sixty_six_books_is_taken() {
     let (canons, maps) = tables();
     let zip = module(&canons, "KJVA", "", &[("Gen", 1, 1, "In the beginning"), ("Rev", 22, 21, "Amen.")]);

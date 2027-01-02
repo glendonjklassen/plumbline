@@ -126,6 +126,14 @@ export const FEATURES: Feature[] = [
       s.memorize = { view: "hub" };
     },
   },
+  {
+    id: "originals",
+    used: (s) => s.rowsOn,
+    go: (s) => {
+      s.settingsPage = "reading";
+      s.showSettings = true;
+    },
+  },
   { id: "tags", used: hasOwnTags, go: (s) => (s.screen = "tags") },
   { id: "backup", go: (s) => (s.showBackup = true) },
   { id: "readingMap", go: (s) => (s.bookNavFor = s.activePane) },

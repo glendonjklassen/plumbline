@@ -80,8 +80,12 @@ guidance lives.
 - **A weave shows its passages, not commentary.** Generated notes are never
   shown and the stock set ships none; a note the reader wrote
   (`notesSource: "hand"`) is.
-- The plain-English overlay (AKJV) is a delta over the KJV's tokens, a reading
-  aid only: it never reaches a memory card, Present, or copied text.
+- The plain-English overlay (AKJV) is not shipped. No language's row names one
+  (`LangSpec.modernization`), so the pack holds no overlay file and the switch,
+  the tip and the Guide's section are not shown. A stored `akjvOverlay` is
+  kept and does nothing. The code stays: the overlay is a delta over the KJV's
+  tokens, a reading aid only, and it never reaches a memory card, Present, or
+  copied text.
 - A language is a preview (`i18n::Lang::is_preview`) when it lacks the stock
   gospel thread in its own language, or when its Bible carries no Strong's
   numbers (`LangSpec.tagged`, held to the shipped text by a test). Its picker
