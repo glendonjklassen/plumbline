@@ -55,23 +55,23 @@ test("the Concept Study has its own card, and the active sweep sits in the band"
   await openStudy(page);
 
   const band = page.locator('section.band[aria-label="In progress"]');
-  await expect(band).toContainText("Concept Study: “grace”", { timeout: 15_000 });
+  await expect(band).toContainText("Topic study: “grace”", { timeout: 15_000 });
   await expect(band).toContainText(/\d+ \/ \d+ chapters studied/);
 
-  const card = page.locator(".ex-card", { hasText: /^Concept Study/ });
+  const card = page.locator(".ex-card", { hasText: /^Topic study/ });
   await expect(card).toBeVisible();
   await card.click();
-  const screen = page.getByRole("region", { name: "Concept Study" });
+  const screen = page.getByRole("region", { name: "Topic study" });
   await expect(screen).toBeVisible();
   await expect(screen.locator(".plan-card.concept-study", { hasText: "grace" })).toBeVisible();
-  await expect(screen.getByRole("button", { name: "Exit Concept Study" })).toBeVisible();
+  await expect(screen.getByRole("button", { name: "Exit topic study" })).toBeVisible();
 });
 
 test("the tool cards count what is in them, and stay quiet at zero", async ({ page }) => {
   await boot(page);
   await openStudy(page);
 
-  await expect.poll(async () => countOn(page, "Weaves"), { timeout: 30_000 }).not.toBeNull();
+  await expect.poll(async () => countOn(page, "Linked passages"), { timeout: 30_000 }).not.toBeNull();
 
   expect(await countOn(page, "Notes")).toBeNull();
 
@@ -84,11 +84,11 @@ test("the tool cards count what is in them, and stay quiet at zero", async ({ pa
   });
   await expect.poll(async () => countOn(page, "Notes"), { timeout: 15_000 }).toBe("2");
 
-  const before = Number(await countOn(page, "Threads")) || 0;
+  const before = Number(await countOn(page, "Passage lists")) || 0;
   await page.evaluate(async () => {
     await (window as any).__plumbline.engine.threadAdd("Sermon: grace", "John 3:16", null, "2026-08-13T00:00:00Z");
   });
-  await expect.poll(async () => Number(await countOn(page, "Threads")), { timeout: 15_000 }).toBe(before + 1);
+  await expect.poll(async () => Number(await countOn(page, "Passage lists")), { timeout: 15_000 }).toBe(before + 1);
 });
 
 test("Visualizations opens a page of its own, and ‹ returns to the hub", async ({ page }) => {
@@ -101,7 +101,7 @@ test("Visualizations opens a page of its own, and ‹ returns to the hub", async
   await expect(page.locator(".bar h2")).toHaveText("Visualizations");
   await expect(page.getByRole("button", { name: /^Devotionals and reading plans/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Constellation/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Weave map/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Map of linked passages/ })).toBeVisible();
 
   await page.locator(".bar .back").click();
   await expect(page.locator(".bar h2")).toHaveText("Study");
@@ -117,19 +117,19 @@ test("Visualizations opens a page of its own, and ‹ returns to the hub", async
 test("Weaves opens a page holding the library and the review queue", async ({ page }) => {
   await boot(page);
   await openStudy(page);
-  await expect.poll(async () => countOn(page, "Weaves"), { timeout: 30_000 }).not.toBeNull();
+  await expect.poll(async () => countOn(page, "Linked passages"), { timeout: 30_000 }).not.toBeNull();
   await expect(page.locator(".ex-card", { hasText: /^Suggested/ }), "Suggested is no longer a hub card").toHaveCount(0);
 
-  await page.locator(".ex-card", { hasText: /^Weaves/ }).click();
-  await expect(page.locator(".bar h2")).toHaveText("Weaves");
+  await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
+  await expect(page.locator(".bar h2")).toHaveText("Linked passages");
   await expect(page.locator(".ex-card", { hasText: /^Review suggested/ })).toBeVisible();
 
-  await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
-  await expect(page.locator("aside.panel")).toContainText("Weaves");
+  await page.locator(".ex-card", { hasText: /^Browse linked passages/ }).click();
+  await expect(page.locator("aside.panel")).toContainText("Linked passages");
 
   await page.keyboard.press("Escape");
   await expect(page.locator("aside.panel")).toHaveCount(0);
-  await expect(page.locator(".bar h2")).toHaveText("Weaves");
+  await expect(page.locator(".bar h2")).toHaveText("Linked passages");
   await page.keyboard.press("Escape");
   await expect(page.locator(".bar h2")).toHaveText("Study");
 });
@@ -227,7 +227,7 @@ test("memorization is judged by reviews kept up, prayer by days, each against th
     await run("memoryGrade", "John 3:16", "easy", stamp(ago(20)));
     await run("memoryGrade", "John 3:16", "easy", stamp(ago(10)));
     await run("prayerAdd", "Daily bread", "request", stamp(ago(20)));
-    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying.find((p: any) => p.title === "Daily bread").id as string;
     await run("prayerPrayed", id, local(ago(10)));
     return id;
   });
@@ -289,7 +289,7 @@ test("level with the period before is a tick, and today draws no down arrow", as
       if (err) throw new Error(err);
     };
     await run("prayerAdd", "Daily bread", "request", ago(20).toISOString().replace(/\.\d{3}Z$/, "Z"));
-    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying.find((p: any) => p.title === "Daily bread").id as string;
     await run("prayerPrayed", id, local(ago(10)));
     await run("prayerPrayed", id, local(ago(3)));
   });
@@ -427,7 +427,7 @@ test("prayer kept up puts a glint under the mark", async ({ page }) => {
       if (err) throw new Error(err);
     };
     await run("prayerAdd", "Daily bread", "request", ago(20).toISOString().replace(/\.\d{3}Z$/, "Z"));
-    const id = (await s.rpc.call("prayers", local(new Date()))).praying[0].id as string;
+    const id = (await s.rpc.call("prayers", local(new Date()))).praying.find((p: any) => p.title === "Daily bread").id as string;
     for (let d = 6; d >= 0; d--) await run("prayerPrayed", id, local(ago(d)));
   });
   await openStudy(page);

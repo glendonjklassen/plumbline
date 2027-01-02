@@ -48,7 +48,7 @@ export type SharePreset = { name: string, thread?: string, devotional?: string, 
 
 export type Spec = { wordsPerMinute: number, defaultWordsPerMinute: number, slowestWordsPerMinute: number, fastestWordsPerMinute: number, completeAt: number, freshDays: number, staleDays: number, graceSeconds: number, tickSeconds: number, idleSeconds: number, smallestRowPercent: number, rowPercentStep: number, defaultRowPercent: number, };
 
-export type Spotlight = { week: string, id: string, done: boolean, };
+export type Spotlight = { week: string, id: string, done: boolean, count?: number, last?: string, };
 
 export type Standing = { id: string, days: number, grew: string, ahead: number, next: Next | null, read: number, mem: number, pray: number, perYear: number, memHigh: boolean, memTier: number, prayTier: number, prayHeldDays: number, };
 

@@ -129,7 +129,7 @@ test("Escape closes a dialog from inside a text field", async ({ page }) => {
   await onSession(page, `s.threadPickFor = "John 3:16"`);
   const sheet = page.locator('[data-surface="thread picker"]');
   await expect(sheet).toBeVisible({ timeout: 20_000 });
-  const field = page.getByPlaceholder("New thread…");
+  const field = page.getByPlaceholder("New passage list…");
   await field.click();
   await field.fill("half a name");
   expect(await focusName(page)).toContain("input");
@@ -184,7 +184,7 @@ test("Escape in a nested confirmation closes only the confirmation", async ({ pa
   );
   const sheet = page.locator('[data-surface="thread picker"]');
   await expect(sheet).toBeVisible({ timeout: 20_000 });
-  await sheet.getByTitle("Delete this thread").first().click();
+  await sheet.getByTitle("Delete this passage list").first().click();
 
   const confirm = page.locator('[data-surface="confirm"]');
   await expect(confirm).toBeVisible({ timeout: 20_000 });

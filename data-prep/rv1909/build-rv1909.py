@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""Build data/rv1909.jsonl from the Reina-Valera 1909 USFX edition.
-
-    python3 data-prep/rv1909/build-rv1909.py spa-rv1909.usfx.xml
-
-Source: https://github.com/seven1m/open-bibles (`spa-rv1909.usfx.xml`), the
-eBible.org USFX rendering of the Reina-Valera 1909. Public domain — the 1909
-revision is long out of copyright, and it is the last Reina-Valera that is: the
-1960 most Spanish readers own is held by the Bible societies and cannot ship.
-
-The source sits at KJV verse addresses already (Reina-Valera follows the KJV's
-chapter and verse breaks, so Spanish needs no `numbering` row in
-`crates/core/src/i18n.rs`, and `check-rv1909.py` proves it), it is Strong's-
-tagged inline in the same file as the text, and it marks translator-supplied
-words with `<add>` — the KJV's italics, so FLAG_ADDED means the same thing in
-both.
-
-The output is `kjv.jsonl`'s frozen shape (CLAUDE.md §Data formats). Of the flag
-bits, ADDED (1) and DIVINE NAME (2) are set. Not TITLE (4): this edition carries
-no superscription markup. Not PARAGRAPH (8) either — the source's `<p>` elements
-are roughly one per chapter, not real paragraph divisions.
-"""
-
 import json
 import re
 import sys
@@ -55,12 +33,6 @@ PIECE = re.compile(r'<w s="([^"]*)"\s*>(.*?)</w>|<add>(.*?)</add>|<[^>]*>|([^<]+
 CODE = re.compile(r"([HG])0*(\d+)$")
 
 def osis_order(kjv: Path) -> list[str]:
-    """The 66 OSIS ids in canon order, taken from the KJV corpus itself.
-
-    Read rather than restated, for `build-luther.py`'s reason: this script's
-    whole claim is that its output sits at the same addresses as `kjv.jsonl`,
-    and a hand-typed list here would be a second source for that fact.
-    """
     order: list[str] = []
     with kjv.open() as f:
         next(f)
@@ -71,16 +43,6 @@ def osis_order(kjv: Path) -> list[str]:
     return order
 
 def codes_of(attr: str, known: set[str], dropped: dict[str, int]) -> tuple[str, ...]:
-    """`s="H0430 H3068"` → `("H430", "H3068")`, minus anything no dictionary has.
-
-    The source zero-pads to four digits and `strongs.json` does not, so without
-    this every tag in the corpus would be a lookup miss — a word study that
-    silently says "not in dictionary" for the whole Bible.
-
-    A code the dictionary genuinely lacks is DROPPED rather than carried: it
-    would be a tappable word leading to an empty card, which reads as a broken
-    app rather than as a gap in the data. The caller reports the count.
-    """
     out = []
     for raw in attr.split():
         m = CODE.fullmatch(raw)
@@ -95,16 +57,6 @@ def codes_of(attr: str, known: set[str], dropped: dict[str, int]) -> tuple[str, 
     return tuple(out)
 
 def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tuple[str, tuple, int]]:
-    """One verse of source XML → per-character (char, codes, flags).
-
-    PER CHARACTER, rather than per element, because the markup and the words do
-    not line up: `<w s="H0216">la luz</w>:` is two words and a colon inside one
-    element, and `<w …>Y llamó</w> <w …>Dios</w>` puts the space between two
-    elements. Attributing characters and tokenizing the flat text afterwards
-    means the tokenizer is the same simple thing `build-luther.py` uses, and the
-    round-trip property (`pre + word + post` rebuilds the verse) falls out
-    instead of being argued for.
-    """
     out: list[tuple[str, tuple, int]] = []
 
     def emit(text: str, codes: tuple, flags: int) -> None:
@@ -117,7 +69,6 @@ def attributed(chunk: str, known: set[str], dropped: dict[str, int]) -> list[tup
                 out.append((ch, codes, flags))
 
     def emit_span(text: str, codes: tuple, flags: int) -> None:
-        """A tagged run: the code goes on its HEAD word only — see FUNCTION."""
         words = text.split()
         head = None
         for w in reversed(words):
@@ -151,14 +102,6 @@ def divine(word: str) -> bool:
     return word in DIVINE
 
 def tokenize(chars: list[tuple[str, tuple, int]]) -> list:
-    """Attributed characters → `[pre, word, post, [strongs], flags]` tokens.
-
-    Whitespace-split, then punctuation peeled off each end — `build-luther.py`'s
-    algorithm, with the codes and flags read off the characters the word is made
-    of. A word's codes are those of its first tagged character: a run like
-    "la luz" tags both words with the same code, which is the source's own claim
-    about the phrase.
-    """
     tokens: list = []
     text = "".join(c[0] for c in chars).strip()
     if not text:
@@ -258,6 +201,6 @@ def main(src: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/rv1909/build-rv1909.py spa-rv1909.usfx.xml", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1]))

@@ -653,6 +653,16 @@
         {/if}
       </section>
       {:else if page === "appearance"}
+      <p class="label">{t("settings.textSize")}</p>
+      <p class="aa" style:font-size="{Number(s.config.bodySize ?? 20)}px">Aa</p>
+      <input
+        type="range"
+        min="14"
+        max="30"
+        value={Number(s.config.bodySize ?? 20)}
+        oninput={(e) => setNum("bodySize", Number((e.target as HTMLInputElement).value))}
+      />
+      <hr />
       <ThemePicker
         {themes}
         label={(token) => t(`settings.${themeLabel[token as (typeof themes)[number]]}`)}
@@ -687,15 +697,6 @@
         </select>
       {/if}
       <hr />
-      <p class="label">{t("settings.textSize")}</p>
-      <p class="aa" style:font-size="{Number(s.config.bodySize ?? 20)}px">Aa</p>
-      <input
-        type="range"
-        min="14"
-        max="30"
-        value={Number(s.config.bodySize ?? 20)}
-        oninput={(e) => setNum("bodySize", Number((e.target as HTMLInputElement).value))}
-      />
       <p class="label">{t("settings.margin")}</p>
       <input
         type="range"

@@ -88,6 +88,7 @@ export async function boot(
   locale = "",
   lang = "",
   sharedLang = "",
+  starters = true,
 ): Promise<BootResult> {
   const trace: [string, number][] = [];
   const timed = async <T>(label: string, f: () => T | Promise<T>): Promise<T> => {
@@ -152,7 +153,7 @@ export async function boot(
   onPhase({ phase: "prepare" });
   const stockPaths = new Set(manifest.files.filter((f) => f.seedOnce).map((f) => f.path));
   const home = await timed("virtual home build", () =>
-    buildHome(pack, stockPaths),
+    buildHome(pack, stockPaths, starters),
   );
   const handedOff = await timed("engine bytes wait (overlapped)", () => engineBytes);
   if (!handedOff) trace.push(["engine bytes not stored — instantiate refetches", 1]);

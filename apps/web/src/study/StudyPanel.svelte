@@ -3,6 +3,7 @@
   import { deleteNote, dispatchLink, dragEntry } from "./links";
   import { getSession } from "../state/session.svelte";
   import { t } from "../lib/i18n.svelte";
+  import VerseBox from "../lib/VerseBox.svelte";
 
   const s = getSession();
 
@@ -88,6 +89,12 @@
     <div class="content">
       {#if s.panel.kind === "notesBrowser"}
         <h2 class="nb-title">{t("panel.yourNotes", { n: notes.length })}</h2>
+        <VerseBox
+          id="notes-add"
+          label={t("notes.addLabel")}
+          action={t("notes.addButton")}
+          onverse={(ref) => void dispatchLink(s, `addnote:${ref}`)}
+        />
         {#if notes.length === 0}
           <p class="nb-empty">{t("panel.noNotes")}</p>
         {/if}

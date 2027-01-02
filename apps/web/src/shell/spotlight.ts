@@ -1,11 +1,16 @@
 import { Session } from "../state/session.svelte";
 import { dayStamp } from "../engine/StudyEngine";
+import { install, installHintSeen, promptInstall } from "./installHint.svelte";
 
 export interface SpotlightState {
   week: string;
   id: string;
   done: boolean;
+  count?: number;
+  last?: string;
 }
+
+export type Demo = "word" | "menu";
 
 type Signal = (s: Session) => boolean | null;
 
@@ -13,6 +18,9 @@ export interface Feature {
   id: string;
   used?: Signal;
   go: (s: Session) => void;
+  actions?: readonly { id: string; label: string; run: (s: Session) => void; when?: () => boolean }[];
+  where?: () => string;
+  done?: () => void;
 }
 
 function after(stamp: unknown, since: string): boolean {
@@ -60,7 +68,7 @@ const hasPlans: Signal = (s) => {
 };
 const hasCards: Signal = (s) => {
   const cards = s.q("memoryCoverage", dayStamp())?.cards ?? null;
-  return cards == null ? null : cards.length > 0;
+  return cards == null ? null : cards.length > 1 || cards.some((c) => c.reps > 0);
 };
 const overlayOnOrAbsent: Signal = (s) => !s.akjvAvailable || !!s.config.akjvOverlay;
 
@@ -73,8 +81,33 @@ const threads = (s: Session): void => {
   s.panel = { kind: "threads" };
 };
 
+export const BASICS: Feature = {
+  id: "wordStudy",
+  go: (s) => s.goRead(),
+  actions: [
+    { id: "word", label: "spotlight.showWord", run: (s) => s.showDemo("word") },
+    { id: "menu", label: "spotlight.showMenu", run: (s) => s.showDemo("menu") },
+  ],
+};
+
+export const INSTALL: Feature = {
+  id: "install",
+  go: () => undefined,
+  where: () => `spotlight.install.${install.kind ?? "ios"}`,
+  done: installHintSeen,
+  actions: [
+    { id: "install", label: "spotlight.installNow", when: () => install.kind === "prompt", run: () => void promptInstall() },
+  ],
+};
+
 export const FEATURES: Feature[] = [
-  { id: "wordStudy", go: (s) => s.goRead() },
+  {
+    id: "textSize",
+    go: (s) => {
+      s.settingsPage = "appearance";
+      s.showSettings = true;
+    },
+  },
   {
     id: "search",
     go: (s) => {
@@ -84,11 +117,7 @@ export const FEATURES: Feature[] = [
     },
   },
   { id: "notes", used: hasNotes, go: notesBrowser },
-  { id: "tags", used: hasOwnTags, go: (s) => (s.screen = "tags") },
-  { id: "threads", used: hasOwnThreads, go: threads },
-  { id: "sermons", used: hasOwnSermons, go: (s) => s.openSermons("explore") },
-  { id: "weaves", used: hasOwnWeaves, go: (s) => (s.screen = "weaves") },
-  { id: "conceptStudy", used: hasConceptStudy, go: (s) => (s.screen = "conceptStudy") },
+  { id: "plans", used: hasPlans, go: (s) => (s.screen = "plans") },
   {
     id: "memorize",
     used: hasCards,
@@ -97,27 +126,50 @@ export const FEATURES: Feature[] = [
       s.memorize = { view: "hub" };
     },
   },
-  { id: "plans", used: hasPlans, go: (s) => (s.screen = "plans") },
-  { id: "readingMap", go: (s) => (s.bookNavFor = s.activePane) },
-  { id: "continuousScroll", used: (s) => s.config.continuousScroll === true, go: (s) => (s.showSettings = true) },
-  { id: "hideTopBar", used: (s) => s.topBarHidden, go: (s) => (s.showSettings = true) },
-  { id: "panes", go: (s) => s.goRead() },
-  { id: "present", go: (s) => (s.screen = "share") },
-  { id: "share", go: (s) => (s.screen = "share") },
-  { id: "hymnal", go: (s) => (s.screen = "hymnal") },
+  { id: "tags", used: hasOwnTags, go: (s) => (s.screen = "tags") },
   { id: "backup", go: (s) => (s.showBackup = true) },
+  { id: "readingMap", go: (s) => (s.bookNavFor = s.activePane) },
+  { id: "history", go: (s) => (s.showHistory = true) },
+  { id: "continuousScroll", used: (s) => s.config.continuousScroll === true, go: (s) => (s.showSettings = true) },
+  { id: "panes", go: (s) => s.goRead() },
+  { id: "threads", used: hasOwnThreads, go: threads },
+  { id: "weaves", used: hasOwnWeaves, go: (s) => (s.screen = "weaves") },
+  { id: "conceptStudy", used: hasConceptStudy, go: (s) => (s.screen = "conceptStudy") },
+  { id: "share", go: (s) => (s.screen = "share") },
+  { id: "present", go: (s) => (s.screen = "share") },
+  { id: "sermons", used: hasOwnSermons, go: (s) => s.openSermons("explore") },
+  { id: "hymnal", go: (s) => (s.screen = "hymnal") },
+  { id: "hideTopBar", used: (s) => s.topBarHidden, go: (s) => (s.showSettings = true) },
   { id: "modernized", used: overlayOnOrAbsent, go: (s) => (s.showSettings = true) },
   { id: "offline", go: (s) => (s.showSettings = true) },
-  { id: "history", go: (s) => (s.showHistory = true) },
 ];
 
-export const FEATURE_BY_ID: Record<string, Feature> = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
+export const FEATURE_BY_ID: Record<string, Feature> = Object.fromEntries([BASICS, INSTALL, ...FEATURES].map((f) => [f.id, f]));
 
-export function weekKey(d: Date = new Date()): string {
-  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
-  const p = (n: number) => String(n).padStart(2, "0");
+const BASICS_EVERY = 4;
+const PACE: readonly { before: number; days: number }[] = [
+  { before: 7, days: 1 },
+  { before: 11, days: 3 },
+];
+const SETTLED_DAYS = 7;
+const SETTLED_COUNT = 12;
+
+function shownSoFar(spot: SpotlightState | null): number {
+  return spot ? (spot.count ?? SETTLED_COUNT) : 0;
+}
+
+function daysAfter(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = new Date(y, m - 1, d + n);
+  const p = (v: number) => String(v).padStart(2, "0");
   return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
+}
+
+export function tipDue(spot: SpotlightState | null, today: string): boolean {
+  if (!spot || today < spot.week) return true;
+  const count = shownSoFar(spot);
+  const days = PACE.find((p) => count < p.before)?.days ?? SETTLED_DAYS;
+  return today >= daysAfter(spot.week, days);
 }
 
 export function nextFeature(prevId: string | null, s: Session): string | null {
@@ -129,4 +181,12 @@ export function nextFeature(prevId: string | null, s: Session): string | null {
     if (!used) return f.id;
   }
   return FEATURES[start % FEATURES.length].id;
+}
+
+export function nextTip(spot: SpotlightState | null, today: string, s: Session): SpotlightState | null {
+  const count = shownSoFar(spot);
+  const last = spot?.last || (spot && spot.id !== BASICS.id ? spot.id : "");
+  if (count % BASICS_EVERY === 0) return { week: today, id: BASICS.id, done: false, count: count + 1, last };
+  const id = nextFeature(last || null, s);
+  return id == null ? null : { week: today, id, done: false, count: count + 1, last: id };
 }

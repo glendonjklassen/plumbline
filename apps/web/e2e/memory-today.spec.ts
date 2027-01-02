@@ -78,7 +78,7 @@ test("the review log shows which verses were reviewed when, and the hub reads in
   await expect(page.locator(".card .mastery").first()).toHaveText("New", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Remove card: Gen 1:1" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Review log" }).click();
+  await page.getByRole("button", { name: "Review history" }).click();
   const rows = page.locator('[data-surface="memorize-log"] tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAttribute("data-ref", "John 3:16");
@@ -120,7 +120,7 @@ test("the hub is cards with the least known first, a finished review returns to 
   await expect(cards.nth(1).locator(".meter i.on")).not.toHaveCount(0);
   await expect(page.locator('[data-surface="memorize-find"]')).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Review log" }).click();
+  await page.getByRole("button", { name: "Review history" }).click();
   const rows = page.locator('[data-surface="memorize-log"] tbody tr');
   await expect(rows).toHaveCount(2);
   const shows = page.locator('[data-surface="memorize-log-show"]');
@@ -161,7 +161,7 @@ test("the hub and the review log are paged and can be searched", async ({ page }
   await expect(cards.locator(".ref")).toHaveText(["Ps 119:26"]);
   await expect(pager).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Review log" }).click();
+  await page.getByRole("button", { name: "Review history" }).click();
   const rows = page.locator('[data-surface="memorize-log"] tbody tr');
   await expect(rows).toHaveCount(20);
   const logPager = page.locator('[data-surface="memorize-log-pager"]');
@@ -171,4 +171,29 @@ test("the hub and the review log are paged and can be searched", async ({ page }
   await page.locator('[data-surface="memorize-log-find"]').fill("119:26");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAttribute("data-ref", "Ps 119:26");
+});
+
+test("a verse is added for memorization by typing its reference on the Memorize page", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const s = (window as any).__plumbline;
+    s.memorize = { view: "hub" };
+    s.screen = "memorize";
+  });
+  const add = page.locator('[data-surface="memorize-add"]');
+  const field = add.getByLabel("Add a verse");
+  await expect(field).toBeVisible({ timeout: 30_000 });
+  await expect(add.getByRole("button", { name: "Add" })).toBeDisabled();
+
+  await field.fill("John 3");
+  await field.press("Enter");
+  await expect(add).toContainText("Type one verse, such as John 3:16.");
+  await expect(page.locator('[data-surface="memorize-hub"] .card')).toHaveCount(0);
+
+  await field.fill("john 3:16");
+  await add.getByRole("button", { name: "Add" }).click();
+  const card = page.locator('[data-surface="memorize-hub"] .card');
+  await expect(card).toHaveCount(1, { timeout: 30_000 });
+  await expect(card).toHaveAttribute("data-ref", "John 3:16");
+  await expect(field).toHaveValue("");
 });

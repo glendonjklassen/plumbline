@@ -6,6 +6,7 @@
   import { localDay, nowStamp } from "../engine/StudyEngine";
   import { dispatchLink } from "../study/links";
   import ScreenBar from "../lib/ScreenBar.svelte";
+  import VerseBox from "../lib/VerseBox.svelte";
   import { dateLocale, plural, t } from "../lib/i18n.svelte";
 
   const MAX_BLANK_LEVEL = 4;
@@ -32,6 +33,11 @@
     if (!ok) return;
     const err = await s.author("memoryRemove", ref);
     s.showToast(err ?? t("memorize.removed", { label }));
+  }
+
+  async function addVerse(refKey: string, display: string): Promise<void> {
+    const err = await s.author("memoryAdd", refKey, nowStamp());
+    s.showToast(err ?? t("menu.memorizing", { passage: display }));
   }
 
   function close(): void {
@@ -273,6 +279,7 @@
           </button>
           <button onclick={() => (s.memorize = { view: "stats" })}>{t("memorize.stats")}</button>
         </div>
+        <VerseBox id="memorize-add" label={t("memorize.add")} action={t("memorize.addButton")} onverse={addVerse} />
         {#if cards.length === 0}
           <p class="empty">{t("memorize.empty")}</p>
         {:else}

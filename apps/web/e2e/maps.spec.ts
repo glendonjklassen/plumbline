@@ -146,8 +146,8 @@ test("the weave map draws the canon and its ribbons", async ({ page }) => {
   await settleBackground(page);
 
   await page.evaluate(() => (window as any).__plumbline.fetchQ("chordMap"));
-  await openFromExplore(page, /^Weave map/);
-  await openedMap(page, "Weave map");
+  await openFromExplore(page, /^Map of linked passages/);
+  await openedMap(page, "Map of linked passages");
 
   const p = await drawnProfile(
     page,
@@ -174,16 +174,16 @@ test("a tap on the weave map opens that book", async ({ page }) => {
   await boot(page);
   await settleBackground(page);
 
-  await openFromExplore(page, /^Weave map/);
-  await openedMap(page, "Weave map");
+  await openFromExplore(page, /^Map of linked passages/);
+  await openedMap(page, "Map of linked passages");
   let box = (await mapCanvas(page).boundingBox())!;
   await page.mouse.click(box.x + 4, box.y + box.height * 0.6);
   await expect(page.locator(".popup")).toHaveCount(0);
   expect(await pane(page)).toMatchObject({ book: "Gen", chapter: 1 });
   expect(await page.evaluate(() => (window as any).__plumbline.screen)).toBe("read");
 
-  await openFromExplore(page, /^Weave map/);
-  await openedMap(page, "Weave map");
+  await openFromExplore(page, /^Map of linked passages/);
+  await openedMap(page, "Map of linked passages");
   box = (await mapCanvas(page).boundingBox())!;
   await page.mouse.click(box.x + box.width - 4, box.y + box.height * 0.6);
   await expect(page.locator(".popup")).toHaveCount(0);
@@ -232,7 +232,7 @@ test("the constellation draws its lanes, names a star, pages and pins", async ({
 
   const caption = page.locator(".popup .bar .caption");
   const resting = (await caption.textContent()) ?? "";
-  expect(resting, "the frame's caption carries the engine's paging summary").toMatch(/weaves 1–\d+ of \d+/);
+  expect(resting, "the frame's caption carries the engine's paging summary").toMatch(/sets 1–\d+ of \d+/);
 
   await page.mouse.move(...(await pointAt(page, star.x, star.y, star.W, star.H)));
   await expect(caption, `hovering ${star.display} should name it`).toHaveText(`${star.display} · ${star.lane}`);
@@ -257,7 +257,7 @@ test("the constellation draws its lanes, names a star, pages and pins", async ({
   await expect(pageCount).toHaveText(/^1 \/ \d+$/);
   await page.locator('.popup .pager button[aria-label="Next page"]').click();
   await expect(pageCount).toHaveText(/^2 \/ \d+$/);
-  await expect(caption).toHaveText(/weaves 19–\d+ of \d+/);
+  await expect(caption).toHaveText(/sets 19–\d+ of \d+/);
   const p2 = await drawnProfile(page, { plot: [0.135, 0, 1, 1] });
   expect(p2.columns, "page two should be drawn across the canon too").toBe(COLUMNS);
   expect(p2.bands.plot, "page two should have lanes on it").toBeGreaterThan(0.005);

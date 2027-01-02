@@ -34,7 +34,7 @@ test("a backup that cannot be written tells the reader instead of doing nothing"
   await page.evaluate(() => ((window as any).__plumbline.showBackup = true));
   const surface = page.locator('[data-surface="backup"]');
   await expect(surface).toBeVisible();
-  const backUp = surface.getByRole("button", { name: "Secure backup" });
+  const backUp = surface.getByRole("button", { name: "Backup with a passphrase" });
 
   await page.evaluate(() => ((window as any).__failExport = true));
   await backUp.click();

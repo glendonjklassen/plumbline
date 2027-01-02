@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Turn the church's devotional booklet (.docx) into a source JSON.
-
-The .docx is the CHURCH'S copy and is deliberately not in the repo
-(`.gitignore`: `*.docx`) — this script is what turns it into the checked-in
-source of truth under `data-prep/devotional/`, which `scripts/build-devotional.mjs`
-then compiles into the shipped `data/devotional.json`. Same division as the
-hymnal: a hand-run importer here, a repeatable build step in `scripts/`.
-
-Run rarely — only when the church revises the booklet:
-
-    python3 data-prep/devotional/import-docx.py \
-        "data/DEVOTIONAL BOOKLET.docx" data-prep/devotional/new-believer-30.json
-
-Stdlib only, on purpose: pandoc and python-docx are not on this machine and a
-once-a-year importer is not worth a dependency. A .docx is a zip of XML, and
-all this needs from it is the paragraph text in order.
-
-Every scripture reference is resolved to OSIS ids read out of `crates/core/src/canon.rs`
-itself — not a second copy of the 66 names typed here — and then CHECKED
-AGAINST `data/kjv.jsonl`: a chapter that doesn't exist or a verse past the end
-of one fails the import loudly rather than shipping a page that renders blank.
-"""
-
 import json
 import re
 import sys
@@ -37,7 +14,6 @@ ALIASES = {"Psalm": "Ps", "Song of Solomon": "Song", "Revelations": "Rev"}
 DEFAULT_NAME = "New Believer Devotional"
 
 def paragraphs(docx: Path) -> list[str]:
-    """Every paragraph's text, in document order, runs concatenated."""
     with zipfile.ZipFile(docx) as z:
         body = ET.fromstring(z.read("word/document.xml")).find(W + "body")
     out = []
@@ -46,7 +22,6 @@ def paragraphs(docx: Path) -> list[str]:
     return out
 
 def canon_books() -> dict[str, str]:
-    """Display name → OSIS id, read from canon.rs so the two cannot drift."""
     src = (ROOT / "crates/core/src/canon.rs").read_text(encoding="utf-8")
     pairs = re.findall(r'Book \{ id: "([^"]+)", imp_name: "[^"]*", name: "([^"]+)" \}', src)
     if len(pairs) != 66:
@@ -54,7 +29,6 @@ def canon_books() -> dict[str, str]:
     return {name: bid for bid, name in pairs}
 
 def chapter_lengths() -> dict[tuple[str, int], int]:
-    """(book, chapter) → last verse number, from the shipped corpus."""
     last: dict[tuple[str, int], int] = {}
     with (ROOT / "data/kjv.jsonl").open(encoding="utf-8") as fh:
         next(fh)
@@ -67,7 +41,6 @@ def chapter_lengths() -> dict[tuple[str, int], int]:
 REF = re.compile(r"^(?P<book>(?:[123]\s+)?[A-Za-z][A-Za-z ]*?)\s+(?P<chapter>\d+):(?P<ranges>[\d\s,–—-]+)$")
 
 def parse_scripture(text: str, books: dict[str, str], lengths: dict) -> list[dict]:
-    """`Scripture:` line → one entry per verse range, OSIS-keyed and bounds-checked."""
     m = REF.match(text.strip())
     if not m:
         sys.exit(f"unparseable scripture reference: {text!r}")
@@ -105,7 +78,7 @@ DAY = re.compile(r"^Day\s+(\d+)\s*[–—-]\s*(.+)$")
 
 def main() -> None:
     if len(sys.argv) != 3:
-        sys.exit(__doc__)
+        sys.exit("usage: python3 data-prep/devotional/import-docx.py \"data/DEVOTIONAL BOOKLET.docx\" data-prep/devotional/new-believer-30.json")
     docx, out_path = Path(sys.argv[1]), Path(sys.argv[2])
     books, lengths = canon_books(), chapter_lengths()
 

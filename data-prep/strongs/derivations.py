@@ -1,48 +1,4 @@
 #!/usr/bin/env python3
-"""Strong's derivation families, decided offline and shipped as data.
-
-    python3 data-prep/strongs/derivations.py            # writes data/derivation-families.json
-    python3 data-prep/strongs/derivations.py --report   # prints the classification and the residue
-
-The word study's "Same root" row used to be built at runtime by scanning each
-entry's derivation prose for Strong's numbers. That read "(with G3588)" in
-θεός — a usage note, ὁ θεός — as descent from the article, so θεός and six
-relatives sat under ὁ; it followed "(or perhaps a form of the article)" on ὅς
-and pulled the pronoun system in behind them; and on a translated dictionary
-it ran over machine-translated prose (maintainer, 2026-10-24: "no false
-information"). This script reads the ENGLISH prose once, with a grammar that
-is explicit about what counts, writes the result as a file the engine loads,
-and leaves everything it cannot classify to a human: the overrides file beside
-it is the record of those decisions.
-
-What counts as a parent — an EXPLICIT, UNHEDGED statement of descent or
-identity in the entry's first derivation clause:
-
-  from X · feminine/neuter/plural/dual of X · a form/variation of X · for X
-  (a variant) · the same as X · from the same as / the base of / a derivative
-  of X · participle/case/comparative/diminutive of X · patronymic/patrial/
-  denominative/intensive/ordinal/adverb from X · prolonged/contracted/
-  strengthened/reduplicated from X · another form for X · corresponding to X
-  (an Aramaic word's Hebrew cognate) · from X and Y (a compound: every part)
-
-What does not:
-
-  hedged   — probably, perhaps, apparently, presumed, supposed, possibly,
-             as if, seemingly, doubtful, or an "X or Y" alternative
-  related  — akin to, compare, see, identical with (a kinship or a
-             cross-reference, not descent), and ANY parenthetical that
-             carries a code: "(with G3588)", "(in the sense of G1983)",
-             "(or perhaps of Hebrew origin (H03196))", "(as in H1625)"
-  foreign  — of Hebrew/Chaldee/Latin/Persian/foreign origin (the bridge tier
-             owns cross-language descent)
-  terminal — a primitive root, a primary word/verb/particle, of uncertain
-             derivation/affinity/origin, from an unused root
-
-Hedged and related claims are recorded in the report, not the file: the
-family builder in crates/core/src/strongs.rs follows the file alone, so what
-the reader sees under "Same root" is what Strong's states, nothing it guesses.
-"""
-
 import json
 import re
 import sys
@@ -119,10 +75,6 @@ def norm_codes(s: str) -> str:
     return CODE.sub(lambda m: f"{m.group(1)}{m.group(2)}", s)
 
 def strip_lemma_parens(s: str) -> str:
-    """`G2316 (θεός)` → `G2316 `: a parenthetical right after a code holding no
-    Latin letters is the lemma, not prose. The space matters: the source
-    sometimes glues an editorial note to the closing paren ("(אִי)lemma אי …"),
-    and "H336lemma" is no code."""
     return re.sub(
         r"([GH]\d+)\s*\(([^()]*)\)", lambda m: m.group(1) + " " if not re.search(r"[A-Za-z]", m.group(2)) else m.group(0), s
     )
@@ -131,8 +83,6 @@ OBJECT = re.compile(r"\b(from|of|and|for)\s*$", re.I)
 OBJECT_START = re.compile(r"^\s*(an?\s|the\s|compound|derivative|probably|perhaps|apparently|which|same)", re.I)
 
 def split_clauses(s: str):
-    """Split on `;` outside parentheses: "(Job 20:22; Job 36:18), from H5606"
-    is one clause."""
     out, depth, cur = [], 0, []
     for ch in s:
         if ch == "(":
@@ -148,11 +98,6 @@ def split_clauses(s: str):
     return out
 
 def drop_parens(s: str):
-    """Remove every parenthetical (nested too) — EXCEPT one that is the object of
-    a descent verb and reads as a derivation itself: "superlative of (a
-    derivative of the same as G206)" keeps its content; "(with G3588)", "(in
-    the sense of G1983)" and "(compare G1377)" go. Returns the text and the codes
-    the dropped parentheticals carried — relations, never parents."""
     out, depth, inner, carried = [], 0, [], []
     for ch in s:
         if ch == "(":
@@ -176,9 +121,6 @@ def drop_parens(s: str):
     return "".join(out), [f"{l}{n}" for l, n in carried]
 
 def first_clause(s: str) -> str:
-    """The derivation clause: the first `;`-separated clause that says anything
-    about origin. Leading clauses that only spell a variant ("or כָּמוֹ;",
-    "(Aramaic) or בְּנָה;") are passed over."""
     for clause in split_clauses(s):
         c = clause.strip()
         if not c:
@@ -189,8 +131,6 @@ def first_clause(s: str) -> str:
     return ""
 
 def classify(code: str, deriv: str):
-    """→ (kind, parents, note). kind ∈ from | compound | hedged | related |
-    foreign | terminal | none | residue."""
     lang = code[0]
     s = strip_lemma_parens(norm_codes(deriv))
     clause = first_clause(s)

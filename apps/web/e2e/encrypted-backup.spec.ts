@@ -68,7 +68,7 @@ test("the first backup shows the phrase once, and the file restores on a device 
   page.on("download", (d) => saved.push(d.suggestedFilename()));
 
   await openBackup(page);
-  await page.getByRole("button", { name: "Secure backup" }).click();
+  await page.getByRole("button", { name: "Backup with a passphrase" }).click();
 
   const dialog = page.locator('[data-surface="phrase"]');
   await expect(dialog).toBeVisible();
@@ -92,7 +92,7 @@ test("the first backup shows the phrase once, and the file restores on a device 
 
   const [again] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Secure backup" }).click(),
+    page.getByRole("button", { name: "Backup with a passphrase" }).click(),
   ]);
   expect(again.suggestedFilename()).toMatch(/\.age$/);
   await expect(dialog).toBeHidden();
@@ -143,7 +143,7 @@ test("where there is a share sheet, the backup goes to it and not to a download"
 
   await boot(page);
   await openBackup(page);
-  const backUp = page.getByRole("button", { name: "Secure backup" });
+  const backUp = page.getByRole("button", { name: "Backup with a passphrase" });
   await backUp.click();
   await expect.poll(() => page.evaluate(() => (window as any).__shared ?? null), { timeout: 30_000 }).not.toBeNull();
   const shared = await page.evaluate(() => (window as any).__shared);
@@ -171,7 +171,7 @@ test("backing up without a phrase never makes one, and the plain zip restores", 
   await openBackup(page);
   const saved: string[] = [];
   page.on("download", (d) => saved.push(d.suggestedFilename()));
-  const plain = page.locator('[data-surface="backup"]').getByRole("button", { name: "Backup", exact: true });
+  const plain = page.locator('[data-surface="backup"]').getByRole("button", { name: "Backup without a passphrase", exact: true });
   const confirm = page.locator('[data-surface="confirm"]');
 
   await plain.click();
@@ -213,7 +213,7 @@ test("restoring one device's backup on another keeps both devices' notes on the 
   const laptop = await anotherDevice(browser);
   await addNote(laptop, "from the laptop");
   await openBackup(laptop);
-  await laptop.locator('[data-surface="backup"]').getByRole("button", { name: "Backup", exact: true }).click();
+  await laptop.locator('[data-surface="backup"]').getByRole("button", { name: "Backup without a passphrase", exact: true }).click();
   const [download] = await Promise.all([
     laptop.waitForEvent("download"),
     laptop.locator('[data-surface="confirm"]').getByRole("button", { name: "Back up", exact: true }).click(),
@@ -243,7 +243,7 @@ test("Backup is its own item in the menu, not part of Settings", async ({ page }
   });
   await expect(page.locator('[data-surface="settings"]')).toBeVisible();
   await expect(
-    page.locator('[data-surface="settings"]').getByRole("button", { name: "Secure backup" }),
+    page.locator('[data-surface="settings"]').getByRole("button", { name: "Backup with a passphrase" }),
     "backup moved out of Settings",
   ).toHaveCount(0);
 });

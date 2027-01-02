@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Build data/svd1865.jsonl from the Smith & Van Dyck Arabic Bible.
-
-    python3 data-prep/svd/build-svd.py arb-vd_usfm.zip
-
-Source: https://ebible.org/Scriptures/arb-vd_usfm.zip — eBible.org's USFM
-edition of the 1865 Smith & Van Dyck (SVD/AVD), `arb-vd`, marked public domain
-in its own `copr.htm` and in eBible's catalogue. The 1865 text has no copyright
-page to inherit.
-
-Its Old Testament is the Masoretic Hebrew and its New Testament the Textus
-Receptus — the same two texts the KJV stands on. `check-svd.py` proves the TR
-readings are actually present rather than taking the label on trust.
-
-What the source gives: KJV verse addresses (31,102 of its 31,104 verses; the two
-extras are splits — see MERGES), full vocalization, real paragraphs, and `\\d`
-Psalm superscriptions. What it does not: Strong's tags (Arabic's registry row
-carries `lexicon: None` — the available alignments are LLM-generated and are
-deliberately not shipped) and `\\add` markup, so FLAG_ADDED is never set.
-
-The output is `kjv.jsonl`'s frozen shape (CLAUDE.md §Data formats). Of the flag
-bits, DIVINE NAME (2), TITLE (4) and PARAGRAPH (8) are set.
-"""
-
 import json
 import re
 import sys
@@ -56,21 +33,9 @@ MARKER = re.compile(r"\\\S+\s*")
 SKIP = re.compile(r"\\(id|ide|h|toc\d?|mt\d?|ms\d?|s\d?|sr|r|sp|cl|cp|rem|ip)\b")
 
 def strip_marks(word: str) -> str:
-    """A word without its tashkeel — the consonantal skeleton.
-
-    Used for the divine-name test only. The category test is `Mn` rather than a
-    hardcoded U+064B-U+0652 range so that the superscript alef (U+0670) and the
-    Quranic-style marks the text uses in a handful of places fall out too.
-    """
     return "".join(c for c in word if unicodedata.category(c) != "Mn")
 
 def osis_order(kjv: Path) -> list[str]:
-    """The 66 OSIS ids in canon order, taken from the KJV corpus itself.
-
-    Read rather than restated, for `build-rv1909.py`'s reason: this script's
-    whole claim is that its output sits at the same addresses as `kjv.jsonl`,
-    and a hand-typed list here would be a second source for that fact.
-    """
     order: list[str] = []
     with kjv.open() as f:
         next(f)
@@ -81,15 +46,6 @@ def osis_order(kjv: Path) -> list[str]:
     return order
 
 def tokenize(text: str, lead_flags: int, title: bool) -> list:
-    """Verse text → `[pre, word, post, [strongs], flags]` tokens.
-
-    Whitespace-split, then punctuation peeled off each end — `build-luther.py`'s
-    algorithm. Arabic needs no more than that: its script is written with spaces
-    between words exactly as English is, and the cursive joining that makes it
-    look continuous stops dead at every space.
-
-    The code list is ALWAYS empty; see the header on Strong's.
-    """
     tokens: list = []
     first = True
     for raw in text.split():
@@ -121,13 +77,6 @@ def tokenize(text: str, lead_flags: int, title: bool) -> list:
     return tokens
 
 def parse_book(body: str) -> dict[tuple[int, int], tuple[str, bool, str]]:
-    """One book's USFM → `(chapter, verse) → (text, starts_paragraph, title)`.
-
-    A verse's text runs from its `\\v` to the next marker that ends it, which is
-    not always another `\\v` — `\\p` and the poetry markers interrupt a verse
-    mid-sentence and the rest of the verse follows them. So the text is
-    accumulated across those, and only a `\\v` or a `\\c` closes a verse.
-    """
     out: dict[tuple[int, int], tuple[str, bool, str]] = {}
     chapter = 0
     verse = 0
@@ -240,6 +189,6 @@ def main(src: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/svd/build-svd.py arb-vd_usfm.zip", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1]))

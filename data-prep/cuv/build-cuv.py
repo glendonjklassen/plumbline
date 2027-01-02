@@ -1,75 +1,4 @@
 #!/usr/bin/env python3
-"""Build data/cuv1919t.jsonl / cuv1919s.jsonl from the CUV 1919 USFX editions.
-
-    python3 data-prep/cuv/build-cuv.py t chi-cuv.usfx.xml
-    python3 data-prep/cuv/build-cuv.py s chi-cuv-simp.usfx.xml
-
-Source: https://github.com/seven1m/open-bibles — `chi-cuv.usfx.xml`
-(traditional) and `chi-cuv-simp.usfx.xml` (simplified), the 1919 Chinese Union
-Version (和合本). Public domain: 1919 clears the US 95-year term outright. The
-Revised CUV (2010) is in copyright and is NOT this text; the About screen
-names the 1919 edition on purpose.
-
-WHY THIS TEXT: the CUV NT is the missionary-era text of the TR/KJV line for
-this purpose — all twenty TR discriminators carry text (John 7:53 via the
-split below), and Acts 8:37 — the gate — is present with the eunuch's
-confession. One translation reaches Mandarin and Cantonese readers both; the
-two character sets ship as two corpora built by this one script, and the
-editions are perfectly parallel (same 31,100 source verses, and every verse's
-letter count identical between them — asserted by `check-cuv.py`).
-
-THE SOURCE SITS ALMOST AT KJV ADDRESSES. Both editions differ from the KJV in
-the same six places, and the fix is four primitives:
-
-  - SPLIT: the source folds John 7:53 into the head of 8:1 (the printed CUV
-    numbers the Pericope's opener). "於是各人都回家去了；" is KJV 7:53 word for
-    word and the cut is asserted against the source text.
-  - SHIFT: the source prints KJV 1Chr 22:1 as 21:31, pushing chapter 22 up by
-    one. Both texts stay in canon order, so the sequential walk lands it
-    without a directive.
-  - MERGE: 3 John prints 15 verses to the KJV's 14 — the same split verse
-    `build-indic.py` merges, appended into verse 14.
-  - PLACEHOLDER: the printed CUV combines ranged verses and prints 併於上節
-    ("combined with the previous verse") at the second number — the source
-    carries 69 such placeholder verses, which ship verbatim: they are what a
-    Chinese reader's printed Bible shows at those addresses. At two RANGE
-    TAILS the source stops the chapter early instead of emitting the marker
-    (Deut 13:18 — its content sits interleaved inside 13:17 — and Ps 116:19,
-    inside 116:18); this build constructs the same placeholder there, in the
-    edition's own characters, so every KJV address exists and the
-    `NumberingSpec` annotation says what the printed Bible calls it. No clean
-    textual split exists at either: the CUV reorders the English verses'
-    clauses inside the merged verse (condition before consequence), which is
-    the same shape as the 1 John 5:6-8 note on the Punjabi row — the words
-    under a number differ; nothing can be cut honestly.
-
-TOKENIZATION IS PER CHARACTER, and that is a product decision, not a
-shortcut:
-
-  - SEARCH. The query splitter in `crates/core/src/search.rs` breaks a Han
-    run into per-character words, so the existing phrase tier — consecutive
-    token runs — becomes exact substring search, which is what a Chinese
-    reader expects. Dictionary segmentation was rejected: a reader's mental
-    word boundaries and a segmenter's disagree (transliterated names worst of
-    all), and every disagreement is a search that finds nothing.
-  - LAYOUT. Chinese line breaks fall between almost any two characters, with
-    the kinsoku prohibitions carried by punctuation. Per-character tokens
-    make break opportunities exactly token boundaries — the greedy breaker in
-    `crates/layout` needs no intra-token breaking — and gluing punctuation
-    into `pre`/`post` IS the kinsoku rule: a closing 。」 can never open a
-    line because it is not a token, and an opening 「 can never end one.
-  - No Strong's exist for this text (reader-only, Arabic's precedent), so
-    multi-character words buy nothing at a word tap.
-
-The divine name 耶和華/耶和华 spans three tokens; all three carry FLAG_DIVINE
-so the styling is contiguous. The three compound place names the KJV itself
-does not flag (耶和華以勒, 耶和華尼西, 耶和華沙龍/沙龙) are left bare.
-
-Flags: DIVINE (2) only. No ADDED (the CUV's 〔或作…〕 alternate-reading notes
-ship inline as the printed page shows them), no TITLE (the CUV prints no
-psalm superscriptions — they were not translated), no PARAGRAPH.
-"""
-
 import json
 import re
 import sys
@@ -117,7 +46,6 @@ CONSTRUCTED = [("Deut", 13, 18), ("Ps", 116, 19)]
 PRINTED_OVERRIDE = {("John", 7, 53): (8, 1)}
 
 def kjv_shape(kjv: Path) -> tuple[list[str], dict]:
-    """Canon order and per-chapter last verse, from the KJV corpus itself."""
     order: list[str] = []
     shape: dict = defaultdict(dict)
     with kjv.open() as f:
@@ -130,7 +58,6 @@ def kjv_shape(kjv: Path) -> tuple[list[str], dict]:
     return order, shape
 
 def tokenize(text: str, divine: str, compounds: tuple) -> list:
-    """One character, one token; punctuation glued into pre/post."""
     tokens: list = []
     pending_pre = ""
     for ch in text:
@@ -288,6 +215,6 @@ def main(edition: str, src: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] not in EDITIONS:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/cuv/build-cuv.py t chi-cuv.usfx.xml\n       python3 data-prep/cuv/build-cuv.py s chi-cuv-simp.usfx.xml", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1], sys.argv[2]))

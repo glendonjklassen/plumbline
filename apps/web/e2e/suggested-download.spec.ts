@@ -39,7 +39,7 @@ async function openSettings(page: Page): Promise<void> {
     s.showSettings = true;
     s.settingsPage = "downloads";
   });
-  await expect(page.getByText("Suggested weaves")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Suggested links")).toBeVisible({ timeout: 30_000 });
 }
 
 test("a first visit never fetches the optional bundle", async ({ page }) => {

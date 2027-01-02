@@ -111,6 +111,11 @@
   function openNew(): void {
     form = { id: null, title: "", kind: "request" };
   }
+  $effect(() => {
+    if (!s.prayerNew) return;
+    s.prayerNew = false;
+    openNew();
+  });
   function openEdit(p: Prayer): void {
     form = { id: p.id, title: p.title, kind: p.kind, ongoing: !!p.ongoing };
   }

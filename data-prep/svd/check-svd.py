@@ -1,52 +1,4 @@
 #!/usr/bin/env python3
-"""Prove data/svd1865.jsonl is what it claims to be.
-
-    python3 data-prep/svd/check-svd.py [arb-vd_usfm.zip]
-
-`build-svd.py` makes a set of claims, and a script that only ran the builder
-would be trusting all of them. This checks each against evidence, and with the
-original source in hand it checks the most important one: that no word of
-scripture was lost on the way through.
-
-  1. THE ADDRESSES ARE THE KJV'S. Same 66 books, same chapter counts, same
-     last-verse numbers, same 31,102 refKeys — nothing more, nothing missing.
-     This is what makes `refKey` mean one verse in every corpus, and it is what
-     lets an Arabic reader's notes and an English reader's notes land on the
-     same verse.
-  2. THE TWO SPLITS WERE MERGED, NOT DROPPED. The SVD prints 31,104 verses;
-     1 Tim 6:22 and 3 John 15 are the KJV's 6:21b and 14b given numbers of their
-     own. Their text must be present at the KJV address, at the END of it — a
-     merge that silently dropped a clause would pass check 1 and lose "Grace be
-     with thee. Amen." from the Bible.
-  3. IT IS A TEXTUS RECEPTUS NEW TESTAMENT. Six readings a critical text omits
-     or brackets must be present and non-empty. This is the check that matters
-     most for the app: the whole reason to ship Van Dyck beside the KJV is that
-     they stand on the same Hebrew and the same Greek, and a modern edition
-     conformed to a critical text would sit in the same reader saying different
-     things. Verse PRESENCE is not enough — an edition can keep the number and
-     empty the verse — so each is checked for real words.
-  4. TOKENS REASSEMBLE. `pre + word + post` concatenated in order is the verse.
-     A tokenizer that drops a comma or eats a word passes every other check here.
-  5. WORDS ARE WHOLE. `pre` and `post` hold punctuation and never letters. The
-     Arabic-specific traps: the parenthetical hyphen must be peeled and never
-     left leading a word, and no word may begin or end with a combining mark —
-     a tokenizer that split inside a grapheme cluster reassembles perfectly and
-     leaves an orphan tashkeel that no search will ever match.
-  6. THE TEXT IS VOCALIZED. Tashkeel is the reason this edition was chosen; a
-     source swap to an unvowelled SVD would be invisible to every other check.
-  7. THE DIVINE NAME IS MARKED, and only where it should be: flag 2 on the bare
-     يهوه, never on ٱلرَّبّ — which renders both YHWH and Adonai and cannot be
-     told apart, so marking it would be a claim the text does not make.
-  8. SUPERSCRIPTIONS AND PARAGRAPHS ARE MARKED. Flag 4 on psalm titles, folded
-     into verse 1 as `kjv.jsonl` folds them; flag 8 at a rate near the KJV's own
-     and never on the same token as flag 4.
-  9. THERE ARE NO STRONG'S CODES, AND NO ITALICS. Both absences are deliberate
-     (see `build-svd.py`), and a check is the only thing that keeps a deliberate
-     absence from quietly becoming an accidental presence later.
- 10. NOTHING WAS LOST (needs the source zip). Every verse's letters, ignoring
-     whitespace and markup, are the source's.
-"""
-
 import json
 import re
 import sys
@@ -80,27 +32,9 @@ def load(path: Path) -> tuple[dict, dict]:
     return header, rows
 
 def letters(s: str) -> str:
-    """Letters and their marks — no punctuation, no whitespace.
-
-    THE MARKS ARE KEPT, which makes this a stricter comparison than the Spanish
-    and German checks need. Tashkeel is the reason this edition was chosen over
-    the other public-domain Van Dycks, and it is invisible to a reader skimming
-    a diff: a tokenizer that peeled a fatha off the front of a word, or a
-    normalization pass that reordered two marks on one letter, would leave every
-    word looking right and every search for it failing. Whitespace and
-    punctuation are still ignored, because the build deliberately re-spaces the
-    text around markers it drops.
-    """
     return "".join(c for c in s if unicodedata.category(c)[0] in ("L", "M"))
 
 def skeleton(s: str) -> str:
-    """Consonants only — the word with its vowelling removed.
-
-    For the PROBES below, which name a word this file has to spell out ("آمين",
-    the Comma Johanneum's verse). Spelling their tashkeel here would make the
-    probe a transcription exercise, and a mistyped mark would fail a check that
-    the corpus passes. The vowelling is proved present in bulk by check 6.
-    """
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 def main(src: str | None) -> int:

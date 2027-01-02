@@ -10,15 +10,23 @@
   function close(): void {
     s.spotlight = null;
   }
+  const feature = $derived(id ? (FEATURE_BY_ID[id] ?? null) : null);
+  const actions = $derived(feature?.actions?.filter((a) => a.when?.() ?? true) ?? null);
+
   function done(): void {
-    s.spotlightDone();
+    if (feature?.done) feature.done();
+    else s.spotlightDone();
     close();
   }
   function open(): void {
-    const f = id ? FEATURE_BY_ID[id] : null;
+    const f = feature;
     s.spotlightDone();
     close();
     f?.go(s);
+  }
+  function act(run: (s: ReturnType<typeof getSession>) => void): void {
+    close();
+    run(s);
   }
 </script>
 
@@ -36,10 +44,16 @@
     <p class="eyebrow">{t("spotlight.title")}</p>
     <h2>{t(`spotlight.${id}.name`)}</h2>
     <p class="body">{t(`spotlight.${id}.body`)}</p>
-    <p class="where">{t(`spotlight.${id}.where`)}</p>
+    <p class="where">{t(feature?.where?.() ?? `spotlight.${id}.where`)}</p>
     <div class="row">
       <button onclick={done}>{t("spotlight.done")}</button>
-      <button class="go" onclick={open}>{t("spotlight.open")}</button>
+      {#if actions}
+        {#each actions as a (a.id)}
+          <button class="go" data-demo={a.id} onclick={() => act(a.run)}>{t(a.label)}</button>
+        {/each}
+      {:else}
+        <button class="go" onclick={open}>{t("spotlight.open")}</button>
+      {/if}
     </div>
   </div>
 {/if}
@@ -92,6 +106,7 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
   }

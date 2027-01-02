@@ -1,30 +1,4 @@
 #!/usr/bin/env python3
-"""Prove data/cuv1919{t,s}.jsonl against their claims — and their sources.
-
-    python3 data-prep/cuv/check-cuv.py t [chi-cuv.usfx.xml]
-    python3 data-prep/cuv/check-cuv.py s [chi-cuv-simp.usfx.xml]
-
-Twelve claims, in the `check-indic.py` mould, three of them Han-shaped where
-the Indic ones were Indic-shaped:
-
-  - the grapheme claim becomes: EVERY token word is exactly one character —
-    per-character tokenization is this corpus's contract with search (the Han
-    query splitter) and layout (break opportunities = token boundaries);
-  - the splice guard's terminator family is 。！？… (the ideographic full
-    stop, not the danda);
-  - a new PARALLELISM claim: when the sibling edition's corpus exists, the
-    two must agree address-for-address with the SAME number of tokens in
-    every verse and the same flags — a traditional/simplified pair that
-    drifted apart would silently give the two Chinese rows different Bibles.
-
-The placeholder claim is this corpus's own: the printed CUV combines ranged
-verses and prints 併於上節/并于上节 at the second number. Exactly 71 verses may
-read so — the source's own 69 plus the two the build constructs (Deut 13:18,
-Ps 116:19) — and the two constructed ones are excluded from the source
-letter-stream comparison because their letters are the convention's, not the
-source file's.
-"""
-
 import json
 import re
 import sys
@@ -243,6 +217,6 @@ def main(edition: str, src: str | None) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or len(sys.argv) > 3 or sys.argv[1] not in EDITIONS:
-        print(__doc__, file=sys.stderr)
+        print("usage: python3 data-prep/cuv/check-cuv.py t [chi-cuv.usfx.xml]\n       python3 data-prep/cuv/check-cuv.py s [chi-cuv-simp.usfx.xml]", file=sys.stderr)
         raise SystemExit(2)
     raise SystemExit(main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None))

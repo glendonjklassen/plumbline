@@ -1280,7 +1280,7 @@ mod tests {
         assert_eq!((total, refs.len()), (0, 0));
 
         let (how, total, refs) = ask("H430", SearchScope::Chapter("Gen".into(), 1));
-        assert_eq!(how, "Verses tagged H430");
+        assert_eq!(how, "Verses with H430");
         assert_eq!((total, refs.len()), (3, 3));
         let (_, total, _) = ask("H430", SearchScope::NewTestament);
         assert_eq!(total, 0);
@@ -1517,7 +1517,7 @@ mod tests {
         let ans = run_search(&c, &notes, &ix, "H430").unwrap();
         match ans {
             SearchAnswer::Hits { how, total, .. } => {
-                assert_eq!(how, "Verses tagged H430");
+                assert_eq!(how, "Verses with H430");
                 assert_eq!(total, 3);
             }
             _ => panic!("expected strongs hits"),

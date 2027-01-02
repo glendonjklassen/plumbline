@@ -156,7 +156,7 @@ export class EngineRpc {
   }
 
   boot(
-    opts: { locale?: string; lang?: string; sharedLang?: string; textFont?: string } = {},
+    opts: { locale?: string; lang?: string; sharedLang?: string; textFont?: string; starters?: boolean } = {},
   ): Promise<BootInfo> {
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
     this.#rearm();
@@ -167,6 +167,7 @@ export class EngineRpc {
       locale: opts.locale ?? "",
       sharedLang: opts.sharedLang ?? "",
       lang: opts.lang ?? "",
+      starters: opts.starters ?? true,
     })
       .then((info: BootInfo) => {
         for (const m of BOOT_READS) {

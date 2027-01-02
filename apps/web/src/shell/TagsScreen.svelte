@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getSession } from "../state/session.svelte";
   import ScreenBar from "../lib/ScreenBar.svelte";
+  import VerseBox from "../lib/VerseBox.svelte";
   import { plural, t } from "../lib/i18n.svelte";
   import { categorizeTag, deleteTag, mergeTag, recentTags, renameTag } from "../study/tagActions";
 
@@ -85,6 +86,7 @@
   <ScreenBar title={t("explore.tags")} onBack={close} backLabel={t("nav.study")} onMenu={() => (s.menuOpen = true)} />
   <div class="content">
     <p class="lede">{t("explore.tags.desc")}</p>
+    <VerseBox id="tags-add" label={t("tags.addLabel")} action={t("tags.addButton")} onverse={(ref) => void (s.tagPickFor = ref)} />
     {#if tagObjs.length === 0}
       <p class="empty">{t("tags.empty")}</p>
     {:else}
