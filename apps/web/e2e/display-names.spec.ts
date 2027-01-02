@@ -14,13 +14,13 @@ test("the tag sheet names the book in full, and the tag file still holds the ref
 
   const sheet = page.locator('[data-surface="tag picker"]');
   await expect(sheet).toBeVisible({ timeout: 15_000 });
-  await expect(sheet.locator("h2"), "the tag sheet is reading out an OSIS id").toHaveText(`Tag ${SHOWN}`);
+  await expect(sheet.locator("h2"), "the tag sheet is reading out an OSIS id").toHaveText(`Add ${SHOWN} to a topic`);
 
   const name = "Charity";
-  await sheet.getByPlaceholder("Find or add a tag").fill(name);
-  await sheet.getByRole("button", { name: "Add tag", exact: true }).click();
+  await sheet.getByPlaceholder("Find or add a topic").fill(name);
+  await sheet.getByRole("button", { name: "Add topic", exact: true }).click();
 
-  await expect(page.locator(".toast"), "the toast is reading out an OSIS id").toContainText(`Tagged ${SHOWN}`);
+  await expect(page.locator(".toast"), "the toast is reading out an OSIS id").toContainText(`Added ${SHOWN} to`);
 
   const members = async () =>
     ((await page.evaluate(() => (window as any).__plumbline.rpc.call("tags"))) as any).tags
@@ -42,7 +42,7 @@ test("the thread sheet names the book in full, and the thread still holds the re
   );
 
   const name = "The greater gifts";
-  await sheet.getByPlaceholder("New thread…").fill(name);
+  await sheet.getByPlaceholder("New passage list…").fill(name);
   await sheet.getByRole("button", { name: "＋", exact: true }).click();
 
   await expect(page.locator(".toast"), "the toast is reading out an OSIS id").toContainText(`Added ${SHOWN} to`);

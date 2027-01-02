@@ -35,6 +35,11 @@ guidance lives.
   `scripts/check-i18n.mjs` fails the build on a literal in markup, in a
   user-facing attribute, or in a label property. Only the `boot.*` keys are
   bundled into the shell, since the splash paints before the engine exists.
+- **The reader's words are not the code's.** On screen a tag is a topic, a
+  thread is a passage list, a weave is linked passages, a concept study is a
+  topic study, glow is highlight and a tag's members are its entries. The
+  code, the files, the wire and the format tags keep the old names, and this
+  file uses them.
 - **Shipped copy is plain, standard app copy.** Short imperative labels and
   flat sentences: "Choose a tag to rename". Use no metaphors, rhetorical questions or asides. Number first, name real things: reading, memorization, prayer,
   never "practice". Would the string look normal in a mainstream app's
@@ -306,7 +311,7 @@ guidance lives.
   and day 30 also reads Proverbs 31.
 - A plan table may name tracks (`tracks`), each a walk read across the same
   days, and a track may be read more than once (`times`). A day is one portion
-  of each track. "1:4 Old Testament:New Testament in a year" and its
+  of each track. "Old Testament once, New Testament 4 times, in a year" and its
   180-day partner are such tables: the Old Testament is read once beside four readings
   of the New, and both end on the last day.
 - A chapter a plan names again is read only by a reading after the day its
@@ -336,7 +341,7 @@ guidance lives.
   verse. A review that runs out of rows returns to the hub.
 - Plain words: a row's button is "Review"; a verse is New, Learning, Known or
   Known well. Known means on a schedule of a day or more (`memory::known`).
-- The review log shows each hub row against the last 14 days, paged, with
+- The review history shows each hub row against the last 14 days, paged, with
   chips for reviewed, not recalled and not reviewed, and a find server.
 - Memorization is judged by the days its reviews were kept up
   (`memory::Upkeep`), counted from the day the first verse was added
@@ -391,7 +396,7 @@ guidance lives.
 
 ### Screens
 
-- The Study page leads with four doors: Plans, Memorize, Tags, Notes. Plans
+- The Study page leads with four doors: Plans, Memorize, Topics, Notes. Plans
   have no rows of their own there.
 - Settings is five pages: Language, Appearance, Reading, Downloads, Report a
   problem. A new setting goes on one of them.
@@ -418,14 +423,14 @@ guidance lives.
   under test.
 - A verse's own actions are one row: add note, tag verse, add to thread.
 - A page that lists what the reader made must offer a way to make one. The
-  Memorize page, the Notes list and the Tags page each have a field that takes
+  Memorize page, the Notes list and the Topics page each have a field that takes
   one verse by its reference (`lib/VerseBox.svelte`) and adds it, starts its
   note or opens its tag picker. A chip that says Add opens the form it names.
 - Text size is the first setting on Settings › Appearance.
 - The tag picker is a text server first: typing narrows, Enter takes or makes
   the tag of that name, and the eight most recent tags are chips once there
   are nine tags. Rename, category, merge and delete are on each tag's menu on
-  the Tags screen (`study/tagActions`). Re-adding a tag writes nothing.
+  the Topics screen (`study/tagActions`). Re-adding a tag writes nothing.
 - A phone sheet with a text field is placed from `visualViewport`
   (`lib/keyboardInset.ts`), never taller than it, and moves once after the
   viewport holds still.
@@ -482,7 +487,8 @@ guidance lives.
   histories. It works on raw JSON so unknown fields survive, and a file it
   cannot read is never written over a readable one.
 - The stock study set (`stock/`) is seeded once; the reader's edits and
-  deletions stick. Stock tags ship empty.
+  deletions stick. Stock tags ship empty. The set ships one prayer, Psalm
+  119:18 in the King James's words, kept as ongoing.
 
 ## Layout of the tree
 

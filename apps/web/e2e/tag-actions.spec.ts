@@ -35,7 +35,7 @@ test("the picker's box narrows the list, and Enter takes the tag of that name or
   const mine = async () => (await tagNames(page)).filter((n) => ["kingdom", "mercy", "zeal", "king", "MERCY"].includes(n));
 
   await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
-  const box = sheet(page).getByPlaceholder("Find or add a tag");
+  const box = sheet(page).getByPlaceholder("Find or add a topic");
   await expect(sheet(page).getByRole("button", { name: /Rename|Delete/ })).toHaveCount(0);
 
   await box.fill("king");
@@ -81,7 +81,7 @@ test("the picker leads with the eight most recently used tags", async ({ page })
   await expect.poll(() => membersOf(page, "t12"), { timeout: 15_000 }).toContain("John 3:16");
 
   await page.evaluate(() => ((window as any).__plumbline.tagPickFor = "John 3:16"));
-  await sheet(page).getByPlaceholder("Find or add a tag").fill("t0");
+  await sheet(page).getByPlaceholder("Find or add a topic").fill("t0");
   await expect(chips).toHaveCount(0);
 });
 
@@ -95,7 +95,7 @@ test("a tag is renamed from its own card in the study panel, and the card follow
   expect(index).toBeGreaterThanOrEqual(0);
   await page.evaluate((i) => ((window as any).__plumbline.panel = { kind: "tag", index: i }), index);
   const panel = page.locator("aside.panel");
-  const rename = panel.getByRole("button", { name: "✎ rename tag" });
+  const rename = panel.getByRole("button", { name: "✎ rename topic" });
   await expect(rename).toBeVisible({ timeout: 15_000 });
 
   await rename.click();

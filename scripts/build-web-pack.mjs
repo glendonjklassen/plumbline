@@ -16,7 +16,7 @@ const STAGE = {
   "data/devotional.json": "text",
 };
 
-const SEED_ONCE_DIRS = new Set(["threads", "tags", "weaves"]);
+const SEED_ONCE_DIRS = new Set(["threads", "tags", "weaves", "prayers"]);
 
 const AKJV_TEXT = "akjv.jsonl";
 const AKJV_PACKED = "akjv.akjvb";
@@ -55,6 +55,7 @@ const SOURCES = [
   [join(STOCK, "threads"), "threads", () => true, true],
   [join(STOCK, "tags"), "tags", () => true, true],
   [join(STOCK, "weaves"), "weaves", () => true, true],
+  [join(STOCK, "prayers"), "prayers", () => true, true],
 ];
 
 rmSync(outRoot, { recursive: true, force: true });

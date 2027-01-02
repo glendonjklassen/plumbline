@@ -26,8 +26,8 @@ async function seedTags(page: Page): Promise<void> {
 
 async function openTags(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Study" }).first().click();
-  await page.getByRole("button", { name: /^Tags/ }).click();
-  await expect(page.locator(".bar h2")).toHaveText("Tags", { timeout: 15_000 });
+  await page.getByRole("button", { name: /^Topics/ }).click();
+  await expect(page.locator(".bar h2")).toHaveText("Topics", { timeout: 15_000 });
 }
 
 async function act(page: Page, tag: string, entry: string): Promise<void> {
@@ -79,7 +79,7 @@ test("merging asks first, names both sides, and deletes the source", async ({ pa
   await seedTags(page);
   await openTags(page);
 
-  await act(page, "Zeta mercy", "Merge into another tag");
+  await act(page, "Zeta mercy", "Merge into another topic");
   const into = page.getByRole("dialog", { name: /Choose the tag to merge/ });
   await expect(into.getByRole("button", { name: "Zeta mercy" })).toHaveCount(0);
   await into.getByRole("button", { name: "Zeta grace" }).click();
@@ -104,7 +104,7 @@ test("backing out of the merge question changes nothing", async ({ page }) => {
   await seedTags(page);
   await openTags(page);
 
-  await act(page, "Zeta mercy", "Merge into another tag");
+  await act(page, "Zeta mercy", "Merge into another topic");
   await page.getByRole("dialog", { name: /Choose the tag to merge/ }).getByRole("button", { name: "Zeta grace" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
 
@@ -142,5 +142,5 @@ test("the tag list is searched and sorted, and a sorted row still opens its own 
   await page.locator('[data-surface="tags-find"]').fill("zeta g");
   await expect(names).toHaveText(["Zeta grace"]);
   await page.locator('[data-surface="tags-find"]').fill("no such tag");
-  await expect(page.getByText("No tags match.")).toBeVisible();
+  await expect(page.getByText("No topics match.")).toBeVisible();
 });

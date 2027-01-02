@@ -43,7 +43,7 @@ test("a running plan rides the reader: the chip goes to today, the navigator lea
     await (window as any).__plumbline.startConceptStudy("grace");
   });
   await expect(page.locator(".plan-chip-row")).toHaveCount(0);
-  await page.getByRole("button", { name: "Exit Concept Study" }).click();
+  await page.getByRole("button", { name: "Exit topic study" }).click();
   await expect(chip).toBeVisible();
 });
 

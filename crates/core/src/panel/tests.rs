@@ -238,7 +238,7 @@ fn untagged_word_says_so() {
     f.displays.insert("John 3:16".into(), "John 3:16".into());
     f.words.insert(("John 3:16".into(), 0), "the".into());
     let blocks = word_study(&f, "John 3:16", 0, &[]);
-    assert!(blocks.iter().any(|b| text_of(b) == "no Strong's tag on this word"));
+    assert!(blocks.iter().any(|b| text_of(b) == "no Strong's number on this word"));
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn a_verse_names_the_weaves_it_belongs_to_once_each() {
     let blocks = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
     let texts: Vec<String> = blocks.iter().map(text_of).collect();
 
-    assert!(texts.iter().any(|t| t == "in 3 weaves"), "membership heading missing from {texts:?}");
+    assert!(texts.iter().any(|t| t == "in 3 sets of linked passages"), "membership heading missing from {texts:?}");
     let names: Vec<&String> =
         texts.iter().filter(|t| ["Belief", "Love of God", "Unfiled"].contains(&t.as_str())).collect();
     assert_eq!(names, vec!["Belief", "Love of God", "Unfiled"], "each weave once, in first-seen order");
@@ -320,7 +320,7 @@ fn weave_membership_is_singular_at_one_and_absent_at_none() {
 
     let bare = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
     assert!(
-        !bare.iter().any(|b| text_of(b).starts_with("in ") && text_of(b).contains("weave")),
+        !bare.iter().any(|b| text_of(b).starts_with("in ") && text_of(b).contains("linked passages")),
         "a verse in no weave gets no membership section"
     );
 
@@ -334,7 +334,7 @@ fn weave_membership_is_singular_at_one_and_absent_at_none() {
         }],
     );
     let one = word_study(&f, "John 3:16", 1, &["G2316".to_string()]);
-    assert!(one.iter().any(|b| text_of(b) == "in 1 weave"), "singular at one");
+    assert!(one.iter().any(|b| text_of(b) == "in 1 set of linked passages"), "singular at one");
 }
 
 #[test]
@@ -400,7 +400,7 @@ fn threads_list_and_detail() {
         ..Default::default()
     };
     let list = threads_list(&f);
-    assert_eq!(text_of(&list[0]), "Threads (1)");
+    assert_eq!(text_of(&list[0]), "Passage lists (1)");
     assert!(uris(&list).contains(&"thread:0".to_string()));
 
     let detail = thread_detail(&f, 0, false);
@@ -450,7 +450,7 @@ fn threads_list_and_detail() {
     let trail: Vec<&str> = entry_row.iter().filter(|r| r.end).map(|r| r.text.as_str()).collect();
     assert_eq!(trail, ["↓", "＋", "✕"]);
 
-    assert_eq!(text_of(&thread_detail(&f, 9, false)[0]), "Threads (1)");
+    assert_eq!(text_of(&thread_detail(&f, 9, false)[0]), "Passage lists (1)");
 }
 
 #[test]
@@ -817,10 +817,10 @@ fn the_guide_fills_every_label_in_every_language() {
 fn an_empty_weave_library_says_what_to_do() {
     let f = Fake::default();
     let blocks = weaves_list(&f);
-    assert_eq!(text_of(&blocks[0]), "Weaves (0)");
+    assert_eq!(text_of(&blocks[0]), "Linked passages (0)");
     assert!(blocks.len() > 1, "the empty weave library is a bare heading and nothing else");
     let body = blocks[1..].iter().map(text_of).collect::<Vec<_>>().join(" ");
-    assert!(body.contains("make weave"), "the empty state should name the way in: {body}");
+    assert!(body.contains("link these passages"), "the empty state should name the way in: {body}");
 }
 
 #[test]

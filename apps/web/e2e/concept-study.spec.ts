@@ -31,7 +31,7 @@ test("a concept study tags on tap, suspends the tracker, and its tag outlives th
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width / 2, y: 40 } });
 
-  const confirm = page.getByRole("button", { name: /^Tag / });
+  const confirm = page.getByRole("button", { name: /^Add to / });
   await expect(confirm).toBeVisible({ timeout: 10_000 });
   await confirm.click();
 
@@ -41,7 +41,7 @@ test("a concept study tags on tap, suspends the tracker, and its tag outlives th
     .poll(() => tagCount(page, "grace"), { message: "the tap did not file a verse under the preset tag", timeout: 10_000 })
     .toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "Exit Concept Study" }).click();
+  await page.getByRole("button", { name: "Exit topic study" }).click();
   expect((await st(page)).conceptStudy).toBe("");
   await expect(page.locator(".concept-study-banner")).toHaveCount(0);
   expect(await tagCount(page, "grace")).toBeGreaterThan(0);
@@ -70,7 +70,7 @@ test.describe("touch", () => {
     const box = (await canvas.boundingBox())!;
     await canvas.tap({ position: { x: box.width / 2, y: 40 } });
 
-    const confirm = page.getByRole("button", { name: /^Tag / });
+    const confirm = page.getByRole("button", { name: /^Add to / });
     await expect(confirm).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(400);
     await expect(confirm).toBeVisible();
@@ -119,15 +119,15 @@ test("the Study hub's Concept Study card opens a screen that launches a study an
   await boot(page);
 
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "explore"));
-  await page.locator(".ex-card", { hasText: /^Concept Study/ }).click();
-  await expect(page.getByRole("region", { name: "Concept Study" })).toBeVisible();
-  await page.getByPlaceholder("Tag to add verses to (e.g. grace)").fill("faith");
-  await page.getByRole("button", { name: "Start Concept Study" }).click();
+  await page.locator(".ex-card", { hasText: /^Topic study/ }).click();
+  await expect(page.getByRole("region", { name: "Topic study" })).toBeVisible();
+  await page.getByPlaceholder("Topic to add verses to (e.g. grace)").fill("faith");
+  await page.getByRole("button", { name: "Start topic study" }).click();
 
   await expect(page.locator(".concept-study-banner")).toBeVisible();
   expect(await st(page)).toMatchObject({ conceptStudy: "run-faith" });
 
-  await page.getByRole("button", { name: "Exit Concept Study" }).click();
+  await page.getByRole("button", { name: "Exit topic study" }).click();
   await expect(page.locator(".concept-study-banner")).toHaveCount(0);
   await page.evaluate(() => (((window as any).__plumbline as any).screen = "conceptStudy"));
   const card = page.locator(".plan-card.concept-study", { hasText: "faith" });

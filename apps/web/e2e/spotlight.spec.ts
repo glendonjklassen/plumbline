@@ -160,11 +160,11 @@ test("the next tip skips a feature the reader uses, Open goes there, and the lis
 
   await place(page, { week: "2000-01-03", id: "memorize", last: "memorize", done: true, count: 13 });
   await expect(chip).toHaveAttribute("data-spotlight", "tags", { timeout: 30_000 });
-  await expect(chip).toContainText("Tags");
+  await expect(chip).toContainText("Topics");
 
   await chip.click();
   await page.locator('[data-surface="spotlight"]').getByRole("button", { name: "Open" }).click();
-  await expect(page.getByRole("region", { name: "Tags" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Topics" })).toBeVisible();
   expect(await spot(page)).toMatchObject({ id: "tags", done: true });
 
   await page.evaluate(() => (window as any).__plumbline.goRead());

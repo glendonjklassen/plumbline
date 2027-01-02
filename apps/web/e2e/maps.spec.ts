@@ -146,8 +146,8 @@ test("the weave map draws the canon and its ribbons", async ({ page }) => {
   await settleBackground(page);
 
   await page.evaluate(() => (window as any).__plumbline.fetchQ("chordMap"));
-  await openFromExplore(page, /^Weave map/);
-  await openedMap(page, "Weave map");
+  await openFromExplore(page, /^Map of linked passages/);
+  await openedMap(page, "Map of linked passages");
 
   const p = await drawnProfile(
     page,
@@ -174,16 +174,16 @@ test("a tap on the weave map opens that book", async ({ page }) => {
   await boot(page);
   await settleBackground(page);
 
-  await openFromExplore(page, /^Weave map/);
-  await openedMap(page, "Weave map");
+  await openFromExplore(page, /^Map of linked passages/);
+  await openedMap(page, "Map of linked passages");
   let box = (await mapCanvas(page).boundingBox())!;
   await page.mouse.click(box.x + 4, box.y + box.height * 0.6);
   await expect(page.locator(".popup")).toHaveCount(0);
   expect(await pane(page)).toMatchObject({ book: "Gen", chapter: 1 });
   expect(await page.evaluate(() => (window as any).__plumbline.screen)).toBe("read");
 
-  await openFromExplore(page, /^Weave map/);
-  await openedMap(page, "Weave map");
+  await openFromExplore(page, /^Map of linked passages/);
+  await openedMap(page, "Map of linked passages");
   box = (await mapCanvas(page).boundingBox())!;
   await page.mouse.click(box.x + box.width - 4, box.y + box.height * 0.6);
   await expect(page.locator(".popup")).toHaveCount(0);

@@ -12,7 +12,7 @@ const manifestPath = join(packRoot, "manifest.json");
 
 const ROLE_OK = /^(corpusCache|suggestedWeaves|corpus:[a-z]{2,3}|align:[a-z]{2,3})$/;
 const STAGES = new Set(["text", "study", "corpus", "optional"]);
-const SEED_DIRS = new Set(["threads", "tags", "weaves"]);
+const SEED_DIRS = new Set(["threads", "tags", "weaves", "prayers"]);
 const problems = [];
 const fail = (msg) => problems.push(msg);
 

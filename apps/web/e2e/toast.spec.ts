@@ -16,7 +16,7 @@ test("a toast raised inside another's stay is not cut short by the first one's c
   await show(page, "Copied");
   await expect(toast(page)).toHaveText("Copied");
   await page.waitForTimeout(1500);
-  const second = "Tagged Isaiah 53:5 — Atonement";
+  const second = "Added Isaiah 53:5 to Atonement";
   await show(page, second);
   await expect(toast(page)).toHaveText(second);
   await page.waitForTimeout(1300);

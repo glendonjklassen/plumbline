@@ -52,11 +52,11 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
   const picker = page.locator('[data-surface="tag picker"]');
 
   const refA = await openVerseMenu(page);
-  await verseMenu(page).getByRole("button", { name: "Tag…" }).click();
-  await expect(picker, "Tag… must open the picker sheet").toBeVisible();
+  await verseMenu(page).getByRole("button", { name: "Add to a topic…" }).click();
+  await expect(picker, "Add to a topic… must open the picker sheet").toBeVisible();
 
-  await picker.getByPlaceholder("Find or add a tag").fill(TAG);
-  await picker.getByRole("button", { name: "Add tag", exact: true }).click();
+  await picker.getByPlaceholder("Find or add a topic").fill(TAG);
+  await picker.getByRole("button", { name: "Add topic", exact: true }).click();
   await expect(picker, "the sheet closes itself once the tag is added").toBeHidden();
   await expect(page.locator(".toast", { hasText: TAG })).toBeVisible({ timeout: 15_000 });
 
@@ -65,7 +65,7 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
   await expect(page.locator(".subtitle"), "the reader moved on a chapter").not.toHaveText(chapterOne);
   const refB = await openVerseMenu(page);
   expect(refB, "the second verse has to be a different verse").not.toBe(refA);
-  await verseMenu(page).getByRole("button", { name: "Tag…" }).click();
+  await verseMenu(page).getByRole("button", { name: "Add to a topic…" }).click();
   await expect(picker).toBeVisible();
 
   const row = picker.getByRole("button", { name: TAG });
@@ -77,10 +77,10 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
   await page.locator("nav.browse").getByRole("button", { name: "Study" }).click();
   await page.locator('[data-lead="tags"]').click();
   const tagRow = page.locator(".tag-row", { hasText: TAG });
-  await expect(tagRow, "both verses are in the tag").toContainText("2 members", { timeout: 30_000 });
+  await expect(tagRow, "both verses are in the tag").toContainText("2 entries", { timeout: 30_000 });
   await tagRow.click();
 
-  const makeWeave = panel.getByRole("button", { name: "make weave" });
+  const makeWeave = panel.getByRole("button", { name: "link these passages" });
   await expect(makeWeave, "a two-verse tag offers the conversion").toBeVisible({ timeout: 30_000 });
   await makeWeave.click();
 
@@ -91,7 +91,7 @@ test("a reader tags two verses from the verse menu and turns the tag into a weav
   await expect(page.locator(".toast", { hasText: "2 passages chained" })).toBeVisible({ timeout: 30_000 });
 
   await page.locator("nav.browse").getByRole("button", { name: "Study" }).click();
-  await page.locator(".ex-card", { hasText: /^Weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
   await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
   await expect(
     panel.locator("p", { hasText: TAG }),

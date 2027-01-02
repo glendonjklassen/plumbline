@@ -52,7 +52,7 @@ test("a bottom sheet's own last control is reachable, not just its box", async (
   await boot(page, VIEWPORTS[0]);
 
   await page.evaluate(() => ((window as any).__plumbline.threadPickFor = "John 3:16"));
-  const field = page.getByPlaceholder("New thread…");
+  const field = page.getByPlaceholder("New passage list…");
   await expect(field).toBeVisible();
 
   const navTop = await page.locator("nav.bottom-nav").evaluate((n) => n.getBoundingClientRect().top);

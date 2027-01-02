@@ -228,7 +228,7 @@ test("word study opens from a single click", async ({ page }) => {
   await expect(page.locator("aside.panel")).toBeVisible();
   const panel = page.locator("aside.panel");
   await expect(panel.getByText("＋ add note", { exact: true }).first()).toBeVisible();
-  await expect(panel.getByText("＋ tag verse", { exact: true }).first()).toBeVisible();
+  await expect(panel.getByText("＋ add to a topic", { exact: true }).first()).toBeVisible();
 });
 
 test("live search shows results, and Escape steps back out", async ({ page }) => {
@@ -265,7 +265,7 @@ test("phones keep ONE pane (no split; weaves navigate instead)", async ({ page }
   await boot(page);
   await expect(page.locator(".nav button[title='Split pane']")).toHaveCount(0);
   await page.locator(".bottom-nav").getByRole("button", { name: "Study", exact: true }).click();
-  await page.locator(".ex-card", { hasText: /^Weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
   await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
   await page.locator("aside.panel button.link").first().click();
   await expect(page.locator(".pane canvas")).toHaveCount(1);
@@ -305,7 +305,7 @@ test("opening a weave splits to its passages; verse clicks stay responsive (free
 }) => {
   await boot(page);
   await page.getByRole("button", { name: "Study", exact: true }).click();
-  await page.locator(".ex-card", { hasText: /^Weaves/ }).click();
+  await page.locator(".ex-card", { hasText: /^Linked passages/ }).click();
   await page.locator(".ex-card", { hasText: /^Browse weaves/ }).click();
   await expect(page.locator("aside.panel")).toBeVisible();
   await page.locator("aside.panel button.link").first().click();
@@ -352,7 +352,7 @@ test("backup round-trips through a zip", async ({ page, browser }, testInfo) => 
   });
   await page.getByLabel("Menu").click();
   await page.getByRole("button", { name: "Backup", exact: true }).click();
-  await page.locator('[data-surface="backup"]').getByRole("button", { name: "Backup", exact: true }).click();
+  await page.locator('[data-surface="backup"]').getByRole("button", { name: "Backup without a passphrase", exact: true }).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.locator('[data-surface="confirm"]').getByRole("button", { name: "Back up", exact: true }).click(),

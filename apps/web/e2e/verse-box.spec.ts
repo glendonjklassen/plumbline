@@ -31,9 +31,9 @@ test("the Tags page opens the tag picker for a typed reference", async ({ page }
   await boot(page);
   await page.evaluate(() => ((window as any).__plumbline.screen = "tags"));
   const box = page.locator('[data-surface="tags-add"]');
-  const field = box.getByLabel("Tag a verse");
+  const field = box.getByLabel("Add a verse to a topic");
   await expect(field).toBeVisible({ timeout: 30_000 });
   await field.fill("Psalm 23:1");
-  await box.getByRole("button", { name: "Choose tag" }).click();
+  await box.getByRole("button", { name: "Choose topic" }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__plumbline.tagPickFor)).toBe("Ps 23:1");
 });

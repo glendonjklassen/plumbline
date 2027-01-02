@@ -29,7 +29,7 @@ test("deleting a thread asks, and Cancel keeps it", async ({ page }) => {
   expect(await names(), "Cancel must not delete").toContain("Doomed");
 
   await page.locator(".row", { hasText: "Doomed" }).locator("button.del").click();
-  await confirm(page).getByRole("button", { name: "Delete thread" }).click();
+  await confirm(page).getByRole("button", { name: "Delete passage list" }).click();
   await expect.poll(names, { timeout: 15_000 }).not.toContain("Doomed");
 });
 
@@ -47,7 +47,7 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
 
   const menu = async () => {
     await page.getByRole("button", { name: "Options for “DoomedTag”" }).click();
-    await page.locator('[data-surface="pick"]').getByRole("button", { name: "Delete tag", exact: true }).click();
+    await page.locator('[data-surface="pick"]').getByRole("button", { name: "Delete topic", exact: true }).click();
   };
   await page.evaluate(() => ((window as any).__plumbline.screen = "tags"));
   await menu();
@@ -59,7 +59,7 @@ test("deleting a tag asks, and Cancel keeps it", async ({ page }) => {
   expect(await names(), "Cancel must not delete").toContain("DoomedTag");
 
   await menu();
-  await confirm(page).getByRole("button", { name: "Delete tag" }).click();
+  await confirm(page).getByRole("button", { name: "Delete topic" }).click();
   await expect.poll(names, { timeout: 15_000 }).not.toContain("DoomedTag");
 });
 
@@ -75,7 +75,7 @@ test("deleting a weave from its compare card asks, and Cancel keeps it", async (
   expect(index).not.toBeUndefined();
 
   await page.evaluate((i) => ((window as any).__plumbline.panel = { kind: "compare", index: i }), index);
-  const del = page.getByRole("button", { name: "✕ delete weave" });
+  const del = page.getByRole("button", { name: "✕ delete linked passages" });
   await expect(del).toBeVisible({ timeout: 15_000 });
 
   await del.click();

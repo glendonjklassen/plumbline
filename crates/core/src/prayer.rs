@@ -359,6 +359,22 @@ mod tests {
     }
 
     #[test]
+    fn the_stock_prayer_is_psalm_119_18_kept_as_ongoing() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/prayers");
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            eprintln!("no stock/prayers beside the crate — skipping");
+            return;
+        };
+        let files: Vec<_> = entries.map(|e| e.unwrap().path()).collect();
+        assert_eq!(files.len(), 1, "the stock set ships one prayer");
+        let p = parse(&std::fs::read(&files[0]).unwrap()).expect("the stock prayer reads");
+        assert_eq!(files[0].file_name().unwrap(), format!("{}.json", p.id).as_str());
+        assert!(p.title.ends_with("(Psalm 119:18)"), "{}", p.title);
+        assert_eq!(p.kind, REQUEST);
+        assert!(p.ongoing && !p.pinned && p.answered.is_none() && p.prayed.is_empty());
+    }
+
+    #[test]
     fn a_new_prayer_is_written_exactly_so() {
         let home = scratch("golden");
         let path = add(&home, "  Anna's surgery ", REQUEST, ID_A, "2026-11-21T10:00:00Z").unwrap();

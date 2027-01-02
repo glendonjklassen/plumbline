@@ -63,21 +63,21 @@ test("the palette offers every language and marks what is not written yet", asyn
 
   await langs.selectOption("ar");
 
-  const dest = field(card, "Destination");
+  const dest = field(card, "This link opens");
   await expect(dest.locator('option[value="devotional"]')).toHaveAttribute("disabled", /.*/);
   await expect(dest.locator('option[value="devotional"]')).toContainText("Coming soon");
   await expect(dest.locator('option[value="thread"]')).not.toHaveAttribute("disabled", /.*/);
   await dest.selectOption("thread");
-  await expect(field(card, "Thread")).toHaveValue("How to Be Saved");
+  await expect(field(card, "Passage list")).toHaveValue("How to Be Saved");
   await langs.selectOption("pa");
   await expect(dest.locator('option[value="thread"]')).not.toHaveAttribute("disabled", /.*/);
-  await expect(field(card, "Thread")).toHaveValue("ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ");
+  await expect(field(card, "Passage list")).toHaveValue("ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ");
   const caption = page.locator("[data-target-caption]");
   await expect(caption).toContainText("ਮੁਕਤੀ ਕਿਵੇਂ ਮਿਲਦੀ ਹੈ");
   await expect(caption).toHaveAttribute("lang", "pa");
-  await field(card, "Thread").selectOption("Romans Road");
+  await field(card, "Passage list").selectOption("Romans Road");
   await langs.selectOption("ar");
-  await expect(field(card, "Thread")).toHaveValue("Romans Road");
+  await expect(field(card, "Passage list")).toHaveValue("Romans Road");
   await expect(caption).toHaveAttribute("dir", "rtl");
 
   await langs.selectOption("en");
@@ -89,7 +89,7 @@ test("the palette offers every language and marks what is not written yet", asyn
   expect(await builtLink(page), "a filled destination reaches the link").toContain("devotional=");
 
   await dest.selectOption("thread");
-  const threads = field(card, "Thread");
+  const threads = field(card, "Passage list");
   await expect(threads).toHaveValue("Romans Road");
   await expect(threads.locator('option[value=""]')).toHaveCount(0);
 });
@@ -101,8 +101,8 @@ test("a custom link carries the palette's choices and the recipient lands on the
   await page.evaluate(() =>
     (window as any).__plumbline.setChurch({ name: "Grace Bible Church", service: 600, url: "" }),
   );
-  await field(card, "Destination").selectOption("thread");
-  await field(card, "Thread").selectOption("Romans Road");
+  await field(card, "This link opens").selectOption("thread");
+  await field(card, "Passage list").selectOption("Romans Road");
   await field(card, "Language").selectOption("pa");
 
   const link = await builtLink(page);
@@ -151,8 +151,8 @@ test("a preset saves, survives a reload, and restores in one click", async ({ pa
   await page.evaluate(() => (window as any).__plumbline.setChurch({ name: "Grace Bible Church", service: 600, url: "" }));
   const card = await openShare(page);
 
-  await field(card, "Destination").selectOption("thread");
-  await field(card, "Thread").selectOption("Romans Road");
+  await field(card, "This link opens").selectOption("thread");
+  await field(card, "Passage list").selectOption("Romans Road");
   await field(card, "Language").selectOption("pa");
   const built = await builtLink(page);
 
@@ -182,8 +182,8 @@ test("a preset stores the choices, not the finished link", async ({ page }) => {
   await boot(page);
   await page.evaluate(() => (window as any).__plumbline.setChurch({ name: "Old Name", service: null, url: "" }));
   const card = await openShare(page);
-  await field(card, "Destination").selectOption("thread");
-  await field(card, "Thread").selectOption("Romans Road");
+  await field(card, "This link opens").selectOption("thread");
+  await field(card, "Passage list").selectOption("Romans Road");
   await card.getByRole("button", { name: "Save Preset" }).click();
   await page.locator(".dialog input[data-modal-focus]").fill("Outreach");
   await page.locator(".dialog button.primary").click();
